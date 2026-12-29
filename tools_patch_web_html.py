@@ -158,6 +158,56 @@ INTERCEPTOR_JS = r"""
 """
 
 
+MOBILE_HEAD = r"""<!-- gunlu-mobile-head-begin -->
+<meta name="theme-color" content="#16583f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style id="gunlu-mobile-css">
+  html, body { overscroll-behavior: none !important; -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; -webkit-tap-highlight-color: transparent !important; }
+  #canvas { touch-action: none !important; }
+  #gunlu-rotate-tip { display: none; position: fixed; inset: 0; z-index: 99999; background: rgba(10, 42, 30, 0.95); align-items: center; justify-content: center; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+  @media (orientation: portrait) and (max-width: 900px) { #gunlu-rotate-tip.rt-on { display: flex !important; } }
+  .rt-card { background: #fdf6e7; border: 3px solid #d4a636; border-radius: 22px; padding: 24px 20px 20px; width: 82vw; max-width: 350px; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,.35); color: #2b1f10; box-sizing: border-box; }
+  .rt-phone-wrap { height: 88px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+  .rt-phone { width: 40px; height: 70px; border: 3px solid #c89224; border-radius: 9px; background: #fffaf0; position: relative; animation: rtTurn 2.4s ease-in-out infinite; }
+  .rt-phone::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 10px; height: 3px; margin-left: -5px; border-radius: 2px; background: #c89224; }
+  @keyframes rtTurn { 0%, 20% { transform: rotate(0deg); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+  .rt-title { font-size: 22px; font-weight: 800; color: #6b3e05; margin-bottom: 8px; }
+  .rt-sub { font-size: 14px; line-height: 1.6; color: #5b4b37; margin-bottom: 16px; }
+  #rt-dismiss { display: inline-block; padding: 10px 22px; border-radius: 999px; background: #2fb65d; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; border: 2px solid #1d8a43; }
+  .rt-hint { margin-top: 12px; font-size: 12px; color: #8a7654; }
+</style>
+<!-- gunlu-mobile-head-end -->"""
+
+MOBILE_BODY = r"""<!-- gunlu-mobile-body-begin -->
+<div id="gunlu-rotate-tip" class="rt-on">
+  <div class="rt-card">
+    <div class="rt-phone-wrap"><div class="rt-phone"></div></div>
+    <div class="rt-title">请旋转手机 · 横屏游玩</div>
+    <div class="rt-sub">《滚炉》为横屏打磨，横过来画面更大、按钮更好点！<br>将手机横过来即可自动进入游戏。</div>
+    <div id="rt-dismiss">先竖屏看看</div>
+    <div class="rt-hint">小贴士：横屏后点左下角「全屏」体验更佳</div>
+  </div>
+</div>
+<script id="gunlu-mobile-guards">
+(function () {
+  document.addEventListener("contextmenu", function (e) { if (e.target && e.target.id === "canvas") e.preventDefault(); }, false);
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturechange", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("dblclick", function (e) { if (e.target && e.target.id === "canvas") e.preventDefault(); }, false);
+  const tip = document.getElementById("gunlu-rotate-tip");
+  const btn = document.getElementById("rt-dismiss");
+  if (btn && tip) {
+    btn.addEventListener("click", function (ev) { ev.stopPropagation(); ev.preventDefault(); tip.classList.remove("rt-on"); });
+    btn.addEventListener("touchstart", function (ev) { ev.stopPropagation(); }, { passive: true });
+    window.addEventListener("resize", function () { if (window.innerWidth > window.innerHeight) tip.classList.add("rt-on"); });
+  }
+})();
+</script>
+<!-- gunlu-mobile-body-end -->"""
+
+
 def main():
     tag = sys.argv[1] if len(sys.argv) > 1 else str(int(time.time()))
     bdir = os.path.join("build", "web")
@@ -224,6 +274,15 @@ def main():
     anchor = '<script src="index.js"></script>'
     assert anchor in s
     s = s.replace(anchor, anchor + "\n\t\t" + js_block, 1)
+
+    # 移动端 meta / CSS / 竖屏转屏提示层（幂等注入）
+    s = re.sub(r"<!-- gunlu-mobile-head-begin -->.*?<!-- gunlu-mobile-head-end -->\s*", "", s, flags=re.S)
+    s = re.sub(r"<!-- gunlu-mobile-body-begin -->.*?<!-- gunlu-mobile-body-end -->\s*", "", s, flags=re.S)
+    s = re.sub(r'<meta name="viewport"[^>]*>', '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">', s, count=1)
+    vm = re.search(r'<meta name="viewport"[^>]*>', s)
+    assert vm is not None and "</canvas>" in s
+    s = s[:vm.end()] + "\n\t\t" + MOBILE_HEAD + s[vm.end():]
+    s = s.replace("</canvas>", "</canvas>\n\t\t" + MOBILE_BODY, 1)
 
     open(html_p, "w", encoding="utf-8").write(s)
     open(os.path.join(bdir, ".nojekyll"), "w").write("")

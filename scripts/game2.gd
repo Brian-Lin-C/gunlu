@@ -202,6 +202,7 @@ const CRAFT_ORDER := ["start", "value", "fatigue", "salvage"]
 
 # 顶部按钮
 const RECT_TUJIAN := Rect2(830, 22, 88, 42)
+const RECT_FULLSCREEN := Rect2(24, 680, 96, 30)
 const RECT_SOUND := Rect2(926, 22, 88, 42)
 const RECT_CRAFT := Rect2(1024, 22, 88, 42)
 const RECT_HELP := Rect2(1122, 22, 104, 42)
@@ -289,6 +290,11 @@ var item_tex: TextureRect = null
 var hammer_tex: TextureRect = null
 var lbl_under_item: Label = null
 var forge_btn: Panel = null
+var fs_btn_panel: Panel = null
+var lbl_fs_btn: Label = null
+var _fs_toggles := 0
+var _is_touch := false
+var _telemetry_t := 0.0
 var lbl_forge_main: Label = null
 var lbl_forge_sub: Label = null
 var cash_btn: Panel = null
@@ -651,6 +657,7 @@ func _ready() -> void:
 	econ = Econ3.new(0)
 	_value_shown = float(econ.value)
 	_bank_shown = float(econ.bank)
+	_is_touch = DisplayServer.is_touchscreen_available()
 
 	_build_scene()
 	_tujian_load()
@@ -949,6 +956,9 @@ func _build_scene() -> void:
 	frenzy_bar_bg = add_panel(bottom_pill, Rect2(10, 26, 688, 6), Color(0.88, 0.74, 0.58), Color(0.80, 0.55, 0.32), 3, false)
 	frenzy_bar_fill = add_panel(frenzy_bar_bg, Rect2(0, 0, 688, 6), Color(1.0, 0.40, 0.06), Color(1.0, 0.40, 0.06), 3, false)
 	frenzy_bar_bg.visible = false
+
+	fs_btn_panel = add_panel(self, RECT_FULLSCREEN, PAPER, GOLD_BORDER, 10, false)
+	lbl_fs_btn = add_lbl(fs_btn_panel, Vector2.ZERO, fs_btn_panel.size, "全屏", 14, INK, true)
 
 	# 左栏赌具箱
 	left_panel = add_panel(self, RECT_LEFT_PANEL, PAPER_WARM, GOLD_BORDER, 20)
@@ -1294,15 +1304,15 @@ func _click_at(p: Vector2) -> void:
 		help_overlay.visible = true
 	elif RECT_TUJIAN.has_point(p):
 		_set_tujian(true)
-	if tut_active and not _modal_any_open():
-		if tut_skip_btn != null and tut_skip_btn.visible and tut_skip_btn.get_global_rect().has_point(p):
-			_tut_finish()
-			_refresh_ui()
-			return
-		if tut_next_btn != null and tut_next_btn.visible and tut_next_btn.get_global_rect().has_point(p):
-			_tut_advance()
-			_refresh_ui()
-			return
+	elif RECT_FULLSCREEN.has_point(p):
+		_toggle_fullscreen()
+		_refresh_ui()
+	elif tut_active and not _modal_any_open() and tut_skip_btn != null and tut_skip_btn.visible and tut_skip_btn.get_global_rect().has_point(p):
+		_tut_finish()
+		_refresh_ui()
+	elif tut_active and not _modal_any_open() and tut_next_btn != null and tut_next_btn.visible and tut_next_btn.get_global_rect().has_point(p):
+		_tut_advance()
+		_refresh_ui()
 	elif RECT_CRAFT.has_point(p) and bool(econ.craft_unlocked):
 		craft_open = true
 		craft_overlay.visible = true
@@ -1685,6 +1695,11 @@ func _process(delta: float) -> void:
 	_step_fx(delta)
 	_step_visuals(delta)
 	_refresh_ui()
+	if OS.has_feature("web") and not capture_mode:
+		_telemetry_t += delta
+		if _telemetry_t >= 0.2:
+			_telemetry_t = 0.0
+			_push_web_telemetry()
 
 # ---------------- 特效与动画步进 ----------------
 func _spawn_stars(n: int, col: Color) -> void:
@@ -2262,6 +2277,9 @@ func _refresh_ui() -> void:
 	_sync_modal_labels()
 	_sync_tujian()
 	_sync_tutorial()
+	if fs_btn_panel != null:
+		fs_btn_panel.visible = not _modal_any_open()
+		lbl_fs_btn.text = "退出全屏" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "全屏" 
 
 
 func _sync_modal_labels() -> void:
@@ -2926,8 +2944,36 @@ func _run_autotest() -> void:
 	hammer_eq = 0
 	_sync_hammer_skin()
 
+	# 17. 鼠标点击路由回归（引导开启时点击橙钮/绿钮不被吞）与全屏按钮
+	help_open = false; mat_open = false; craft_open = false; tujian_open = false
+	econ.offer_open = false; win_overlay.visible = false
+	_ensure_test_pot()
+	_tut_start()
+	tut_step = 0
+	_tut_dirty = true
+	econ.force_queue.clear()
+	econ.swing_t = 0.0
+	econ.restart_cd = 0.0
+	_refresh_ui()
+	_click_at(RECT_FORGE.get_center())
+	_scene_check(tut_active and float(econ.swing_t) > 0.0, "新手引导开启中点击橙色锻造按钮真实进入挥锤锻造分支（不被引导分支吞掉）")
+	econ.tick(0.5)
+	_drain_events()
+	_refresh_ui()
+	var tj_co0 := int(econ.cashout_count)
+	_click_at(RECT_CASH.get_center())
+	_drain_events()
+	_refresh_ui()
+	_scene_check(int(econ.cashout_count) == tj_co0 + 1 and tut_step == 2, "引导第2步点击绿色收手按钮真实落袋增加收手次数并推进到第3步")
+	_tut_finish()
+	_refresh_ui()
+	var tj_fs0 := _fs_toggles
+	var fs_vis_ok: bool = fs_btn_panel.visible and not RECT_FULLSCREEN.intersects(RECT_LEFT_PANEL) and not RECT_FULLSCREEN.intersects(TUT_PANEL_R) and not RECT_FULLSCREEN.intersects(Rect2(286, 650, 708, 34))
+	_click_at(RECT_FULLSCREEN.get_center())
+	_scene_check(fs_vis_ok and _fs_toggles == tj_fs0 + 1 and lbl_fs_btn != null, "左下全屏按钮不与左栏或底牌重叠且点击正确触发全屏路由")
+
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
-	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 78 else 1)
+	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 81 else 1)
 
 
 func _save_shot(filename: String) -> void:
@@ -3859,6 +3905,7 @@ func _sync_tutorial() -> void:
 			nl.text = "下一步 →" if tut_step == 2 else "开始正式玩"
 		if _tut_dirty:
 			tut_text.text = _tut_step_text(tut_step)
+			tut_text.add_theme_font_size_override("font_size", 15 if _is_touch else 14)
 			_tut_dirty = false
 	else:
 		if tut_ring != null:
@@ -3895,3 +3942,38 @@ func _equip_hammer(idx: int) -> bool:
 	sfx.play_tier_strike(2, "up")
 	_tujian_save()
 	return true
+
+
+# ---------------- 全屏切换与 Web 只读状态探针 ----------------
+func _toggle_fullscreen() -> void:
+	_fs_toggles += 1
+	if not autotest_mode:
+		var m_now := DisplayServer.window_get_mode()
+		if m_now == DisplayServer.WINDOW_MODE_FULLSCREEN:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		else:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	_press_feedback("fs_btn")
+
+
+func _push_web_telemetry() -> void:
+	if not OS.has_feature("web"):
+		return
+	var d := {
+		"bank": float(econ.bank),
+		"value": float(econ.value),
+		"level": int(econ.level),
+		"strikes": int(econ.strikes_in_pot),
+		"cashouts": int(econ.cashout_count),
+		"on_table": bool(econ.on_table),
+		"swing_t": float(econ.swing_t),
+		"tut_active": bool(tut_active),
+		"tut_step": int(tut_step),
+		"tujian_open": bool(tujian_open),
+		"tujian_view": int(tujian_view),
+		"hammer_eq": int(hammer_eq),
+		"help_open": bool(help_open),
+		"mat_open": bool(mat_open),
+		"fs_toggles": int(_fs_toggles),
+	}
+	JavaScriptBridge.eval("window.__gunluState = " + JSON.stringify(d) + ";", true)
