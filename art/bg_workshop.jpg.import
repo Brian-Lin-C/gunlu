@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://buicik4ika02s"
-path="res://.godot/imported/hammer_rot180.png-52211a8304314518aa8a9bbcf9ab4561.ctex"
+uid="uid://bu3ysfft5yh3v"
+path="res://.godot/imported/bg_workshop.jpg-d66209711becc38e2c2ab849bd28d86b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/hammer_rot180.png"
-dest_files=["res://.godot/imported/hammer_rot180.png-52211a8304314518aa8a9bbcf9ab4561.ctex"]
+source_file="res://art/bg_workshop.jpg"
+dest_files=["res://.godot/imported/bg_workshop.jpg-d66209711becc38e2c2ab849bd28d86b.ctex"]
 
 [params]
 

@@ -14,6 +14,10 @@ const TIER_ART := [
 	"res://art/tier_4.png",
 ]
 const TIER_SHORT := ["铜坯", "银锭", "金坯", "赤玺", "玉玺"]
+# 各档胚子在 210x168 框内的 [pivot_x, pivot_y(可见底)]，使 pivot 世界位置恒为 (640, 452)
+const TIER_PIVOT := [
+	Vector2(104.3, 166.0), Vector2(104.54, 166.0), Vector2(104.5, 146.22), Vector2(104.46, 166.0), Vector2(104.56, 166.0),
+]
 # 5 档胚料专属视觉主题色（火花 / 名称 / 徽章 / 台面环色，克制点缀不糊屏）
 const TIER_FX := [
 	{"star": Color(1.0, 0.60, 0.16), "star2": Color(1.0, 0.86, 0.36), "label": Color(0.66, 0.30, 0.05), "name": Color(0.50, 0.25, 0.12), "ring": Color(0.88, 0.52, 0.22)},
@@ -60,6 +64,7 @@ var f_bold: Font = null
 
 var tex_tiers: Array = []
 var tex_hammer: Texture2D = null
+var tex_velvet_pad: Texture2D = null
 var tex_coin: Texture2D = null
 var tex_lock: Texture2D = null
 var tex_bolt: Texture2D = null
@@ -107,6 +112,7 @@ var lbl_stake: Label = null
 var tier_unlock_panel: Panel = null
 var lbl_tier_unlock: Label = null
 var lbl_bottom: Label = null
+var bottom_pill: Panel = null
 
 # 左侧赌具栏
 var left_panel: Panel = null
@@ -188,23 +194,40 @@ class ProbBar extends Control:
 			return
 		var w := size.x
 		var h := size.y
-		# 圆角底
+		# 奶油色细凹槽底
 		var bg_sb := StyleBoxFlat.new()
-		bg_sb.bg_color = Color(0.90, 0.88, 0.83)
+		bg_sb.bg_color = Color(0.86, 0.83, 0.76)
 		bg_sb.set_corner_radius_all(int(h * 0.5))
 		draw_style_box(bg_sb, Rect2(Vector2.ZERO, Vector2(w, h)))
-		var x := 0.0
+		# 逐段圆角珐琅块，段间细奶油缝，顶部带一道柔光
+		var gap := 2.0
+		var x := 2.0
+		var usable := w - 4.0
 		for i in 5:
-			var seg_w := w * float(p[i]) / 100.0
-			if seg_w > 0.4:
-				# 绘制单段（首尾圆角用大圆角底叠一层即可保持简洁干净）
-				draw_rect(Rect2(x + 1.0, 2.0, maxf(0.0, seg_w - 2.0), h - 4.0), cols[i])
-			x += seg_w
+			var seg_w := maxf(0.0, usable * float(p[i]) / 100.0 - (gap if float(p[i]) > 0 else 0.0))
+			if seg_w > 1.5:
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = cols[i]
+				sb.set_corner_radius_all(int(min(seg_w * 0.5, (h - 4.0) * 0.5)))
+				draw_style_box(sb, Rect2(Vector2(x, 3.0), Vector2(seg_w, h - 6.0)))
+				# 顶面高光
+				if seg_w > 8.0:
+					draw_rect(Rect2(x + 4.0, 4.5, seg_w - 8.0, 2.2), Color(1, 1, 1, 0.28))
+			x += seg_w + (gap if float(p[i]) > 0 else 0.0)
 
 class FxCanvas extends Node2D:
 	var particles: Array = []
 	var coin_tex: Texture2D = null
+	var arc_alpha := 0.0
+	var arc_prog := 0.0
 	func _draw() -> void:
+		if arc_alpha > 0.01:
+			# 挥锤破风弧光：以挥锤轨迹圆心画一段极淡暖金弧
+			var center := Vector2(730, 286)
+			var a0 := lerpf(-1.95, -1.55, arc_prog)
+			var a1 := lerpf(-1.35, -0.35, arc_prog)
+			draw_arc(center, 128.0, a0, a1, 24, Color(1.0, 0.86, 0.36, arc_alpha * 0.55), 7.0, true)
+			draw_arc(center, 128.0, lerpf(a0, a1, 0.2), a1, 20, Color(1.0, 0.97, 0.82, arc_alpha * 0.75), 3.0, true)
 		for p in particles:
 			var a := float(p.get("alpha", 1.0))
 			var pos: Vector2 = p["pos"]
@@ -263,7 +286,8 @@ func _ready() -> void:
 func _load_textures() -> void:
 	for p in TIER_ART:
 		tex_tiers.append(load(p))
-	tex_hammer = load("res://art/hammer_rot180.png")
+	tex_hammer = load("res://art/hammer_v4.png")
+	tex_velvet_pad = load("res://art/velvet_pad.png")
 	tex_coin = load("res://art/icon_coin_gold.png")
 	tex_lock = load("res://art/icon_lock.png")
 	tex_bolt = load("res://art/icon_bolt.png")
@@ -282,10 +306,30 @@ func sb_style(bg: Color, border: Color, bw := 2, radius := 16, shadow := true, l
 	sb.border_width_bottom = maxi(bw, lip)
 	sb.set_corner_radius_all(radius)
 	if shadow:
-		sb.shadow_color = Color(0.08, 0.18, 0.14, 0.13)
-		sb.shadow_size = 8
+		sb.shadow_color = Color(0.03, 0.14, 0.09, 0.16)
+		sb.shadow_size = 10
 		sb.shadow_offset = Vector2(0, 4)
 	return sb
+
+func sb_clean(bg: Color, radius := 8) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_width_left = 0
+	sb.border_width_top = 0
+	sb.border_width_right = 0
+	sb.border_width_bottom = 0
+	sb.set_corner_radius_all(radius)
+	sb.shadow_size = 0
+	return sb
+
+func add_hl(parent: Node, r: Rect2, col: Color, radius := 7) -> Panel:
+	var p := Panel.new()
+	p.position = r.position
+	p.size = r.size
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", sb_clean(col, radius))
+	parent.add_child(p)
+	return p
 
 func add_panel(parent: Node, r: Rect2, bg: Color, border := BORDER_SOFT, radius := 16, shadow := true) -> Panel:
 	var p := Panel.new()
@@ -323,7 +367,7 @@ func add_tex(parent: Node, pos: Vector2, sz: Vector2, tex: Texture2D) -> Texture
 
 func _build_scene() -> void:
 	# 背景绒布桌面
-	add_tex(self, Vector2.ZERO, Vector2(1280, 720), load("res://art/bg_felt.png"))
+	add_tex(self, Vector2.ZERO, Vector2(1280, 720), load("res://art/bg_workshop.jpg"))
 
 	# 顶部钱袋卡片（奶油白底金边）
 	bank_card = add_panel(self, Rect2(50, 14, 264, 62), PAPER, GOLD_BORDER, 16)
@@ -337,9 +381,15 @@ func _build_scene() -> void:
 	header_center_box.size = Vector2(560, 70)
 	header_center_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(header_center_box)
-	lbl_title = add_lbl(header_center_box, Vector2(0, 2), Vector2(560, 40), "滚  炉", 30, Color(0.45, 0.28, 0.12), true)
-	lbl_subtitle = add_lbl(header_center_box, Vector2(0, 42), Vector2(560, 24), "趁热打铁 · 见好就收", 14, INK_SOFT)
-	lbl_top_goal = add_lbl(header_center_box, Vector2(0, 4), Vector2(560, 26), "集齐四件镇店之宝，盘下金铺", 14, INK_SOFT)
+	lbl_title = add_lbl(header_center_box, Vector2(0, 0), Vector2(560, 38), "滚  炉", 30, Color(1.0, 0.86, 0.48), true)
+	lbl_title.add_theme_color_override("font_outline_color", Color(0.18, 0.12, 0.04, 0.85))
+	lbl_title.add_theme_constant_override("outline_size", 6)
+	lbl_subtitle = add_lbl(header_center_box, Vector2(0, 39), Vector2(560, 24), "趁热打铁 · 见好就收", 14, Color(0.97, 0.94, 0.84), true)
+	lbl_subtitle.add_theme_color_override("font_outline_color", Color(0.06, 0.24, 0.15, 0.8))
+	lbl_subtitle.add_theme_constant_override("outline_size", 4)
+	lbl_top_goal = add_lbl(header_center_box, Vector2(0, 2), Vector2(560, 26), "集齐四件镇店之宝，盘下金铺", 15, Color(0.99, 0.95, 0.85), true)
+	lbl_top_goal.add_theme_color_override("font_outline_color", Color(0.06, 0.24, 0.15, 0.85))
+	lbl_top_goal.add_theme_constant_override("outline_size", 4)
 	top_goal_icons.clear()
 	for i in 4:
 		var ic := add_tex(header_center_box, Vector2(146 + i * 70, 26), Vector2(56, 44), tex_treasures[i])
@@ -355,6 +405,7 @@ func _build_scene() -> void:
 
 	# 顶部一体信息牌（价值 + 等级 + 狂暴槽 + 五档概率全部在这一块 142px 牌里）
 	board_panel = add_panel(self, Rect2(296, 96, 688, 142), PAPER, GOLD_BORDER, 20)
+	add_hl(board_panel, Rect2(24, 4, 640, 3), Color(1, 1, 1, 0.85), 2)
 	lbl_item_name = add_lbl(board_panel, Vector2(20, 8), Vector2(180, 32), "粗铜坯", 22, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
 	level_badge_bg = Panel.new()
 	var badge_bg := level_badge_bg
@@ -400,26 +451,36 @@ func _build_scene() -> void:
 		var lx := 18.0 + i * 132.0
 		prob_labels.append(add_lbl(board_panel, Vector2(lx, 111), Vector2(126, 26), "%s 0%%" % short_names[i], 14, pcols[i], true))
 
-	# 台面浅色垫盘（外环随当前胚料档主题色微呼应）
-	mat_plate_node = Node2D.new()
-	mat_plate_node.position = Vector2(640, 404)
-	mat_plate_node.z_index = 0
-	add_child(mat_plate_node)
-	mat_plate_node.draw.connect(func() -> void:
-		mat_plate_node.draw_circle(Vector2(0, 10), 106.0, Color(0.05, 0.2, 0.15, 0.16))
-		mat_plate_node.draw_circle(Vector2.ZERO, 106.0, Color(0.98, 0.95, 0.88, 0.96))
-		mat_plate_node.draw_arc(Vector2.ZERO, 106.0, 0, TAU, 64, _plate_ring_col, 4.0, true)
+	# 台面承托：香槟丝绒鎏金软垫 + 胚子底部柔和接触阴影（胚子稳稳坐进垫里）
+	var pad_tex := add_tex(self, Vector2(640 - 162, 506 - 182), Vector2(324, 182), tex_velvet_pad)
+	pad_tex.stretch_mode = TextureRect.STRETCH_SCALE
+	pad_tex.modulate = Color(1, 1, 1, 0.98)
+
+	var shadow_layer := Node2D.new()
+	shadow_layer.position = Vector2(640, 450)
+	shadow_layer.z_index = 0
+	add_child(shadow_layer)
+	shadow_layer.draw.connect(func() -> void:
+		# 多层递减椭圆模拟柔焦接触阴影，随挤压轻微变宽
+		var widen := 1.0 + 0.12 * _item_squash
+		for k in 7:
+			var rr := (92.0 - float(k) * 10.0) * widen
+			var alpha := 0.028 + float(k) * 0.006
+			shadow_layer.draw_set_transform(Vector2(0, 0), 0.0, Vector2(1.0, 0.30))
+			shadow_layer.draw_circle(Vector2.ZERO, rr, Color(0.25, 0.14, 0.03, alpha))
+			shadow_layer.draw_set_transform(Vector2(0, 0), 0.0, Vector2.ONE)
 	)
 
 	# 胚子精灵（点它也能锤！）
-	item_tex = add_tex(self, Vector2(640 - 105, 404 - 84), Vector2(210, 168), tex_tiers[0])
-	item_tex.pivot_offset = Vector2(105, 148)
-	hammer_tex = add_tex(self, Vector2(760, 280), Vector2(64, 152), tex_hammer)
+	item_tex = add_tex(self, Vector2(640 - 104.3, 452 - 166.0), Vector2(210, 168), tex_tiers[0])
+	item_tex.pivot_offset = Vector2(104.3, 166.0)
+	hammer_tex = add_tex(self, Vector2(700, 220), Vector2(85, 212), tex_hammer)
 	hammer_tex.stretch_mode = TextureRect.STRETCH_SCALE
 
 	# 两个核心大按钮
 	forge_btn = add_panel(self, RECT_FORGE, Color(1.0, 0.55, 0.16), Color(0.83, 0.37, 0.05), 20, true)
 	forge_btn.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.55, 0.16), Color(0.80, 0.34, 0.04), 2, 20, true, 7))
+	add_hl(forge_btn, Rect2(18, 7, 304, 13), Color(1, 1, 1, 0.20), 7)
 	lbl_forge_main = add_lbl(forge_btn, Vector2(0, 8), Vector2(340, 38), "再锻一次", 28, Color(1, 1, 1), true)
 	lbl_forge_main.add_theme_color_override("font_outline_color", Color(0.55, 0.22, 0.02, 0.8))
 	lbl_forge_main.add_theme_constant_override("outline_size", 4)
@@ -427,6 +488,7 @@ func _build_scene() -> void:
 
 	cash_btn = add_panel(self, RECT_CASH, Color(0.16, 0.75, 0.40), Color(0.08, 0.48, 0.24), 20, true)
 	cash_btn.add_theme_stylebox_override("panel", sb_style(Color(0.16, 0.75, 0.40), Color(0.06, 0.46, 0.22), 2, 20, true, 7))
+	add_hl(cash_btn, Rect2(18, 7, 304, 13), Color(1, 1, 1, 0.20), 7)
 	lbl_cash_main = add_lbl(cash_btn, Vector2(0, 8), Vector2(340, 38), "收手拿钱", 28, Color(1, 1, 1), true)
 	lbl_cash_main.add_theme_color_override("font_outline_color", Color(0.03, 0.3, 0.13, 0.85))
 	lbl_cash_main.add_theme_constant_override("outline_size", 4)
@@ -457,8 +519,9 @@ func _build_scene() -> void:
 	lbl_tier_unlock = add_lbl(tier_unlock_panel, Vector2.ZERO, tier_unlock_panel.size, "解锁银锭 1,500", 13, INK_SOFT, true)
 	stake_box.visible = false
 
-	# 底部奶油区的一句话提示/引导（绝不堆快捷键说明）
-	lbl_bottom = add_lbl(self, Vector2(100, 666), Vector2(1080, 44), "", 19, Color(0.35, 0.24, 0.12), true)
+	# 底部一句话铭牌（嵌在台边的奶油金边小铭牌，干净可读）
+	bottom_pill = add_panel(self, Rect2(286, 650, 708, 34), Color(1.0, 0.97, 0.90, 0.97), GOLD_BORDER, 17, false)
+	lbl_bottom = add_lbl(bottom_pill, Vector2(8, 0), Vector2(692, 34), "", 15, Color(0.36, 0.23, 0.10), true)
 	lbl_bottom.add_theme_constant_override("outline_size", 0)
 
 	# 左栏赌具箱（收手满 20 次后解锁，前几分钟保持画面极简）
@@ -1045,7 +1108,7 @@ func _spawn_float(pos: Vector2, text: String, col: Color, fsz: int) -> void:
 		_hit_float.add_theme_font_size_override("font_size", mini(fsz, 30))
 		_hit_float.add_theme_color_override("font_color", col)
 		_hit_float.modulate.a = 1.0
-		_hit_float.position = Vector2(480, 244)
+		_hit_float.position = Vector2(480, 246)
 		_hit_float.visible = true
 		_hit_float_t = 0.95
 
@@ -1080,57 +1143,58 @@ func _step_visuals(dt: float) -> void:
 			_last_tier = t_idx
 			item_tex.texture = tex_tiers[t_idx]
 			_item_pop = 0.3
+		var pv: Vector2 = TIER_PIVOT[clampi(t_idx, 0, 4)]
+		item_tex.pivot_offset = pv
 		var base_s := lerpf(0.45, 1.0, _item_pop) * 0.98
 		var sx := base_s * (1.0 + 0.26 * _item_squash)
 		var sy := base_s * maxf(0.45, 1.0 - 0.36 * _item_squash)
 		item_tex.scale = Vector2(sx, sy)
-		item_tex.position = Vector2(640 - 105, 404 - 84)
-		item_tex.modulate = Color(1.0, 1.0, 0.88) if econ.in_frenzy() else Color(1, 1, 1)
+		item_tex.position = Vector2(640.0 - pv.x, 452.0 - pv.y)
+		item_tex.modulate = Color(1.04, 1.0, 0.90) if econ.in_frenzy() else Color(1, 1, 1)
 
-		# 立绘铁锤（已顺时针旋转 180°：顶端是锤面、底端是柄尾）
-		# 旋转支点直接设在“锤面接触点”：锤头精确钉在目标点，手柄自然朝右下/右上方伸展
+		# 新鎏金雕花锻锤立绘（锤头在上木柄在下）：旋转支点为锤面接触点
 		var is_frz: bool = bool(econ.in_frenzy())
-		var cur_h := 192.0 if not is_frz else 198.0
-		var cur_w := cur_h * (425.0 / 1007.0)
+		var cur_h := 212.0 if not is_frz else 218.0
+		var cur_w := cur_h * (745.0 / 1862.0)
 		hammer_tex.size = Vector2(cur_w, cur_h)
 		hammer_tex.scale = Vector2.ONE
-		var face_local := Vector2(cur_w * 0.4973, cur_h * 0.025)
+		var face_local := Vector2(cur_w * 0.4991, cur_h * 0.035)
 		hammer_tex.pivot_offset = face_local
 
-		var rest_pos := Vector2(752.0, 304.0)
+		var rest_pos := Vector2(762.0, 296.0)
 		var rest_ang := deg_to_rad(-24.0)
-		var wind_pos := Vector2(726.0, 276.0)
+		var wind_pos := Vector2(730.0, 268.0)
 		var wind_ang := deg_to_rad(-8.0)
-		var hit_pos := Vector2(642.0, 390.0)
+		var hit_pos := Vector2(636.0, 386.0) + Vector2(0.0, _item_squash * 7.0)
 		var hit_ang := deg_to_rad(-126.0)
 
 		var target_pos := rest_pos
 		var target_ang := rest_ang
 		var snap := false
+		fx_layer.set("arc_alpha", 0.0)
 		if float(econ.swing_t) > 0.0:
 			_hammer_hold = 0.0
 			_hammer_rebound = 0.0
 			var frac := clampf(1.0 - float(econ.swing_t) / maxf(0.01, float(econ.swing_total)), 0.0, 1.0)
 			if is_frz:
-				# 狂暴快速连锤：直接简洁的劈落轨迹
 				var e := frac * frac
 				target_pos = rest_pos.lerp(hit_pos, e)
 				target_ang = lerpf(deg_to_rad(-40.0), hit_ang, e)
 				snap = frac > 0.85
 			elif frac < 0.28:
-				# 前 28%：沉稳举锤蓄力
 				var k := 1.0 - pow(1.0 - frac / 0.28, 2.0)
 				target_pos = rest_pos.lerp(wind_pos, k)
 				target_ang = lerpf(rest_ang, wind_ang, k)
 			else:
-				# 后 72%：加速劈下，末段砸中
 				var u := (frac - 0.28) / 0.72
 				var k2 := u * u
 				target_pos = wind_pos.lerp(hit_pos, k2)
 				target_ang = lerpf(wind_ang, hit_ang, k2)
 				snap = frac > 0.96
+				# 加速下落时画一道淡金破风弧光
+				fx_layer.set("arc_alpha", sin(PI * clampf(u * 1.15, 0.0, 1.0)) * 0.85)
+				fx_layer.set("arc_prog", u)
 		elif _hammer_hold > 0.0:
-			# 命中顿感：锤头压在胚子上停 75ms，力量感
 			_hammer_hold = maxf(0.0, _hammer_hold - dt)
 			target_pos = hit_pos
 			target_ang = hit_ang
@@ -1156,16 +1220,17 @@ func _step_visuals(dt: float) -> void:
 
 		hammer_tex.position = _cur_head_pos - face_local
 		hammer_tex.rotation = _cur_angle
-		hammer_tex.modulate = Color(1.12, 1.06, 0.85) if is_frz else Color(1, 1, 1)
+		hammer_tex.modulate = Color(1.10, 1.05, 0.88) if is_frz else Color(1, 1, 1)
 	else:
+		fx_layer.set("arc_alpha", 0.0)
 		_hammer_rebound = 0.0
 		_hammer_hold = 0.0
-		var cur_h2 := 192.0
-		var cur_w2 := cur_h2 * (425.0 / 1007.0)
+		var cur_h2 := 212.0
+		var cur_w2 := cur_h2 * (745.0 / 1862.0)
 		hammer_tex.size = Vector2(cur_w2, cur_h2)
-		var face2 := Vector2(cur_w2 * 0.4973, cur_h2 * 0.025)
+		var face2 := Vector2(cur_w2 * 0.4991, cur_h2 * 0.035)
 		hammer_tex.pivot_offset = face2
-		_cur_head_pos = Vector2(752.0, 304.0)
+		_cur_head_pos = Vector2(762.0, 296.0)
 		_cur_angle = deg_to_rad(-24.0)
 		hammer_tex.position = _cur_head_pos - face2
 		hammer_tex.rotation = _cur_angle
@@ -1194,7 +1259,7 @@ func _refresh_ui() -> void:
 		for i in 4:
 			var ic: TextureRect = top_goal_icons[i]
 			ic.visible = true
-			ic.modulate = Color(1, 1, 1, 1) if bool(econ.owned_treasures[i]) else Color(1, 1, 1, 0.26)
+			ic.modulate = Color(1, 1, 1, 1) if bool(econ.owned_treasures[i]) else Color(1, 1, 1, 0.62)
 	else:
 		lbl_title.visible = true
 		lbl_subtitle.visible = true
@@ -1232,8 +1297,6 @@ func _refresh_ui() -> void:
 		if level_badge_bg != null:
 			level_badge_bg.add_theme_stylebox_override("panel", sb_style((fx0["ring"] as Color).lightened(0.68), fx0["ring"], 2, 15, false))
 		_plate_ring_col = fx0["ring"]
-		if mat_plate_node != null:
-			mat_plate_node.queue_redraw()
 
 	# 概率条与文字
 	var probs: Array = econ.prob_percents()
@@ -1310,7 +1373,7 @@ func _refresh_ui() -> void:
 			lbl_tier_unlock.add_theme_color_override("font_color", Color(0.32, 0.18, 0.02) if can_fee else INK_SOFT)
 
 	# 底部一句话；浮层打开时隐藏保持干净
-	lbl_bottom.visible = not (econ.offer_open or help_open or win_overlay.visible)
+	bottom_pill.visible = not (econ.offer_open or help_open or win_overlay.visible)
 	lbl_bottom.text = _bottom_line()
 	var mp := get_viewport().get_mouse_position()
 	# 悬停锤击概率或锤势时小提示（仍只一行）
@@ -1417,7 +1480,7 @@ func _refresh_treasures() -> void:
 			treasure_price_lbls[i].add_theme_color_override("font_color", GREEN.darkened(0.15) if afford else GOLD_DARK)
 			tp.add_theme_stylebox_override("panel", sb_style(PAPER if not afford else Color(0.94, 1.0, 0.95), BORDER_SOFT if not afford else GREEN, 2, 14, false))
 			treasure_icons[i].modulate = Color(1, 1, 1, 1.0 if afford else 0.62)
-		top_goal_icons[i].modulate = Color(1, 1, 1, 1) if owned else Color(1, 1, 1, 0.26)
+		top_goal_icons[i].modulate = Color(1, 1, 1, 1) if owned else Color(1, 1, 1, 0.62)
 
 func _fmt_int(n: int) -> String:
 	var s := str(absi(n))

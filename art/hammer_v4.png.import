@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4ynybxkp2mrb"
-path="res://.godot/imported/bg_felt.png-5f1cc5e8e2b49a9398be64d6986ff0ce.ctex"
+uid="uid://4khxrs053dm0"
+path="res://.godot/imported/hammer_v4.png-494c60c0f96dd7dfc0c20ef2a99e188a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/bg_felt.png"
-dest_files=["res://.godot/imported/bg_felt.png-5f1cc5e8e2b49a9398be64d6986ff0ce.ctex"]
+source_file="res://art/hammer_v4.png"
+dest_files=["res://.godot/imported/hammer_v4.png-494c60c0f96dd7dfc0c20ef2a99e188a.ctex"]
 
 [params]
 
