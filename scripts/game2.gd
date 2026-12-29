@@ -14,6 +14,14 @@ const TIER_ART := [
 	"res://art/tier_4.png",
 ]
 const TIER_SHORT := ["铜坯", "银锭", "金坯", "赤玺", "玉玺"]
+# 5 档胚料专属视觉主题色（火花 / 名称 / 徽章 / 台面环色，克制点缀不糊屏）
+const TIER_FX := [
+	{"star": Color(1.0, 0.60, 0.16), "star2": Color(1.0, 0.86, 0.36), "label": Color(0.66, 0.30, 0.05), "name": Color(0.50, 0.25, 0.12), "ring": Color(0.88, 0.52, 0.22)},
+	{"star": Color(0.24, 0.56, 1.0), "star2": Color(0.72, 0.88, 1.0), "label": Color(0.14, 0.34, 0.66), "name": Color(0.18, 0.33, 0.50), "ring": Color(0.50, 0.68, 0.92)},
+	{"star": Color(1.0, 0.72, 0.06), "star2": Color(1.0, 0.92, 0.48), "label": Color(0.78, 0.48, 0.04), "name": Color(0.62, 0.39, 0.05), "ring": Color(0.92, 0.70, 0.22)},
+	{"star": Color(0.96, 0.20, 0.20), "star2": Color(1.0, 0.56, 0.10), "label": Color(0.78, 0.16, 0.16), "name": Color(0.66, 0.17, 0.17), "ring": Color(0.88, 0.36, 0.28)},
+	{"star": Color(0.06, 0.76, 0.42), "star2": Color(0.46, 0.96, 0.66), "label": Color(0.05, 0.56, 0.32), "name": Color(0.07, 0.45, 0.28), "ring": Color(0.26, 0.76, 0.48)},
+]
 
 const INK := Color(0.18, 0.16, 0.20)
 const INK_SOFT := Color(0.42, 0.39, 0.38)
@@ -147,6 +155,10 @@ var tex_icons: Dictionary = {}
 var _item_squash := 0.0
 var _item_pop := 1.0
 var _last_tier := -1
+var _last_fx_tier := -1
+var level_badge_bg: Panel = null
+var mat_plate_node: Node2D = null
+var _plate_ring_col := Color(0.88, 0.73, 0.42)
 var _hammer_rebound := 0.0
 var _hammer_hold := 0.0
 var _cur_head_pos := Vector2(748, 302)
@@ -195,7 +207,16 @@ class FxCanvas extends Node2D:
 		for p in particles:
 			var a := float(p.get("alpha", 1.0))
 			var pos: Vector2 = p["pos"]
-			if String(p["kind"]) == "coin":
+			if String(p["kind"]) == "spark":
+				var sp_col: Color = p.get("col", Color(1.0, 0.8, 0.2, 1.0))
+				sp_col.a = a
+				var sv: Vector2 = p.get("vel", Vector2.ZERO)
+				var dir := sv.normalized() if sv.length() > 1.0 else Vector2(0.0, -1.0)
+				var seg_len := clampf(sv.length() * 0.032, 5.0, 22.0)
+				var w_sp := float(p.get("w", 3.0))
+				draw_line(pos, pos - dir * seg_len, Color(sp_col.r, sp_col.g, sp_col.b, sp_col.a * 0.35), w_sp + 2.4, true)
+				draw_line(pos, pos - dir * (seg_len * 0.78), sp_col, w_sp, true)
+			elif String(p["kind"]) == "coin":
 				var s := float(p.get("size", 16.0))
 				draw_texture_rect(coin_tex, Rect2(pos - Vector2(s, s), Vector2(s * 2.0, s * 2.0)), false, Color(1, 1, 1, a))
 			elif String(p["kind"]) == "shard":
@@ -334,7 +355,8 @@ func _build_scene() -> void:
 	# 顶部一体信息牌（价值 + 等级 + 狂暴槽 + 五档概率全部在这一块 142px 牌里）
 	board_panel = add_panel(self, Rect2(296, 96, 688, 142), PAPER, GOLD_BORDER, 20)
 	lbl_item_name = add_lbl(board_panel, Vector2(20, 8), Vector2(180, 32), "粗铜坯", 22, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-	var badge_bg := Panel.new()
+	level_badge_bg = Panel.new()
+	var badge_bg := level_badge_bg
 	badge_bg.position = Vector2(198, 10)
 	badge_bg.size = Vector2(80, 30)
 	badge_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -377,15 +399,15 @@ func _build_scene() -> void:
 		var lx := 18.0 + i * 132.0
 		prob_labels.append(add_lbl(board_panel, Vector2(lx, 111), Vector2(126, 26), "%s 0%%" % short_names[i], 14, pcols[i], true))
 
-	# 台面浅色垫盘（视觉承托）
-	var mat_plate := Node2D.new()
-	mat_plate.position = Vector2(640, 404)
-	mat_plate.z_index = 0
-	add_child(mat_plate)
-	mat_plate.draw.connect(func() -> void:
-		mat_plate.draw_circle(Vector2(0, 10), 106.0, Color(0.05, 0.2, 0.15, 0.16))
-		mat_plate.draw_circle(Vector2.ZERO, 106.0, Color(0.98, 0.93, 0.80, 0.96))
-		mat_plate.draw_arc(Vector2.ZERO, 106.0, 0, TAU, 64, GOLD_BORDER, 4.0, true)
+	# 台面浅色垫盘（外环随当前胚料档主题色微呼应）
+	mat_plate_node = Node2D.new()
+	mat_plate_node.position = Vector2(640, 404)
+	mat_plate_node.z_index = 0
+	add_child(mat_plate_node)
+	mat_plate_node.draw.connect(func() -> void:
+		mat_plate_node.draw_circle(Vector2(0, 10), 106.0, Color(0.05, 0.2, 0.15, 0.16))
+		mat_plate_node.draw_circle(Vector2.ZERO, 106.0, Color(0.98, 0.95, 0.88, 0.96))
+		mat_plate_node.draw_arc(Vector2.ZERO, 106.0, 0, TAU, 64, _plate_ring_col, 4.0, true)
 	)
 
 	# 胚子精灵（点它也能锤！）
@@ -776,38 +798,40 @@ func _handle_event(ev: Dictionary) -> void:
 			var outc := String(ev["outcome"])
 			var val := int(ev["value"])
 			_item_squash = 1.0
+			var t_idx: int = clampi(int(econ.sel_tier), 0, 4)
+			var fx: Dictionary = TIER_FX[t_idx]
 			if outc.begins_with("frenzy"):
-				sfx.play_hammer(true)
-				sfx.play_coin(outc == "frenzy_great")
-				_spawn_stars(14, GOLD)
+				sfx.play_tier_strike(t_idx, "frenzy")
+				_spawn_sparks(5, fx["star"], fx["star2"])
+				_spawn_stars(4, fx["star"])
 				_spawn_float(Vector2(640, 300), "狂暴加值！%s 文" % _fmt_int(val), Color(0.92, 0.42, 0.04), 26)
 				_hammer_rebound = 0.12
 				return
 			_shake = 4.0
 			match outc:
 				"up":
-					sfx.play_hammer(false)
-					sfx.play_coin(false)
-					_spawn_stars(10, GOLD)
-					_spawn_float(Vector2(640, 300), "升 1 级 · 值 %s" % _fmt_int(val), GOLD_DARK, 25)
+					sfx.play_tier_strike(t_idx, "up")
+					_spawn_sparks(12, fx["star"], fx["star2"])
+					_spawn_stars(5, fx["star"])
+					_spawn_float(Vector2(640, 300), "升 1 级 · 值 %s" % _fmt_int(val), fx["label"], 25)
 				"great":
-					sfx.play_stamp()
-					sfx.play_coin(true)
-					_spawn_stars(24, Color(1.0, 0.35, 0.7))
-					_spawn_stars(16, GOLD)
-					_spawn_float(Vector2(640, 300), "大暴击 +2！值 %s" % _fmt_int(val), PINK, 27)
-					_shake = 9.0
+					sfx.play_tier_strike(t_idx, "great")
+					_spawn_sparks(26, fx["star"], fx["star2"])
+					_spawn_stars(14, fx["star"])
+					_spawn_float(Vector2(640, 300), "大暴击 +2！值 %s" % _fmt_int(val), fx["label"], 27)
+					_shake = 8.0
 				"hold":
-					sfx.play_hammer(false)
+					sfx.play_tier_strike(t_idx, "hold")
 					_spawn_float(Vector2(640, 300), "稳住火候 · 没涨没跌", GREY.darkened(0.2), 22)
 				"hold_up":
-					sfx.play_hammer(false)
+					sfx.play_tier_strike(t_idx, "hold")
+					_spawn_stars(4, fx["star"])
 					_spawn_float(Vector2(640, 300), "文火慢炖 · 微涨！值 %s" % _fmt_int(val), GREEN.darkened(0.15), 23)
 				"down":
-					sfx.play_crack()
-					_spawn_shards(10, Color(0.88, 0.58, 0.3))
+					sfx.play_tier_strike(t_idx, "down")
+					_spawn_shards(7, fx["star2"])
 					_spawn_float(Vector2(640, 300), "伤了一下 · 掉 1 级", ORANGE.darkened(0.12), 24)
-					_shake = 7.0
+					_shake = 6.0
 			if not econ.in_frenzy():
 				_hammer_hold = 0.075
 			else:
@@ -816,8 +840,11 @@ func _handle_event(ev: Dictionary) -> void:
 			_toast_text = String(ev["text"])
 			_toast_t = 3.2
 		"tier_unlocked":
+			var new_t: int = clampi(int(ev.get("tier", 0)), 0, 4)
+			sfx.play_tier_strike(new_t, "great")
 			sfx.play_fanfare()
-			_spawn_stars(24, GOLD)
+			_spawn_sparks(24, TIER_FX[new_t]["star"], TIER_FX[new_t]["star2"])
+			_spawn_stars(18, TIER_FX[new_t]["star"])
 			_toast_text = "解锁好料【%s】！已切为下一炉胚料，好料基础碎率更低。" % String(ev["name"])
 			_toast_t = 3.8
 		"stance":
@@ -922,6 +949,18 @@ func _spawn_stars(n: int, col: Color) -> void:
 			"kind": "star", "pos": Vector2(640 + randf_range(-80, 80), 428 + randf_range(-30, 20)),
 			"vel": Vector2(randf_range(-190, 190), randf_range(-280, -60)),
 			"age": 0.0, "life": randf_range(0.45, 0.8), "col": col, "size": randf_range(6, 13),
+		})
+
+func _spawn_sparks(n: int, col_a: Color, col_b: Color) -> void:
+	# 从锤击接触点向两侧斜上方迸射的淬火火星（带速度拖尾与重力）
+	for i in n:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		particles.append({
+			"kind": "spark",
+			"pos": Vector2(642.0 + randf_range(-16.0, 16.0), 390.0 + randf_range(-8.0, 6.0)),
+			"vel": Vector2(side * randf_range(120.0, 440.0) + randf_range(-50.0, 50.0), randf_range(-540.0, -170.0)),
+			"age": 0.0, "life": randf_range(0.32, 0.56),
+			"col": col_a if i % 3 != 2 else col_b, "size": 3.0, "w": randf_range(2.4, 3.6), "alpha": 1.0,
 		})
 
 func _spawn_shards(n: int, col: Color) -> void:
@@ -1177,6 +1216,22 @@ func _refresh_ui() -> void:
 		lbl_value.text = "马上开新炉"
 		lbl_profit.text = "稍等片刻\n铜坯就上桌"
 		lbl_profit.add_theme_color_override("font_color", INK_SOFT)
+
+	# 胚料主题色点缀：胚子名、等级徽章、台面外环
+	var cur_tier: int = clampi(int(econ.sel_tier), 0, 4)
+	if not econ.on_table:
+		lbl_item_name.add_theme_color_override("font_color", INK_SOFT)
+		_last_fx_tier = -1
+	else:
+		lbl_item_name.add_theme_color_override("font_color", TIER_FX[cur_tier]["name"])
+	if econ.on_table and cur_tier != _last_fx_tier:
+		_last_fx_tier = cur_tier
+		var fx0: Dictionary = TIER_FX[cur_tier]
+		if level_badge_bg != null:
+			level_badge_bg.add_theme_stylebox_override("panel", sb_style((fx0["ring"] as Color).lightened(0.68), fx0["ring"], 2, 15, false))
+		_plate_ring_col = fx0["ring"]
+		if mat_plate_node != null:
+			mat_plate_node.queue_redraw()
 
 	# 概率条与文字
 	var probs: Array = econ.prob_percents()
@@ -1617,6 +1672,23 @@ func _run_capture() -> void:
 	_clear_floats()
 	await _wait_frames(3)
 	await _save_shot("v2_4_midgame.png")
+
+	# 4b. 帝王玉胚大暴击：翡翠绿火星与玉色点缀
+	econ.sel_tier = 4
+	econ.tier_unlocked = [true, true, true, true, true]
+	econ.stake = 36000
+	econ.level = 6
+	econ._sync_value()
+	_value_shown = float(econ.value)
+	_last_tier = 4
+	_last_fx_tier = -1
+	item_tex.texture = tex_tiers[4]
+	_handle_event({"type": "result", "outcome": "great", "value": econ.value, "level": 6})
+	for i in 2:
+		_step_fx(0.016)
+		_step_visuals(0.016)
+	await _wait_frames(2)
+	await _save_shot("v2_8_jade_sparks.png")
 
 	# 5. 赌具三选一浮层
 	econ.open_relic_shop()
