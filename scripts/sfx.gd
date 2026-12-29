@@ -26,6 +26,8 @@ func _ready() -> void:
 	streams["cash"] = _make_wav(_gen_cash())
 	streams["chime_great"] = _make_wav(_gen_chime_great())
 	streams["crack_light"] = _make_wav(_gen_crack_light())
+	streams["frz_tick"] = _make_wav(_gen_frz_tick())
+	streams["frz_end"] = _make_wav(_gen_frz_end())
 	for t in range(5):
 		streams["tier_%d" % t] = _make_wav(_gen_tier_hit(t))
 	_build_pool("coin", 18)
@@ -39,6 +41,8 @@ func _ready() -> void:
 	_build_pool("cash", 3)
 	_build_pool("chime_great", 4)
 	_build_pool("crack_light", 5)
+	_build_pool("frz_tick", 8)
+	_build_pool("frz_end", 3)
 	for t in range(5):
 		_build_pool("tier_%d" % t, 8)
 
@@ -148,6 +152,18 @@ func play_tier_strike(tier: int, kind: String = "up") -> void:
 			_play(key, randf_range(1.22, 1.32), -11.5)
 			if randf() < 0.3:
 				_play("coin", 1.2, -18.0)
+
+func play_frz_tick(step_idx: int = 0) -> void:
+	# 狂暴最后 1.2 秒急促滴答：基音随步数逐级抬高，穿透高频锤击声
+	if muted:
+		return
+	var pitch := clampf(1.0 + float(step_idx) * 0.085, 0.8, 2.0)
+	_play("frz_tick", pitch, -4.5)
+
+func play_frz_end() -> void:
+	if muted:
+		return
+	_play("frz_end", 1.0, -4.0)
 
 func toggle_mute() -> void:
 	muted = not muted
@@ -400,6 +416,41 @@ func _gen_crack_light() -> PackedFloat32Array:
 		prev = w
 		var env := exp(-t * 32.0) * (1.0 if t < 0.04 else 0.35)
 		out[i] = (hp * 0.6 + sin(TAU * 740.0 * t) * 0.22) * env * 0.65
+	return out
+
+func _gen_frz_tick() -> PackedFloat32Array:
+	# 45ms 清脆木鱼/节拍器滴答：高频正弦 + 泛音 + 2ms 起音噪声，快速衰减不拖尾
+	var n := int(MIX_RATE * 0.048)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var ph1 := 0.0
+	var ph2 := 0.0
+	for i in n:
+		var t := float(i) / MIX_RATE
+		ph1 += TAU * 2380.0 / MIX_RATE
+		ph2 += TAU * 3570.0 / MIX_RATE
+		var atk := clampf(t / 0.0009, 0.0, 1.0)
+		var body := (sin(ph1) * 0.75 + sin(ph2) * 0.35) * exp(-t * 95.0)
+		var click := (randf_range(-0.3, 0.3) if t < 0.0025 else 0.0) * (1.0 - t / 0.0025)
+		out[i] = (body + click) * atk * 0.85
+	return out
+
+func _gen_frz_end() -> PackedFloat32Array:
+	# 320ms 狂暴结束提示：B5 -> D5 下行动机双音（一听就是“时间到”而非碎裂爆炸）
+	var n := int(MIX_RATE * 0.34)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / MIX_RATE
+		var s := 0.0
+		if t < 0.13:
+			var a1 := clampf(t / 0.004, 0.0, 1.0)
+			s += (sin(TAU * 987.77 * t) + 0.35 * sin(TAU * 1975.5 * t)) * exp(-t * 12.0) * 0.5 * a1
+		else:
+			var t2 := t - 0.13
+			var a2 := clampf(t2 / 0.004, 0.0, 1.0)
+			s += (sin(TAU * 587.33 * t2) + 0.32 * sin(TAU * 1174.66 * t2)) * exp(-t2 * 9.0) * 0.62 * a2
+		out[i] = clampf(s * 0.85, -0.88, 0.88)
 	return out
 
 func _gen_cash() -> PackedFloat32Array:

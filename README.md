@@ -6,9 +6,9 @@
 
 浏览器打开即玩（无需下载、无需登录）：
 
-**https://utdfjk7ryvsy6.ok.kimi.link/**（推荐，国内加载更快）
+**快速通道（国内直连，推荐）：https://utdfjk7ryvsy6.ok.kimi.link/**
 
-备用 GitHub Pages：**https://brian-lin-c.github.io/gunlu/**
+GitHub Pages 备用链接（海外访问更快）：**https://brian-lin-c.github.io/gunlu/**
 
 ## 核心玩法（一眼看懂）
 

@@ -92,6 +92,7 @@ const INGOT_BODY_W := [
 ]
 # INGOT_BODY_W_END
 
+const FRZ_TICK_AT := [1.2, 0.95, 0.70, 0.50, 0.32, 0.18]
 const INGOT_CX := 632.0
 const INGOT_GROUND_Y := 468.0
 
@@ -426,6 +427,7 @@ var _tujian_banner := ""
 var aura_layer: Node2D = null
 var _aura_t := 0.0
 var _mote_spawn_t := 0.0
+var _frz_prev_left := 0.0
 var _sc_pass := 0
 var _sc_fail: Array = []
 
@@ -1512,6 +1514,8 @@ func _handle_event(ev: Dictionary) -> void:
 			_toast_text = "【狂暴免碎】限时免碎狂砸！只涨估值、绝不碎裂，快砸！"
 			_toast_t = 2.5
 		"frenzy_end":
+			sfx.play_frz_end()
+			_frz_prev_left = 0.0
 			_toast_text = "狂暴结束啦，碎率恢复——估值已高就按回车/S 收手落袋！"
 			_toast_t = 2.8
 		"unlock":
@@ -1572,6 +1576,7 @@ func _process(delta: float) -> void:
 	if not capture_freeze and not modal_pause:
 		econ.tick(delta)
 		_drain_events()
+		_step_frenzy_audio()
 	_step_fx(delta)
 	_step_visuals(delta)
 	_refresh_ui()
@@ -2727,8 +2732,14 @@ func _run_autotest() -> void:
 	_refresh_ui()
 	_scene_check(not frenzy_bar_bg.visible and String(lbl_forge_main.text) == "再锻一次", "狂暴结束后计时进度条自动隐藏且按钮恢复常规文案")
 
+	# 14. 狂暴最后1.2秒滴答音效与结束提示音
+	sfx.play_frz_tick(5)
+	sfx.play_frz_end()
+	_scene_check(sfx.streams.has("frz_tick") and sfx.streams.has("frz_end") and float(sfx.streams["frz_tick"].get_length()) > 0.02 and float(sfx.streams["frz_end"].get_length()) > 0.2, "狂暴滴答音与结束双音已合成加载且可直接播放")
+	_scene_check(_frz_ticks_crossed(1.30, 1.10).size() == 1 and _frz_ticks_crossed(1.25, 0.15).size() == 6 and _frz_ticks_crossed(0.50, 0.50).is_empty(), "狂暴最后1.2秒六个加速滴答刻度跨点触发不漏不重")
+
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
-	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 63 else 1)
+	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 65 else 1)
 
 
 func _save_shot(filename: String) -> void:
@@ -3318,3 +3329,27 @@ func _sync_tujian() -> void:
 	if tujian_lbl_hint.text != hint_txt:
 		tujian_lbl_hint.text = hint_txt
 
+
+
+# ---------------- 狂暴尾声急促滴答音效调度 ----------------
+func _frz_ticks_crossed(prev_l: float, cur_l: float) -> Array:
+	var out: Array = []
+	if cur_l <= 0.001:
+		return out
+	for k in FRZ_TICK_AT.size():
+		var th := float(FRZ_TICK_AT[k])
+		if prev_l > th and cur_l <= th:
+			out.append(k)
+	return out
+
+
+func _step_frenzy_audio() -> void:
+	if not econ.in_frenzy():
+		_frz_prev_left = 0.0
+		return
+	var cur_l := float(econ.frenzy_t)
+	if _frz_prev_left > 0.0:
+		var idxs := _frz_ticks_crossed(_frz_prev_left, cur_l)
+		for k in idxs:
+			sfx.play_frz_tick(int(k))
+	_frz_prev_left = cur_l
