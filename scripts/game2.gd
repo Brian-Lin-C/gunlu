@@ -92,6 +92,11 @@ const INGOT_BODY_W := [
 ]
 # INGOT_BODY_W_END
 
+const HAMMER_SKIN_ART := ["res://art/hammer_v4.png", "res://art/hammer_skin_1.webp", "res://art/hammer_skin_2.webp", "res://art/hammer_skin_3.webp", "res://art/hammer_skin_4.webp", "res://art/hammer_skin_5.webp"]
+const HAMMER_SKIN_NAMES := ["原配·工匠雕花锤", "赤铜百炼锤", "寒霜白银锤", "鎏金宝石战锤", "赤玉龙晶锤", "混元九天龙皇锤"]
+const HAMMER_SKIN_REQ := [0, 15, 35, 65, 100, 155]
+const HAMMER_SKIN_TAGS := ["原配", "精良 · 铜韵", "稀有 · 寒霜", "史诗 · 鎏金", "传说 · 赤玉", "神话 · 九龙"]
+const HAMMER_SKIN_DESC := ["金铺老师傅起家的老伙计", "百炼赤铜缠铜丝，温厚红韵", "冰蓝寒晶镶银骨，霜花凝光", "纯金重锤嵌双宝，帝王贵气", "赤玉龙晶为锤心，凤羽金辉", "金龙盘翠聚星核，万锤之尊"]
 const FRZ_TICK_AT := [1.2, 0.95, 0.70, 0.50, 0.32, 0.18]
 const INGOT_CX := 632.0
 const INGOT_GROUND_Y := 468.0
@@ -439,6 +444,22 @@ var tut_text: Label = null
 var tut_next_btn: Panel = null
 var tut_skip_btn: Panel = null
 var tut_ring: Panel = null
+var tex_hammers: Array = []
+var hammer_eq := 0
+var tujian_view := 0
+var tujian_switch_btn: Panel = null
+var tujian_wardrobe_root: Control = null
+var tujian_reward_card: Panel = null
+var _wh_panels: Array = []
+var _wh_icons: Array = []
+var _wh_tags: Array = []
+var _wh_names: Array = []
+var _wh_conds: Array = []
+var _wh_pbar_bg: Array = []
+var _wh_pbar_fill: Array = []
+var _wh_btns: Array = []
+var _wh_btn_lbls: Array = []
+var _wh_rects: Array = []
 var _tut_dirty := true
 var _tut_ring_key := "" 
 var _sc_pass := 0
@@ -661,6 +682,9 @@ func _load_textures() -> void:
 	item_mat = ShaderMaterial.new()
 	item_mat.shader = sh
 	tex_hammer = load("res://art/hammer_v4.png")
+	tex_hammers.clear()
+	for hp_s in HAMMER_SKIN_ART:
+		tex_hammers.append(load(String(hp_s)))
 	tex_coin = load("res://art/icon_coin_gold.png")
 	tex_lock = load("res://art/icon_lock.png")
 	tex_bolt = load("res://art/icon_bolt.png")
@@ -1386,12 +1410,22 @@ func _key_press(key: int) -> void:
 		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_P]:
 			_set_tujian(false)
 		elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
-			tujian_tier = int(key - KEY_1)
+			if tujian_view == 0:
+				tujian_tier = int(key - KEY_1)
+			elif int(key - KEY_1) < 5:
+				_equip_hammer(int(key - KEY_1))
 			_tujian_dirty_ui = true
-		elif key == KEY_LEFT:
+		elif key == KEY_6:
+			if tujian_view == 1:
+				_equip_hammer(5)
+			_tujian_dirty_ui = true
+		elif key == KEY_TAB or key == KEY_C:
+			tujian_view = 1 - tujian_view
+			_tujian_dirty_ui = true
+		elif key == KEY_LEFT and tujian_view == 0:
 			tujian_tier = (tujian_tier + 4) % 5
 			_tujian_dirty_ui = true
-		elif key == KEY_RIGHT:
+		elif key == KEY_RIGHT and tujian_view == 0:
 			tujian_tier = (tujian_tier + 1) % 5
 			_tujian_dirty_ui = true
 		return
@@ -1892,7 +1926,9 @@ func _step_visuals(dt: float) -> void:
 		# 鎏金雕花锻锤（锤头在上木柄在下）：支点为锤面接触点
 		var is_frz: bool = bool(econ.in_frenzy())
 		var cur_h := 212.0 if not is_frz else 218.0
-		var cur_w := cur_h * (745.0 / 1862.0)
+		var ham_t: Texture2D = hammer_tex.texture if hammer_tex.texture != null else tex_hammer
+		var ham_asp := (745.0 / 1862.0) if ham_t == null or ham_t.get_height() <= 0 else (float(ham_t.get_width()) / float(ham_t.get_height()))
+		var cur_w := cur_h * ham_asp
 		hammer_tex.size = Vector2(cur_w, cur_h)
 		hammer_tex.scale = Vector2.ONE
 		var face_local := Vector2(cur_w * 0.4991, cur_h * 0.035)
@@ -1972,7 +2008,9 @@ func _step_visuals(dt: float) -> void:
 		_hammer_rebound = 0.0
 		_hammer_hold = 0.0
 		var cur_h2 := 212.0
-		var cur_w2 := cur_h2 * (745.0 / 1862.0)
+		var ham_t2: Texture2D = hammer_tex.texture if hammer_tex.texture != null else tex_hammer
+		var ham_asp2 := (745.0 / 1862.0) if ham_t2 == null or ham_t2.get_height() <= 0 else (float(ham_t2.get_width()) / float(ham_t2.get_height()))
+		var cur_w2 := cur_h2 * ham_asp2
 		hammer_tex.size = Vector2(cur_w2, cur_h2)
 		var face2 := Vector2(cur_w2 * 0.4991, cur_h2 * 0.035)
 		hammer_tex.pivot_offset = face2
@@ -2855,8 +2893,41 @@ func _run_autotest() -> void:
 	_click_at(tut_skip_btn.get_global_rect().get_center())
 	_scene_check(not tut_active and tut_done_flag and tut_card.position == TUT_PANEL_R.position, "引导中点击跳过按钮立即结束且卡片位置稳定不漂移")
 
+	# 16. 典藏锤皮肤纯外观解锁、里程碑自动换上与锤柜换装
+	tujian_masks = [0, 0, 0, 0, 0]
+	tujian_claimed = [false, false, false, false, false]
+	tujian_all_claimed = false
+	hammer_eq = 0
+	tujian_view = 0
+	_set_tujian(true)
+	_refresh_ui()
+	_click_at(tujian_switch_btn.get_global_rect().get_center())
+	_refresh_ui()
+	_scene_check(tujian_view == 1 and tujian_wardrobe_root.visible and not (tujian_card_panels[0] as Panel).visible and _wh_rects.size() == 6, "点击图鉴左上切换按钮打开典藏锤柜（6张大卡）且隐藏宝物网格")
+	_tujian_dirty_ui = true
+	_sync_tujian()
+	_scene_check(not _hammer_skin_unlocked(1) and not _equip_hammer(5) and hammer_eq == 0 and String((_wh_btn_lbls[5] as Label).text) == "未解锁", "未达点亮数时典藏锤锁定、调用装备接口被拒绝且显示未解锁")
+	# 第15件点亮时跨越 15 门槛自动解锁并换上赤铜百炼锤
+	tujian_masks[0] = (1 << 14) - 1
+	_tujian_record(0, 14)
+	_refresh_ui()
+	_scene_check(hammer_eq == 1 and hammer_tex.texture == tex_hammers[1] and String((_wh_btn_lbls[1] as Label).text) == "✓ 当前装备中", "图鉴累计点亮满15件瞬间自动解锁并装备赤铜百炼锤、锤柜按钮显示当前装备中")
+	# 累计 35 件解锁寒霜白银锤并可手动换回旧锤
+	tujian_masks[1] = (1 << 20) - 1  # 粗铜15 + 精银20 = 35
+	_tujian_record(1, 20)  # 已含则不重复计，下面直接点亮未点格
+	tujian_masks[1] = (1 << 20) - 1
+	_sync_hammer_skin()
+	_scene_check(_hammer_skin_unlocked(2) and _equip_hammer(2) and hammer_eq == 2 and hammer_tex.texture == tex_hammers[2], "图鉴累计35件解锁寒霜白银锤且可点击手动装备")
+	_scene_check(_equip_hammer(0) and hammer_eq == 0 and hammer_tex.texture == tex_hammers[0], "已解锁外观可随时换回初始工匠雕花锤且锤子贴图同步更新")
+	_key_press(KEY_TAB)
+	_refresh_ui()
+	_scene_check(tujian_view == 0 and (tujian_card_panels[0] as Panel).visible, "锤柜内按 Tab 键切回宝物图鉴并恢复宝物卡片显示")
+	_set_tujian(false)
+	hammer_eq = 0
+	_sync_hammer_skin()
+
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
-	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 71 else 1)
+	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 78 else 1)
 
 
 func _save_shot(filename: String) -> void:
@@ -3137,6 +3208,44 @@ func _run_capture() -> void:
 	await _save_shot("v5_18_tutorial_explain.png")
 	_tut_finish()
 
+	# 15. 典藏锤柜界面（40件点亮：前3把已解锁、后3把带剪影与进度条）
+	tujian_masks = [(1 << 31) - 1, (1 << 9) - 1, 0, 0, 0]  # 31 + 9 = 40 件
+	hammer_eq = 2
+	_sync_hammer_skin()
+	_set_tujian(true)
+	tujian_view = 1
+	_tujian_dirty_ui = true
+	await _wait_frames(3)
+	_refresh_ui()
+	await _save_shot("v5_19_hammer_wardrobe.png")
+	_set_tujian(false)
+	tujian_view = 0
+
+	# 16. 混元九天龙皇锤（皮肤5）配翡翠混元天玺实机挥锤台
+	tujian_masks = [(1 << 31) - 1, (1 << 31) - 1, (1 << 31) - 1, (1 << 31) - 1, (1 << 31) - 1]
+	hammer_eq = 5
+	_sync_hammer_skin()
+	econ.sel_tier = 4
+	econ.on_table = true
+	econ.tier_rank = [0, 0, 0, 0, 18]
+	econ.stake = float(econ.raw_stake_for(4))
+	econ.level = 30
+	econ._sync_value()
+	_value_shown = float(econ.value)
+	_last_tier = -1
+	_last_indep_lv = -1
+	_last_form_stage = _stage_for_level(30)
+	_royal_flow_val = 1.0
+	_item_pop = 1.0
+	_item_squash = 0.0
+	_aura_t = 2.35
+	_toast_t = 0.0
+	particles.clear()
+	_seed_capture_motes(4, 26)
+	await _wait_frames(3)
+	_item_pop = 1.0
+	await _save_shot("v5_20_royal_hammer_ingame.png")
+
 	print("CAPTURE2_DONE")
 	get_tree().quit(0)
 
@@ -3243,6 +3352,7 @@ func _tujian_save() -> void:
 		cfg.set_value("tujian", "m%d" % t, int(tujian_masks[t]))
 		cfg.set_value("tujian", "c%d" % t, bool(tujian_claimed[t]))
 	cfg.set_value("tujian", "all_bonus", bool(tujian_all_claimed))
+	cfg.set_value("hammer", "eq", int(hammer_eq))
 	cfg.save("user://gunlu_tujian.cfg")
 
 
@@ -3256,6 +3366,8 @@ func _tujian_load() -> void:
 		tujian_masks[t] = maxi(0, int(cfg.get_value("tujian", "m%d" % t, 0))) & ((1 << 31) - 1)
 		tujian_claimed[t] = bool(cfg.get_value("tujian", "c%d" % t, false))
 	tujian_all_claimed = bool(cfg.get_value("tujian", "all_bonus", false))
+	hammer_eq = clampi(int(cfg.get_value("hammer", "eq", 0)), 0, 5)
+	_sync_hammer_skin()
 
 
 func _tujian_vol_bonus(t: int) -> float:
@@ -3291,6 +3403,7 @@ func _tujian_record(t_idx: int, lv: int) -> void:
 	var bit := 1 << l
 	if (int(tujian_masks[t]) & bit) != 0:
 		return
+	var before_total := _tujian_total_count()
 	tujian_masks[t] = int(tujian_masks[t]) | bit
 	_tujian_dirty_ui = true
 	var need_save := true
@@ -3317,6 +3430,24 @@ func _tujian_record(t_idx: int, lv: int) -> void:
 		_tujian_banner = "万世宗师！全 155 件宝物大圆满，宗师豪赏 +%s 文！" % _fmt_money(grand)
 		_toast_text = _tujian_banner
 		_toast_t = 6.0
+	# 典藏锤纯外观里程碑：图鉴累计点亮跨越 15/35/65/100/155 件时解锁新锤并自动换上
+	var after_total := _tujian_total_count()
+	var new_hammers: Array = []
+	for hk in range(1, 6):
+		var req_n := int(HAMMER_SKIN_REQ[hk])
+		if before_total < req_n and after_total >= req_n:
+			new_hammers.append(hk)
+	if not new_hammers.is_empty():
+		var best_k := int(new_hammers[new_hammers.size() - 1])
+		hammer_eq = best_k
+		_sync_hammer_skin()
+		sfx.play_fanfare()
+		_spawn_stars(45, GOLD)
+		var hm_msg := "喜提典藏锤【%s】已自动换上（图鉴左上「典藏锤柜」可换）" % String(HAMMER_SKIN_NAMES[best_k])
+		_tujian_banner = (_tujian_banner + " ｜ " + hm_msg) if _tujian_banner != "" else (hm_msg + "！")
+		_toast_text = _tujian_banner
+		_toast_t = 5.5
+	_tujian_dirty_ui = true
 	if need_save:
 		_tujian_save()
 
@@ -3346,6 +3477,17 @@ func _click_tujian(p: Vector2) -> void:
 	var close_global := Rect2(TUJIAN_PANEL_R.position + TUJIAN_CLOSE_LOCAL_R.position, TUJIAN_CLOSE_LOCAL_R.size)
 	if not TUJIAN_PANEL_R.has_point(p) or close_global.has_point(p):
 		_set_tujian(false)
+		return
+	if tujian_switch_btn != null and tujian_switch_btn.get_global_rect().has_point(p):
+		tujian_view = 1 - tujian_view
+		_tujian_dirty_ui = true
+		_tujian_banner = ""
+		return
+	if tujian_view == 1:
+		for wi in 6:
+			if wi < _wh_rects.size() and (_wh_rects[wi] as Rect2).has_point(p):
+				_equip_hammer(wi)
+				return
 		return
 	for t in 5:
 		if t < tujian_tab_rects.size() and (tujian_tab_rects[t] as Rect2).has_point(p):
@@ -3377,6 +3519,10 @@ func _build_tujian_overlay() -> void:
 	tujian_lbl_total = add_lbl(tp, Vector2(760, 14), Vector2(156, 34), "已点亮 0/155", 15, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_RIGHT)
 	var tcb := add_panel(tp, TUJIAN_CLOSE_LOCAL_R, Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 12, false)
 	add_lbl(tcb, Vector2.ZERO, tcb.size, "关闭 Esc", 14, Color(1, 1, 1), true)
+
+	tujian_switch_btn = add_panel(tp, Rect2(240, 15, 160, 30), Color(1.0, 0.94, 0.76), GOLD_BORDER, 10, false)
+	var sw_lbl := add_lbl(tujian_switch_btn, Vector2.ZERO, tujian_switch_btn.size, "典藏锤柜", 14, Color(0.62, 0.36, 0.04), true)
+	tujian_switch_btn.set_meta("lbl", sw_lbl)
 
 	tujian_tab_panels.clear()
 	tujian_tab_lbls.clear()
@@ -3421,11 +3567,47 @@ func _build_tujian_overlay() -> void:
 			var r1 := add_lbl(rp, Vector2(2, 35), Vector2(114, 20), "本卷豪赏", 12, GOLD_DARK, true)
 			var r2 := add_lbl(rp, Vector2(2, 55), Vector2(114, 20), "", 12, INK, true)
 			var r3 := add_lbl(rp, Vector2(2, 76), Vector2(114, 22), "", 11, INK_SOFT, false)
+			tujian_reward_card = rp
 			tujian_reward_lbls.append(r1)
 			tujian_reward_lbls.append(r2)
 			tujian_reward_lbls.append(r3)
 
 	tujian_lbl_hint = add_lbl(tp, Vector2(32, 572), Vector2(1016, 30), "", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+
+	# 典藏锤柜视图根节点与 6 张大卡片（2行 x 3列）
+	tujian_wardrobe_root = Control.new()
+	tujian_wardrobe_root.position = Vector2.ZERO
+	tujian_wardrobe_root.size = Vector2(1080, 636)
+	tujian_wardrobe_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tujian_wardrobe_root.visible = false
+	tp.add_child(tujian_wardrobe_root)
+	_wh_panels.clear(); _wh_icons.clear(); _wh_tags.clear(); _wh_names.clear(); _wh_conds.clear()
+	_wh_pbar_bg.clear(); _wh_pbar_fill.clear(); _wh_btns.clear(); _wh_btn_lbls.clear(); _wh_rects.clear()
+	for wi in 6:
+		var wcol := wi % 3
+		var wrow := int(wi / 3)
+		var wpos := Vector2(34 + wcol * 342, 88 + wrow * 242)
+		var wsz := Vector2(328, 232)
+		var wp := add_panel(tujian_wardrobe_root, Rect2(wpos, wsz), PAPER, BORDER_SOFT, 16, false)
+		add_panel(wp, Rect2(10, 12, 116, 208), PAPER_WARM, BORDER_SOFT, 12, false)
+		var wic := add_tex(wp, Vector2(14, 16), Vector2(108, 200), tex_hammers[wi] if wi < tex_hammers.size() else tex_hammer)
+		var wt := add_lbl(wp, Vector2(134, 14), Vector2(186, 20), String(HAMMER_SKIN_TAGS[wi]), 11, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_LEFT)
+		var wn := add_lbl(wp, Vector2(134, 35), Vector2(186, 28), String(HAMMER_SKIN_NAMES[wi]), 17, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+		var wd := add_lbl(wp, Vector2(134, 65), Vector2(186, 38), String(HAMMER_SKIN_DESC[wi]), 11, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+		wd.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		wd.custom_minimum_size = Vector2.ZERO
+		wd.size = Vector2(186, 38)
+		var wc := add_lbl(wp, Vector2(134, 104), Vector2(186, 38), "", 11, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+		wc.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		wc.custom_minimum_size = Vector2.ZERO
+		wc.size = Vector2(186, 38)
+		var wpb := add_panel(wp, Rect2(134, 146, 178, 6), Color(0.88, 0.86, 0.80), BORDER_SOFT, 3, false)
+		var wpf := add_panel(wpb, Rect2(0, 0, 178, 6), Color(1.0, 0.70, 0.14), GOLD, 3, false)
+		var wbtn := add_panel(wp, Rect2(134, 186, 178, 34), Color(1.0, 0.88, 0.42), GOLD_BORDER, 10, false)
+		var wbl := add_lbl(wbtn, Vector2.ZERO, wbtn.size, "", 14, INK, true)
+		_wh_panels.append(wp); _wh_icons.append(wic); _wh_tags.append(wt); _wh_names.append(wn); _wh_conds.append(wc)
+		_wh_pbar_bg.append(wpb); _wh_pbar_fill.append(wpf); _wh_btns.append(wbtn); _wh_btn_lbls.append(wbl)
+		_wh_rects.append(Rect2(TUJIAN_PANEL_R.position + wpos, wsz))
 
 
 func _sync_tujian() -> void:
@@ -3435,7 +3617,21 @@ func _sync_tujian() -> void:
 	if not tujian_open:
 		return
 
-	if _tujian_dirty_ui:
+	if tujian_switch_btn != null:
+		var swl: Label = tujian_switch_btn.get_meta("lbl") as Label
+		if swl != null:
+			swl.text = "返回图鉴" if tujian_view == 1 else "典藏锤柜"
+	var book_vis := (tujian_view == 0)
+	for tp0 in tujian_tab_panels:
+		(tp0 as Panel).visible = book_vis
+	for cp0 in tujian_card_panels:
+		(cp0 as Panel).visible = book_vis
+	if tujian_reward_card != null:
+		tujian_reward_card.visible = book_vis
+	if tujian_wardrobe_root != null:
+		tujian_wardrobe_root.visible = not book_vis
+
+	if _tujian_dirty_ui and tujian_view == 0:
 		tujian_lbl_total.text = "已点亮 %d/155" % _tujian_total_count()
 		var sub_default := "打出来过的器物自动点亮立绘并永久记录 · 未点亮的只留剪影 · 集齐一卷豪赏胚价 x120 文"
 		tujian_lbl_sub.text = _tujian_banner if _tujian_banner != "" else sub_default
@@ -3465,18 +3661,56 @@ func _sync_tujian() -> void:
 		(tujian_reward_lbls[2] as Label).add_theme_color_override("font_color", GREEN.darkened(0.15) if bool(tujian_claimed[cur_t]) else INK_SOFT)
 		_tujian_dirty_ui = false
 
-	# 悬浮卡片提示（实时更新，不开弹窗也能当通关收集清单看）
+	if _tujian_dirty_ui and tujian_view == 1:
+		tujian_lbl_total.text = "已点亮 %d/155" % _tujian_total_count()
+		tujian_lbl_sub.text = "典藏锤柜 · 纯外观收藏，不改变任何概率与数值 · 累计点亮图鉴解锁更华丽神锤"
+		tujian_lbl_sub.add_theme_color_override("font_color", INK_SOFT)
+		var tot_now := _tujian_total_count()
+		for wi in 6:
+			var w_un := _hammer_skin_unlocked(wi)
+			var w_eq := (hammer_eq == wi and w_un)
+			var wic: TextureRect = _wh_icons[wi]
+			wic.texture = tex_hammers[wi]
+			wic.modulate = Color(1, 1, 1, 1) if w_un else Color(0.15, 0.20, 0.18, 0.82)
+			(_wh_panels[wi] as Panel).add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.965, 0.88) if w_eq else PAPER, GOLD if w_eq else (TIER_FX[mini(wi, 4)]["ring"] if w_un else BORDER_SOFT), 2 if (w_eq or w_un) else 1, 16, false))
+			(_wh_tags[wi] as Label).text = String(HAMMER_SKIN_TAGS[wi]) + ("（已解锁）" if w_un else "")
+			(_wh_btns[wi] as Panel).visible = true
+			var bcol := Color(0.88, 0.98, 0.90) if w_eq else (Color(1.0, 0.88, 0.42) if w_un else Color(0.90, 0.89, 0.85))
+			(_wh_btns[wi] as Panel).add_theme_stylebox_override("panel", sb_style(bcol, GREEN if w_eq else (GOLD_BORDER if w_un else BORDER_SOFT), 1, 10, false))
+			(_wh_btn_lbls[wi] as Label).text = "✓ 当前装备中" if w_eq else ("点击装备此锤" if w_un else "未解锁")
+			(_wh_btn_lbls[wi] as Label).add_theme_color_override("font_color", GREEN.darkened(0.15) if w_eq else INK)
+			if w_un:
+				(_wh_conds[wi] as Label).text = "已解锁 · 纯外观无数值"
+				(_wh_pbar_bg[wi] as Panel).visible = false
+			else:
+				var reqw := int(HAMMER_SKIN_REQ[wi])
+				(_wh_conds[wi] as Label).text = "需图鉴点亮 %d 件\n当前已点亮 %d 件" % [reqw, tot_now]
+				(_wh_pbar_bg[wi] as Panel).visible = true
+				(_wh_pbar_fill[wi] as Panel).size = Vector2(maxf(2.0, 178.0 * clampf(float(tot_now) / float(maxi(1, reqw)), 0.0, 1.0)), 6)
+		_tujian_dirty_ui = false
+
+	# 悬浮提示（按当前视图分别显示宝物/锤子信息）
 	var mp := get_viewport().get_mouse_position()
 	var hint_txt := "打出来过的宝物自动点亮入册并永久保存 · 点卷签或按 1~5 换卷（←/→ 也可） · Esc / P 关闭"
-	var cur_t := clampi(tujian_tier, 0, 4)
-	for i in 31:
-		if i < tujian_card_rects.size() and (tujian_card_rects[i] as Rect2).has_point(mp):
-			var seen := (int(tujian_masks[cur_t]) & (1 << i)) != 0
-			if seen:
-				hint_txt = "+%d %s 已点亮收录 ✓（%s）" % [i, _ingot_label(cur_t, i), String(Econ3.TIER_NAMES[cur_t])]
-			else:
-				hint_txt = "未点亮目标：用【%s】锻造至 +%d 即可点亮「%s」（%s）" % [String(Econ3.TIER_NAMES[cur_t]), i, String(LEVEL_NAMES[i]), _fmt_money(float(Econ3.TIER_COST[cur_t]) * 120.0) + " 集齐豪赏等你拿"]
-			break
+	if tujian_view == 0:
+		var cur_t := clampi(tujian_tier, 0, 4)
+		for i in 31:
+			if i < tujian_card_rects.size() and (tujian_card_rects[i] as Rect2).has_point(mp):
+				var seen := (int(tujian_masks[cur_t]) & (1 << i)) != 0
+				if seen:
+					hint_txt = "+%d %s 已点亮收录 ✓（%s）" % [i, _ingot_label(cur_t, i), String(Econ3.TIER_NAMES[cur_t])]
+				else:
+					hint_txt = "未点亮目标：用【%s】锻造至 +%d 即可点亮「%s」（%s）" % [String(Econ3.TIER_NAMES[cur_t]), i, String(LEVEL_NAMES[i]), _fmt_money(float(Econ3.TIER_COST[cur_t]) * 120.0) + " 集齐豪赏等你拿"]
+				break
+	else:
+		hint_txt = "纯外观收藏 · 不改变任何数值 · 点已解锁的锤子立即换上（也可按数字键 1~6） · Tab / 左上按钮返回图鉴"
+		for wi in 6:
+			if wi < _wh_rects.size() and (_wh_rects[wi] as Rect2).has_point(mp):
+				if _hammer_skin_unlocked(wi):
+					hint_txt = "【%s】%s" % [String(HAMMER_SKIN_NAMES[wi]), ("当前已装备此锤" if hammer_eq == wi else "点击立即装备此锤（纯外观）")]
+				else:
+					hint_txt = "未解锁【%s】：图鉴累计点亮 %d 件自动解锁（当前已点亮 %d / %d 件）" % [String(HAMMER_SKIN_NAMES[wi]), int(HAMMER_SKIN_REQ[wi]), _tujian_total_count(), int(HAMMER_SKIN_REQ[wi])]
+				break
 	if tujian_lbl_hint.text != hint_txt:
 		tujian_lbl_hint.text = hint_txt
 
@@ -3629,3 +3863,35 @@ func _sync_tutorial() -> void:
 	else:
 		if tut_ring != null:
 			tut_ring.visible = false
+
+
+# ---------------- 典藏锤纯外观逻辑 ----------------
+func _hammer_skin_unlocked(idx: int) -> bool:
+	if idx == 0:
+		return true
+	if idx < 0 or idx >= 6:
+		return false
+	return _tujian_total_count() >= int(HAMMER_SKIN_REQ[idx])
+
+
+func _sync_hammer_skin() -> void:
+	if hammer_eq < 0 or hammer_eq >= 6 or not _hammer_skin_unlocked(hammer_eq):
+		hammer_eq = 0
+	if tex_hammers.size() == 6:
+		var t: Texture2D = tex_hammers[hammer_eq]
+		if t != null:
+			tex_hammer = t
+			if hammer_tex != null:
+				hammer_tex.texture = t
+
+
+func _equip_hammer(idx: int) -> bool:
+	if idx < 0 or idx >= 6 or not _hammer_skin_unlocked(idx):
+		return false
+	hammer_eq = idx
+	_sync_hammer_skin()
+	_tujian_dirty_ui = true
+	_press_feedback("hammer_eq")
+	sfx.play_tier_strike(2, "up")
+	_tujian_save()
+	return true
