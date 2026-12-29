@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cuaoinjmapsxr"
-path="res://.godot/imported/tier_4.png-87b29a43b4324ee1d90d79d057b50622.ctex"
+uid="uid://ccadymay6v644"
+path="res://.godot/imported/ingot_m0_s0.webp-8521199c1cc7feb8188d989e1935374e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/tier_4.png"
-dest_files=["res://.godot/imported/tier_4.png-87b29a43b4324ee1d90d79d057b50622.ctex"]
+source_file="res://art/ingot_m0_s0.webp"
+dest_files=["res://.godot/imported/ingot_m0_s0.webp-8521199c1cc7feb8188d989e1935374e.ctex"]
 
 [params]
 

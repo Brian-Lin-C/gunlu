@@ -6,18 +6,92 @@ extends Control
 const Econ2 = preload("res://scripts/econ2.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
 
-const TIER_ART := [
-	"res://art/tier_0.png",
-	"res://art/tier_1.png",
-	"res://art/tier_2.png",
-	"res://art/tier_3.png",
-	"res://art/tier_4.png",
+# 5 档材质 x 5 阶器型 = 25 张精修统一画风立绘（WebP 小体积）
+const INGOT_ART: Array = [
+	["res://art/ingot_m0_s0.webp", "res://art/ingot_m0_s1.webp", "res://art/ingot_m0_s2.webp", "res://art/ingot_m0_s3.webp", "res://art/ingot_m0_s4.webp"],
+	["res://art/ingot_m1_s0.webp", "res://art/ingot_m1_s1.webp", "res://art/ingot_m1_s2.webp", "res://art/ingot_m1_s3.webp", "res://art/ingot_m1_s4.webp"],
+	["res://art/ingot_m2_s0.webp", "res://art/ingot_m2_s1.webp", "res://art/ingot_m2_s2.webp", "res://art/ingot_m2_s3.webp", "res://art/ingot_m2_s4.webp"],
+	["res://art/ingot_m3_s0.webp", "res://art/ingot_m3_s1.webp", "res://art/ingot_m3_s2.webp", "res://art/ingot_m3_s3.webp", "res://art/ingot_m3_s4.webp"],
+	["res://art/ingot_m4_s0.webp", "res://art/ingot_m4_s1.webp", "res://art/ingot_m4_s2.webp", "res://art/ingot_m4_s3.webp", "res://art/ingot_m4_s4.webp"],
+]
+const STAGE_MIN_LV := [0, 3, 6, 10, 15]
+const STAGE_NAMES := ["粗锻坯料", "精锻方锭", "百炼宝锭", "华饰重宝", "传世神品"]
+const INGOT_STAGE_LABELS: Array = [
+	["粗铜料", "精铜锭", "铜元宝", "鎏金铜宝", "赤铜龙玺"],
+	["粗银料", "精银锭", "银元宝", "鎏金银宝", "白银龙玺"],
+	["粗金料", "精金锭", "金元宝", "鎏金重宝", "盘龙金玺"],
+	["赤金料", "赤金方锭", "赤金宝盆", "红宝金尊", "赤金帝玺"],
+	["翡翠料", "翡翠方章", "翡翠宝盆", "金镶翠宝", "帝王龙玺"],
 ]
 const TIER_SHORT := ["铜坯", "银锭", "金坯", "赤玺", "玉玺"]
-# 各档胚子在 210x168 框内的 [pivot_x, pivot_y(可见底)]，使 pivot 世界位置恒为 (640, 452)
-const TIER_PIVOT := [
-	Vector2(104.3, 166.0), Vector2(104.54, 166.0), Vector2(104.5, 146.22), Vector2(104.46, 166.0), Vector2(104.56, 166.0),
+
+static func _stage_for_level(lv: int) -> int:
+	if lv >= 15:
+		return 4
+	if lv >= 10:
+		return 3
+	if lv >= 6:
+		return 2
+	if lv >= 3:
+		return 1
+	return 0
+
+# INGOT_LAYOUT_BEGIN（离线生成：每项 [box_w, box_h, pv_x, pv_y]，使可见底落在 y=452、可见中心 x 落在 640）
+const INGOT_LAYOUT := [
+	Vector4(196, 150, 97.28, 142.0), Vector4(210, 164, 104.26, 158.0), Vector4(226, 176, 112.64, 140.0), Vector4(240, 186, 121.27, 172.0), Vector4(254, 198, 139.39, 195.0),
+	Vector4(196, 150, 97.68, 140.0), Vector4(210, 164, 104.26, 159.0), Vector4(226, 176, 112.4, 142.0), Vector4(240, 186, 119.27, 156.0), Vector4(254, 198, 137.41, 197.0),
+	Vector4(196, 150, 97.49, 145.0), Vector4(210, 164, 104.42, 161.0), Vector4(226, 176, 113.06, 143.0), Vector4(240, 186, 119.58, 154.0), Vector4(254, 198, 133.28, 197.0),
+	Vector4(196, 150, 97.4, 146.0), Vector4(210, 164, 104.35, 157.0), Vector4(226, 176, 112.56, 140.0), Vector4(240, 186, 119.62, 175.0), Vector4(254, 198, 136.63, 197.0),
+	Vector4(196, 150, 99.38, 137.0), Vector4(210, 164, 104.7, 162.0), Vector4(226, 176, 112.73, 147.0), Vector4(240, 186, 119.69, 173.0), Vector4(254, 198, 136.63, 197.0),
 ]
+# INGOT_LAYOUT_END
+
+const INGOT_SHADER_CODE := """shader_type canvas_item;
+
+// 胚子锤炼质感反馈 shader（轻量、Web 兼容）：
+// - 外描边金晕：等级越高越亮越宽，不遮住立绘材质细节
+// - 抛光金光扫掠：每次真正 +1/+2 级时一道柔金高光斜带扫过表面
+// - 暖金微升 + 落锤亮闪
+
+uniform float u_glow_strength : hint_range(0.0, 1.5) = 0.0;
+uniform vec4 u_glow_color : source_color = vec4(1.0, 0.78, 0.22, 1.0);
+uniform float u_glow_radius : hint_range(0.5, 8.0) = 2.5;
+uniform vec2 u_texel_size = vec2(0.003, 0.003);
+uniform float u_sweep_pos : hint_range(-1.0, 2.5) = -1.0;
+uniform float u_sweep_alpha : hint_range(0.0, 1.0) = 0.0;
+uniform float u_flash : hint_range(0.0, 1.0) = 0.0;
+uniform float u_warmth : hint_range(0.0, 1.0) = 0.0;
+
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+
+	// 外描边光晕（仅在本体透明外侧计算，避免污染材质本身）
+	vec4 glow_col = vec4(u_glow_color.rgb, 0.0);
+	if (u_glow_strength > 0.001 && c.a < 0.995) {
+		float n_a = 0.0;
+		for (int i = 0; i < 8; i++) {
+			float ang = float(i) * 0.785398163;
+			vec2 dir = vec2(cos(ang), sin(ang)) * u_texel_size * u_glow_radius;
+			float a1 = texture(TEXTURE, UV + dir).a;
+			float a2 = texture(TEXTURE, UV + dir * 0.5).a * 0.85;
+			n_a = max(n_a, max(a1, a2));
+		}
+		glow_col.a = clamp(n_a * (1.0 - c.a) * u_glow_strength * 0.9, 0.0, 0.82);
+	}
+
+	// 主体材质提亮与命中微闪
+	vec3 body = c.rgb * (1.0 + u_warmth * 0.13) + vec3(1.0, 0.94, 0.75) * u_flash * 0.28;
+
+	// 抛光扫掠光带（只在胚子表面内出现）
+	float diag = UV.x * 0.62 + UV.y * 0.88;
+	float band = smoothstep(0.11, 0.0, abs(diag - u_sweep_pos));
+	body += (u_glow_color.rgb * 0.55 + vec3(1.0) * 0.45) * band * u_sweep_alpha * 0.55;
+
+	vec4 main_col = vec4(clamp(body, 0.0, 1.0), c.a);
+	COLOR = mix(glow_col, main_col, c.a);
+}
+"""
+
 # 5 档胚料专属视觉主题色（火花 / 名称 / 徽章 / 台面环色，克制点缀不糊屏）
 const TIER_FX := [
 	{"star": Color(1.0, 0.60, 0.16), "star2": Color(1.0, 0.86, 0.36), "label": Color(0.66, 0.30, 0.05), "name": Color(0.50, 0.25, 0.12), "ring": Color(0.88, 0.52, 0.22)},
@@ -63,6 +137,14 @@ var f_reg: Font = null
 var f_bold: Font = null
 
 var tex_tiers: Array = []
+var tex_ingots: Array = []
+var item_mat: ShaderMaterial = null
+var _polish_sweep_t := 0.0
+var _hit_flash_t := 0.0
+var _stage_ring_t := 0.0
+var _orbit_t := 0.0
+var _last_form_stage := -1
+var _prev_frame_level := 0
 var tex_hammer: Texture2D = null
 var tex_velvet_pad: Texture2D = null
 var tex_coin: Texture2D = null
@@ -170,6 +252,7 @@ var _hammer_rebound := 0.0
 var _hammer_hold := 0.0
 var _cur_head_pos := Vector2(748, 302)
 var _cur_angle := -0.4189
+var _layout_idx := 0
 var _value_shown := 0.0
 var _bank_shown := 0.0
 var _press_anim: Dictionary = {}
@@ -220,7 +303,29 @@ class FxCanvas extends Node2D:
 	var coin_tex: Texture2D = null
 	var arc_alpha := 0.0
 	var arc_prog := 0.0
+	var orbit_count := 0
+	var orbit_t := 0.0
+	var ring_t := 0.0
+	var orbit_col := Color(1.0, 0.8, 0.25)
 	func _draw() -> void:
+		# 进阶金色扩散冲击环
+		if ring_t > 0.01:
+			var rp := 1.0 - ring_t / 0.52
+			draw_set_transform(Vector2(640, 426), 0.0, Vector2(1.0, 0.52))
+			draw_arc(Vector2.ZERO, lerpf(72.0, 205.0, rp), 0.0, TAU, 48, Color(1.0, 0.82, 0.28, (1.0 - rp) * 0.85), lerpf(6.0, 1.5, rp), true)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# 随等级增多的环绕小金星（椭圆轨道公转，少而精）
+		if orbit_count > 0:
+			for i in orbit_count:
+				var a := orbit_t * 1.15 + float(i) * TAU / float(orbit_count)
+				var p := Vector2(640.0 + cos(a) * 128.0, 426.0 + sin(a) * 50.0)
+				var r := 6.0
+				var pts := PackedVector2Array()
+				for k in 8:
+					var rr := r if k % 2 == 0 else r * 0.36
+					pts.append(p + Vector2(cos(float(k) * PI / 4.0 + orbit_t), sin(float(k) * PI / 4.0 + orbit_t)) * rr)
+				draw_colored_polygon(pts, Color(orbit_col.r, orbit_col.g, orbit_col.b, 0.92))
+				draw_circle(p, 2.0, Color(1.0, 0.97, 0.85, 0.95))
 		if arc_alpha > 0.01:
 			# 挥锤破风弧光：以挥锤轨迹圆心画一段极淡暖金弧
 			var center := Vector2(730, 286)
@@ -284,8 +389,16 @@ func _ready() -> void:
 		call_deferred("_run_autotest")
 
 func _load_textures() -> void:
-	for p in TIER_ART:
-		tex_tiers.append(load(p))
+	for row in INGOT_ART:
+		var line: Array = []
+		for p in row:
+			line.append(load(String(p)))
+		tex_ingots.append(line)
+	tex_tiers = tex_ingots[0]
+	var sh := Shader.new()
+	sh.code = INGOT_SHADER_CODE
+	item_mat = ShaderMaterial.new()
+	item_mat.shader = sh
 	tex_hammer = load("res://art/hammer_v4.png")
 	tex_velvet_pad = load("res://art/velvet_pad.png")
 	tex_coin = load("res://art/icon_coin_gold.png")
@@ -472,7 +585,8 @@ func _build_scene() -> void:
 	)
 
 	# 胚子精灵（点它也能锤！）
-	item_tex = add_tex(self, Vector2(640 - 104.3, 452 - 166.0), Vector2(210, 168), tex_tiers[0])
+	item_tex = add_tex(self, Vector2(640 - 104.3, 452 - 166.0), Vector2(210, 168), tex_ingots[0][0])
+	item_tex.material = item_mat
 	item_tex.pivot_offset = Vector2(104.3, 166.0)
 	hammer_tex = add_tex(self, Vector2(700, 220), Vector2(85, 212), tex_hammer)
 	hammer_tex.stretch_mode = TextureRect.STRETCH_SCALE
@@ -863,6 +977,9 @@ func _handle_event(ev: Dictionary) -> void:
 			var outc := String(ev["outcome"])
 			var val := int(ev["value"])
 			_item_squash = 1.0
+			_hit_flash_t = 0.14
+			if int(ev.get("level", 0)) > _prev_frame_level:
+				_polish_sweep_t = 0.34
 			var t_idx: int = clampi(int(econ.sel_tier), 0, 4)
 			var fx: Dictionary = TIER_FX[t_idx]
 			if outc.begins_with("frenzy"):
@@ -1138,19 +1255,59 @@ func _step_visuals(dt: float) -> void:
 	hammer_tex.visible = bool(econ.on_table) and not bool(win_overlay.visible)
 
 	if econ.on_table:
-		var t_idx: int = int(econ.tier_index())
-		if t_idx != _last_tier:
+		var t_idx: int = clampi(int(econ.sel_tier), 0, 4)
+		var lv_now: int = int(econ.level)
+		var st_now: int = _stage_for_level(lv_now)
+		if t_idx != _last_tier or st_now != _last_form_stage:
+			# 跨器型阶段进阶：金光冲击环 + 礼花 + 号角（换档本身不刷号角只换器型）
+			if st_now != _last_form_stage and _last_form_stage >= 0 and st_now > _last_form_stage and t_idx == _last_tier:
+				_stage_ring_t = 0.52
+				_polish_sweep_t = 0.40
+				sfx.play_fanfare()
+				_spawn_sparks(28, TIER_FX[t_idx]["star"], TIER_FX[t_idx]["star2"])
+				_spawn_stars(18, TIER_FX[t_idx]["star"])
+				_spawn_float(Vector2(640, 268), "百炼进阶 · %s！" % STAGE_NAMES[st_now], TIER_FX[t_idx]["label"], 28)
 			_last_tier = t_idx
-			item_tex.texture = tex_tiers[t_idx]
-			_item_pop = 0.3
-		var pv: Vector2 = TIER_PIVOT[clampi(t_idx, 0, 4)]
-		item_tex.pivot_offset = pv
-		var base_s := lerpf(0.45, 1.0, _item_pop) * 0.98
-		var sx := base_s * (1.0 + 0.26 * _item_squash)
-		var sy := base_s * maxf(0.45, 1.0 - 0.36 * _item_squash)
+			_last_form_stage = st_now
+			_layout_idx = t_idx * 5 + st_now
+			item_tex.texture = tex_ingots[t_idx][st_now]
+			_item_pop = 0.45 if _item_pop > 0.9 else maxf(_item_pop, 0.45)
+		var lay: Vector4 = INGOT_LAYOUT[clampi(_layout_idx, 0, 24)]
+		item_tex.size = Vector2(lay.x, lay.y)
+		item_tex.pivot_offset = Vector2(lay.z, lay.w)
+		item_tex.position = Vector2(640.0 - lay.z, 452.0 - lay.w)
+		var base_s := lerpf(0.55, 1.0, _item_pop) * 0.98
+		var sx := base_s * (1.0 + 0.24 * _item_squash)
+		var sy := base_s * maxf(0.5, 1.0 - 0.32 * _item_squash)
 		item_tex.scale = Vector2(sx, sy)
-		item_tex.position = Vector2(640.0 - pv.x, 452.0 - pv.y)
-		item_tex.modulate = Color(1.04, 1.0, 0.90) if econ.in_frenzy() else Color(1, 1, 1)
+		item_tex.modulate = Color(1, 1, 1)
+
+		# 抛光扫掠 / 亮闪 / 金晕参数随等级与触发状态更新
+		_polish_sweep_t = maxf(0.0, _polish_sweep_t - dt)
+		_hit_flash_t = maxf(0.0, _hit_flash_t - dt)
+		_stage_ring_t = maxf(0.0, _stage_ring_t - dt)
+		_orbit_t += dt
+		if item_mat != null:
+			var tex_obj: Texture2D = item_tex.texture
+			if tex_obj != null and tex_obj.get_width() > 0:
+				item_mat.set_shader_parameter("u_texel_size", Vector2(1.0 / float(tex_obj.get_width()), 1.0 / float(tex_obj.get_height())))
+			item_mat.set_shader_parameter("u_glow_strength", clampf(float(lv_now) / 11.0, 0.0, 1.0) * 0.85)
+			item_mat.set_shader_parameter("u_glow_radius", 2.0 + minf(float(lv_now), 24.0) * 0.20)
+			item_mat.set_shader_parameter("u_glow_color", (TIER_FX[t_idx]["star"] as Color).lerp(Color(1.0, 0.82, 0.3), 0.45))
+			item_mat.set_shader_parameter("u_warmth", clampf(float(lv_now) * 0.06, 0.0, 1.0))
+			item_mat.set_shader_parameter("u_flash", (_hit_flash_t / 0.14) if _hit_flash_t > 0.0 else 0.0)
+			if _polish_sweep_t > 0.0:
+				var dur_s := 0.40 if lv_now >= 3 and st_now == _stage_for_level(lv_now) else 0.34
+				var prog := clampf(1.0 - _polish_sweep_t / 0.36, 0.0, 1.0)
+				item_mat.set_shader_parameter("u_sweep_pos", lerpf(-0.2, 1.75, prog))
+				item_mat.set_shader_parameter("u_sweep_alpha", sin(PI * prog) * 0.95)
+			else:
+				item_mat.set_shader_parameter("u_sweep_alpha", 0.0)
+		fx_layer.set("orbit_count", mini(8, lv_now / 3))
+		fx_layer.set("orbit_t", _orbit_t)
+		fx_layer.set("ring_t", _stage_ring_t)
+		fx_layer.set("orbit_col", TIER_FX[t_idx]["star"])
+		_prev_frame_level = lv_now
 
 		# 新鎏金雕花锻锤立绘（锤头在上木柄在下）：旋转支点为锤面接触点
 		var is_frz: bool = bool(econ.in_frenzy())
@@ -1222,6 +1379,12 @@ func _step_visuals(dt: float) -> void:
 		hammer_tex.rotation = _cur_angle
 		hammer_tex.modulate = Color(1.10, 1.05, 0.88) if is_frz else Color(1, 1, 1)
 	else:
+		_last_form_stage = -1
+		_prev_frame_level = 0
+		_polish_sweep_t = 0.0
+		_stage_ring_t = 0.0
+		fx_layer.set("orbit_count", 0)
+		fx_layer.set("ring_t", 0.0)
 		fx_layer.set("arc_alpha", 0.0)
 		_hammer_rebound = 0.0
 		_hammer_hold = 0.0
@@ -1271,7 +1434,7 @@ func _refresh_ui() -> void:
 
 	# 决策板内容
 	if econ.on_table:
-		lbl_item_name.text = String(econ.tier_name())
+		lbl_item_name.text = String(INGOT_STAGE_LABELS[clampi(int(econ.sel_tier), 0, 4)][_stage_for_level(int(econ.level))])
 		lbl_level_badge.text = "+%d" % int(econ.level)
 		lbl_value.text = "%s 文" % _fmt_int(roundi(_value_shown))
 		var pf := int(econ.profit())
@@ -1633,6 +1796,20 @@ func _run_autotest() -> void:
 	_drain_events()
 	_scene_check(int(econ.strikes_in_pot) == 0 and float(econ.fatigue_pct()) == 0.0, "收手开新炉后疲劳清零")
 
+	# 6c. 器型随等级蜕变 & 每次真实升级触发抛光扫掠
+	econ.cash_out()
+	econ.drain_events()
+	var tex_s0: Texture2D = item_tex.texture
+	econ.force_queue.append("great")
+	econ.request_strike()
+	econ.tick(0.5)
+	_drain_events()
+	_step_visuals(0.016)
+	_scene_check(_polish_sweep_t > 0.0, "胚子真实升级后触发抛光金光扫掠反馈")
+	econ.level = 6
+	_step_visuals(0.016)
+	_scene_check(item_tex.texture != tex_s0 and int(item_tex.texture.get_size().x) > 0 and tex_ingots[0][2] == item_tex.texture, "等级提升到 +6 后器型立绘切换为百炼宝锭形态")
+
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
 	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 19 else 1)
 
@@ -1703,9 +1880,10 @@ func _run_capture() -> void:
 	# 3. 狂暴免碎爆发时刻
 	_clear_floats()
 	econ.frenzy_t = 2.2
-	econ.level = 14
+	econ.sel_tier = 3
+	econ.level = 16
 	econ.extra_mult = 1.42
-	econ.stake = 3600
+	econ.stake = 7500
 	econ._sync_value()
 	_value_shown = float(econ.value)
 	_item_squash = 0.5
@@ -1748,12 +1926,11 @@ func _run_capture() -> void:
 	econ.sel_tier = 4
 	econ.tier_unlocked = [true, true, true, true, true]
 	econ.stake = 36000
-	econ.level = 6
+	econ.level = 16
 	econ._sync_value()
 	_value_shown = float(econ.value)
-	_last_tier = 4
+	_last_tier = -1
 	_last_fx_tier = -1
-	item_tex.texture = tex_tiers[4]
 	_handle_event({"type": "result", "outcome": "great", "value": econ.value, "level": 6})
 	for i in 2:
 		_step_fx(0.016)
@@ -1790,6 +1967,26 @@ func _run_capture() -> void:
 	await _save_shot("v2_9_help.png")
 	help_open = false
 	help_overlay.visible = false
+
+	# 8. 跨器型阶段进阶瞬间：铜料 +10 进阶华饰重宝，金光冲击环与抛光扫掠
+	econ = Econ2.new(4242)
+	_drain_events()
+	capture_freeze = true
+	econ.sel_tier = 0
+	econ.tier_unlocked = [true, true, false, false, false]
+	econ.stake = 50
+	econ.level = 10
+	econ._sync_value()
+	_value_shown = float(econ.value)
+	_last_tier = 0
+	_last_form_stage = 1
+	_item_pop = 1.0
+	_item_squash = 0.35
+	_step_visuals(0.016)
+	for i in 2:
+		_step_fx(0.03)
+		_stage_ring_t = 0.42
+	await _save_shot("v2_10_stage_evolve.png")
 
 	print("CAPTURE2_DONE")
 	get_tree().quit(0)
