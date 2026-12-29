@@ -1,0 +1,54 @@
+name: Build & Deploy Web to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-build
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Godot 4.8 and Web export templates
+        run: |
+          set -e
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p /tmp/godot-dl
+          curl -fL --retry 3 -o /tmp/godot-dl/godot.zip "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip"
+          curl -fL --retry 3 -o /tmp/godot-dl/templates.tpz "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
+          unzip -q -o /tmp/godot-dl/godot.zip -d /tmp/godot-dl/bin
+          chmod +x /tmp/godot-dl/bin/Godot_v4.8-stable_linux.x86_64
+          unzip -q -o /tmp/godot-dl/templates.tpz -d /tmp/godot-dl/tpl "templates/web_nothreads_release.zip" "templates/web_nothreads_debug.zip" "templates/version.txt"
+          cp /tmp/godot-dl/tpl/templates/* "$HOME/.local/share/godot/export_templates/4.8.stable/"
+          echo "GODOT_BIN=/tmp/godot-dl/bin/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Import project and export Web build
+        run: |
+          set -e
+          mkdir -p build/web
+          "$GODOT_BIN" --headless --path . --import --quit
+          "$GODOT_BIN" --headless --path . --export-release "Web" build/web/index.html
+          touch build/web/.nojekyll
+          ls -lh build/web
+
+      - name: Publish to gh-pages branch
+        run: |
+          set -e
+          cd build/web
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy Web build from main (${{ github.sha }})"
+          git push --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:gh-pages
