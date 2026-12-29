@@ -750,7 +750,7 @@ func guide_line() -> String:
 		if strikes_in_pot >= 3:
 			return "本炉已锤 %d 次，炉温升高容易裂！收手开新炉就清零。" % strikes_in_pot
 		if value <= stake:
-			return "点橙色【再锻一次】或按空格锤它！钱涨了就点绿色【收手拿钱】。"
+			return "按【空格】锤它！涨了就按【回车 / S】或点绿色按钮收钱落袋。"
 		return "涨啦！点绿色【收手拿钱】把钱揣进兜里——落袋才归你。"
 	return ""
 

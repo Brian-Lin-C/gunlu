@@ -61,6 +61,8 @@ uniform float u_sweep_pos : hint_range(-1.0, 2.5) = -1.0;
 uniform float u_sweep_alpha : hint_range(0.0, 1.0) = 0.0;
 uniform float u_flash : hint_range(0.0, 1.0) = 0.0;
 uniform float u_warmth : hint_range(0.0, 1.0) = 0.0;
+uniform float u_time = 0.0;
+uniform float u_royal_flow : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
@@ -81,6 +83,21 @@ void fragment() {
 
 	// 主体材质提亮与命中微闪
 	vec3 body = c.rgb * (1.0 + u_warmth * 0.13) + vec3(1.0, 0.94, 0.75) * u_flash * 0.28;
+
+	// 最高形态专属：双层缓慢流动的鎏金光纹 + 温润呼吸 + 宝珠星芒
+	if (u_royal_flow > 0.001) {
+		float w1 = sin((UV.x * 1.45 - UV.y * 0.85) * 15.0 + u_time * 1.65);
+		float w2 = sin((UV.x * 0.85 + UV.y * 1.35) * 12.0 - u_time * 1.25);
+		float ribbon = smoothstep(0.62, 0.98, w1) * 0.65 + smoothstep(0.70, 1.0, w2) * 0.35;
+		float breath = 0.5 + 0.5 * sin(u_time * 2.1);
+		body = body * (1.0 + u_royal_flow * breath * 0.06) + vec3(1.0, 0.89, 0.42) * ribbon * u_royal_flow * 0.22;
+		// 顶珠柔和十字星光（缓慢明灭）
+		vec2 sp = (UV - vec2(0.50, 0.13)) * vec2(1.0, 1.0);
+		float cross = exp(-abs(sp.x) * 75.0) * exp(-abs(sp.y) * 24.0) + exp(-abs(sp.y) * 75.0) * exp(-abs(sp.x) * 24.0);
+		float pulse = 0.55 + 0.45 * sin(u_time * 2.8);
+		body += vec3(1.0, 0.96, 0.72) * cross * pulse * u_royal_flow * 0.45;
+		glow_col.rgb = mix(glow_col.rgb, vec3(1.0, 0.90, 0.48), u_royal_flow * breath * 0.6);
+	}
 
 	// 抛光扫掠光带（只在胚子表面内出现）
 	float diag = UV.x * 0.62 + UV.y * 0.88;
@@ -143,6 +160,8 @@ var _polish_sweep_t := 0.0
 var _hit_flash_t := 0.0
 var _stage_ring_t := 0.0
 var _orbit_t := 0.0
+var _royal_time := 0.0
+var _royal_flow_val := 0.0
 var _last_form_stage := -1
 var _prev_frame_level := 0
 var tex_hammer: Texture2D = null
@@ -599,6 +618,8 @@ func _build_scene() -> void:
 	lbl_forge_main.add_theme_color_override("font_outline_color", Color(0.55, 0.22, 0.02, 0.8))
 	lbl_forge_main.add_theme_constant_override("outline_size", 4)
 	lbl_forge_sub = add_lbl(forge_btn, Vector2(0, 46), Vector2(340, 26), "成功可涨到 160 文", 14, Color(1.0, 0.97, 0.86), true)
+	var key_cap1 := add_panel(forge_btn, Rect2(268, 11, 56, 23), Color(1, 1, 1, 0.90), Color(0.85, 0.55, 0.20), 7, false)
+	add_lbl(key_cap1, Vector2.ZERO, key_cap1.size, "空格", 13, Color(0.64, 0.28, 0.04), true)
 
 	cash_btn = add_panel(self, RECT_CASH, Color(0.16, 0.75, 0.40), Color(0.08, 0.48, 0.24), 20, true)
 	cash_btn.add_theme_stylebox_override("panel", sb_style(Color(0.16, 0.75, 0.40), Color(0.06, 0.46, 0.22), 2, 20, true, 7))
@@ -607,6 +628,8 @@ func _build_scene() -> void:
 	lbl_cash_main.add_theme_color_override("font_outline_color", Color(0.03, 0.3, 0.13, 0.85))
 	lbl_cash_main.add_theme_constant_override("outline_size", 4)
 	lbl_cash_sub = add_lbl(cash_btn, Vector2(0, 46), Vector2(340, 26), "落袋 +100 文", 14, Color(0.92, 1.0, 0.94), true)
+	var key_cap2 := add_panel(cash_btn, Rect2(240, 11, 84, 23), Color(1, 1, 1, 0.90), Color(0.24, 0.66, 0.36), 7, false)
+	add_lbl(key_cap2, Vector2.ZERO, key_cap2.size, "回车 / S", 13, Color(0.06, 0.40, 0.19), true)
 
 	# 锤势切换（开局就可用：搏锤冲级 / 稳锤保命）
 	stance_box = Control.new()
@@ -929,7 +952,7 @@ func _key_press(key: int) -> void:
 	match key:
 		KEY_SPACE, KEY_Z:
 			_press_forge()
-		KEY_ENTER, KEY_KP_ENTER, KEY_C:
+		KEY_ENTER, KEY_KP_ENTER, KEY_C, KEY_S:
 			_press_cashout()
 		KEY_UP, KEY_RIGHT:
 			econ.adjust_stake(1)
@@ -1287,7 +1310,11 @@ func _step_visuals(dt: float) -> void:
 		_hit_flash_t = maxf(0.0, _hit_flash_t - dt)
 		_stage_ring_t = maxf(0.0, _stage_ring_t - dt)
 		_orbit_t += dt
+		_royal_time += dt
+		_royal_flow_val = move_toward(_royal_flow_val, (1.0 if st_now == 4 else 0.0), dt * 2.5)
 		if item_mat != null:
+			item_mat.set_shader_parameter("u_time", _royal_time)
+			item_mat.set_shader_parameter("u_royal_flow", _royal_flow_val)
 			var tex_obj: Texture2D = item_tex.texture
 			if tex_obj != null and tex_obj.get_width() > 0:
 				item_mat.set_shader_parameter("u_texel_size", Vector2(1.0 / float(tex_obj.get_width()), 1.0 / float(tex_obj.get_height())))
@@ -1383,6 +1410,7 @@ func _step_visuals(dt: float) -> void:
 		_prev_frame_level = 0
 		_polish_sweep_t = 0.0
 		_stage_ring_t = 0.0
+		_royal_flow_val = 0.0
 		fx_layer.set("orbit_count", 0)
 		fx_layer.set("ring_t", 0.0)
 		fx_layer.set("arc_alpha", 0.0)
@@ -1598,7 +1626,7 @@ func _bottom_line() -> String:
 		return "本炉已锤 %d 次，连锤疲劳让碎率 +%d%%（点绿色收手立即清零）" % [int(econ.strikes_in_pot), roundi(float(econ.fatigue_pct()))]
 	if int(econ.prob_percents()[0]) >= 22 and int(econ.profit()) > int(econ.stake):
 		return "碎率不低了！点绿色【收手拿钱】落袋为安，或者右键切稳锤搏一搏。"
-	return "空格=锻造 · 回车=收手 · 右键/Tab=切锤势｜同一炉锤得越久越容易裂！"
+	return "空格=锻造 · 回车/S=收手 · 右键/Tab=切锤势｜同一炉锤久了更容易裂"
 
 func _fill_relic_slots() -> void:
 	var keys: Array = econ.relics.keys()
@@ -1810,6 +1838,23 @@ func _run_autotest() -> void:
 	_step_visuals(0.016)
 	_scene_check(item_tex.texture != tex_s0 and int(item_tex.texture.get_size().x) > 0 and tex_ingots[0][2] == item_tex.texture, "等级提升到 +6 后器型立绘切换为百炼宝锭形态")
 
+	# 6d. 快捷键 S 与空格触发锻造和收手
+	econ.swing_t = 0.0
+	if not bool(econ.on_table):
+		econ.restart_cd = 0.0
+		econ.start_pot()
+	econ.drain_events()
+	var co_before_s: int = int(econ.cashout_count)
+	_key_press(KEY_S)
+	_drain_events()
+	_scene_check(int(econ.cashout_count) == co_before_s + 1, "按 S 键触发收手拿钱落袋")
+	var lv_before_space: int = int(econ.level)
+	econ.force_queue.append("up")
+	_key_press(KEY_SPACE)
+	econ.tick(0.5)
+	_drain_events()
+	_scene_check(int(econ.level) > lv_before_space, "按空格键触发锻造升级")
+
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
 	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 19 else 1)
 
@@ -1931,11 +1976,24 @@ func _run_capture() -> void:
 	_value_shown = float(econ.value)
 	_last_tier = -1
 	_last_fx_tier = -1
-	_handle_event({"type": "result", "outcome": "great", "value": econ.value, "level": 6})
+	_royal_time = 1.4
+	_royal_flow_val = 1.0
+	_handle_event({"type": "result", "outcome": "great", "value": econ.value, "level": int(econ.level)})
 	for i in 2:
 		_step_fx(0.016)
 		_step_visuals(0.016)
+	_royal_flow_val = 1.0
+	_royal_time = 1.4
+	_step_visuals(0.016)
+	_royal_flow_val = 1.0
+	if item_mat != null:
+		item_mat.set_shader_parameter("u_royal_flow", 1.0)
+		item_mat.set_shader_parameter("u_time", 1.4)
 	await _wait_frames(2)
+	# 注意 _process 每帧会调 _step_visuals(dt)，这里手动设置最终渲染参数保证流光显示
+	if item_mat != null:
+		item_mat.set_shader_parameter("u_royal_flow", 1.0)
+		item_mat.set_shader_parameter("u_time", 1.4)
 	await _save_shot("v2_8_jade_sparks.png")
 
 	# 5. 赌具三选一浮层
