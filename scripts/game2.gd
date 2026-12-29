@@ -210,6 +210,8 @@ const RECT_MAT := Rect2(752, 604, 236, 38)
 const HELP_PANEL_R := Rect2(250, 84, 780, 552)
 const HELP_CLOSE_L := Vector2(290, 474)
 const HELP_CLOSE_R := Rect2(540, 558, 200, 52)
+const HELP_REPLAY_TUT_R := Rect2(292, 558, 210, 44)
+const TUT_PANEL_R := Rect2(286, 646, 708, 64)
 
 const MAT_PANEL_R := Rect2(170, 64, 940, 592)
 const TUJIAN_PANEL_R := Rect2(100, 42, 1080, 636)
@@ -428,6 +430,17 @@ var aura_layer: Node2D = null
 var _aura_t := 0.0
 var _mote_spawn_t := 0.0
 var _frz_prev_left := 0.0
+var tut_active := false
+var tut_step := 0
+var tut_done_flag := false
+var tut_base_cashouts := 0
+var tut_card: Panel = null
+var tut_text: Label = null
+var tut_next_btn: Panel = null
+var tut_skip_btn: Panel = null
+var tut_ring: Panel = null
+var _tut_dirty := true
+var _tut_ring_key := "" 
 var _sc_pass := 0
 var _sc_fail: Array = []
 
@@ -620,6 +633,7 @@ func _ready() -> void:
 
 	_build_scene()
 	_tujian_load()
+	_tut_load()
 
 	var args := OS.get_cmdline_user_args()
 	if "--capture" in args:
@@ -631,6 +645,9 @@ func _ready() -> void:
 	elif "--photo31" in args:
 		capture_mode = true
 		call_deferred("_run_photo31")
+	else:
+		if not tut_done_flag:
+			call_deferred("_tut_auto_begin")
 
 func _load_textures() -> void:
 	for row in INGOT_ART:
@@ -980,6 +997,29 @@ func _build_scene() -> void:
 	fx_layer.z_index = 0
 	add_child(fx_layer)
 	move_child(fx_layer, get_child_count() - 1)
+
+	# 新手引导提示卡与目标高亮光圈（mouse_filter 全部 IGNORE，不拦截任何真实点击）
+	tut_ring = Panel.new()
+	tut_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tut_ring.visible = false
+	add_child(tut_ring)
+	tut_card = Panel.new()
+	tut_card.position = TUT_PANEL_R.position
+	tut_card.size = TUT_PANEL_R.size
+	tut_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tut_card.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.95, 0.78), GOLD_DARK, 2, 16, true))
+	tut_card.visible = false
+	add_child(tut_card)
+	tut_text = add_lbl(tut_card, Vector2(14, 4), Vector2(528, 56), "", 14, Color(0.24, 0.16, 0.06), true, HORIZONTAL_ALIGNMENT_LEFT)
+	tut_text.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	tut_next_btn = add_panel(tut_card, Rect2(556, 32, 138, 26), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 10, false)
+	add_lbl(tut_next_btn, Vector2.ZERO, tut_next_btn.size, "", 13, Color(1, 1, 1), true)
+	(tut_next_btn.get_child(0) as Label).text = "下一步"
+	# 给下一步按钮存 Label 引用方便改文案
+	tut_next_btn.set_meta("lbl", tut_next_btn.get_child(0))
+	tut_skip_btn = add_panel(tut_card, Rect2(628, 6, 68, 24), Color(0.94, 0.90, 0.80), BORDER_SOFT, 8, false)
+	add_lbl(tut_skip_btn, Vector2.ZERO, tut_skip_btn.size, "跳过", 12, INK_SOFT, true)
+
 	_build_overlays()
 
 func _build_overlays() -> void:
@@ -1054,6 +1094,8 @@ func _build_overlays() -> void:
 	var hcl_pos := HELP_CLOSE_R.position - HELP_PANEL_R.position
 	var hb2 := add_panel(hp, Rect2(hcl_pos.x, hcl_pos.y, HELP_CLOSE_R.size.x, HELP_CLOSE_R.size.y), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 14, false)
 	add_lbl(hb2, Vector2.ZERO, hb2.size, "知道啦（Esc / H）", 19, Color(1, 1, 1), true)
+	var hrt := add_panel(hp, Rect2(42, 474, 210, 44), Color(1.0, 0.93, 0.74), GOLD_BORDER, 12, false)
+	add_lbl(hrt, Vector2.ZERO, hrt.size, "重玩新手引导", 15, Color(0.62, 0.36, 0.04), true)
 
 	# 3) 材料库弹窗（选用材料 / 解锁新材料 / 精炼升品）
 	mat_overlay = Control.new()
@@ -1158,6 +1200,12 @@ func _click_at(p: Vector2) -> void:
 			_restart_run()
 		return
 	if help_open:
+		if HELP_REPLAY_TUT_R.has_point(p):
+			help_open = false
+			help_overlay.visible = false
+			_tut_start()
+			_refresh_ui()
+			return
 		if HELP_CLOSE_R.has_point(p) or not HELP_PANEL_R.has_point(p):
 			help_open = false
 			help_overlay.visible = false
@@ -1222,6 +1270,15 @@ func _click_at(p: Vector2) -> void:
 		help_overlay.visible = true
 	elif RECT_TUJIAN.has_point(p):
 		_set_tujian(true)
+	if tut_active and not _modal_any_open():
+		if tut_skip_btn != null and tut_skip_btn.visible and tut_skip_btn.get_global_rect().has_point(p):
+			_tut_finish()
+			_refresh_ui()
+			return
+		if tut_next_btn != null and tut_next_btn.visible and tut_next_btn.get_global_rect().has_point(p):
+			_tut_advance()
+			_refresh_ui()
+			return
 	elif RECT_CRAFT.has_point(p) and bool(econ.craft_unlocked):
 		craft_open = true
 		craft_overlay.visible = true
@@ -1297,6 +1354,8 @@ func _key_press(key: int) -> void:
 			craft_open = false; craft_overlay.visible = false
 		elif tujian_open:
 			_set_tujian(false)
+		elif tut_active:
+			_tut_finish()
 		elif econ.offer_open:
 			econ.close_relic_shop(true)
 			_sync_offer_overlay()
@@ -1344,6 +1403,12 @@ func _key_press(key: int) -> void:
 		if key in [KEY_1, KEY_2, KEY_3]:
 			_click_at((offer_card_rects[int(key - KEY_1)] as Rect2).get_center())
 		return
+	if tut_active and not _modal_any_open():
+		if (tut_step == 2 or tut_step == 4) and key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+			_tut_advance()
+			_refresh_ui()
+			_drain_events()
+			return
 	match key:
 		KEY_SPACE, KEY_Z:
 			_press_forge()
@@ -1410,6 +1475,9 @@ func _handle_event(ev: Dictionary) -> void:
 				_polish_sweep_t = 0.34
 			var t_idx: int = clampi(int(econ.sel_tier), 0, 4)
 			var fx: Dictionary = TIER_FX[t_idx]
+			if tut_active and tut_step == 0 and not outc.begins_with("frenzy"):
+				tut_step = 1
+				_tut_dirty = true
 			if outc.begins_with("frenzy"):
 				sfx.play_tier_strike(t_idx, "frenzy")
 				_spawn_sparks(5, fx["star"], fx["star2"])
@@ -1485,6 +1553,9 @@ func _handle_event(ev: Dictionary) -> void:
 		"stance":
 			sfx.play_clutch()
 		"cash_out":
+			if tut_active and tut_step == 1:
+				tut_step = 2
+				_tut_dirty = true
 			sfx.play_cash()
 			_item_squash = 0.0
 			_item_pop = 0.0
@@ -2152,6 +2223,7 @@ func _refresh_ui() -> void:
 	_sync_offer_overlay()
 	_sync_modal_labels()
 	_sync_tujian()
+	_sync_tutorial()
 
 
 func _sync_modal_labels() -> void:
@@ -2738,8 +2810,53 @@ func _run_autotest() -> void:
 	_scene_check(sfx.streams.has("frz_tick") and sfx.streams.has("frz_end") and float(sfx.streams["frz_tick"].get_length()) > 0.02 and float(sfx.streams["frz_end"].get_length()) > 0.2, "狂暴滴答音与结束双音已合成加载且可直接播放")
 	_scene_check(_frz_ticks_crossed(1.30, 1.10).size() == 1 and _frz_ticks_crossed(1.25, 0.15).size() == 6 and _frz_ticks_crossed(0.50, 0.50).is_empty(), "狂暴最后1.2秒六个加速滴答刻度跨点触发不漏不重")
 
+	# 15. 五步互动新手引导（真实动作推进、空格不误锤、跳过重播与存档记忆）
+	tut_done_flag = true
+	tut_active = false
+	help_open = true
+	help_overlay.visible = true
+	_click_at(HELP_REPLAY_TUT_R.get_center())
+	_refresh_ui()
+	_scene_check(tut_active and tut_step == 0 and not help_open and tut_card.visible and absf(tut_ring.position.x - RECT_FORGE.grow(6.0).position.x) < 2.0, "玩法说明点击重玩新手引导立即开启第1步并框住锻造按钮")
+	# 步骤0：真实锤一锤（必定升级保底队列生效）
+	_ensure_test_pot()
+	econ.force_queue.clear()
+	econ.force_queue.append("up")
+	econ.swing_t = 0.0
+	econ.request_strike()
+	econ.tick(0.5)
+	_drain_events()
+	_refresh_ui()
+	_scene_check(tut_step == 1 and absf(tut_ring.position.x - RECT_CASH.grow(6.0).position.x) < 2.0, "第1步锤出结果后自动进入第2步收手教学且光圈转向绿色收手按钮")
+	# 步骤1：真实收手
+	econ.cash_out()
+	_drain_events()
+	_refresh_ui()
+	_scene_check(tut_step == 2 and tut_next_btn.visible, "第2步真实收手落袋后自动进入第3步概率讲解并出现下一步按钮")
+	# 步骤2：按空格只推进教程不误触发锻造
+	help_open = false; mat_open = false; craft_open = false; tujian_open = false
+	econ.offer_open = false
+	win_overlay.visible = false
+	_ensure_test_pot()
+	econ.swing_t = 0.0
+	_key_press(KEY_SPACE)
+	_scene_check(tut_step == 3 and econ.swing_t <= 0.0, "概率讲解步按空格只推进教程到第4步且不会误锤一锤")
+	# 步骤3：自由练习收手一次自动进入毕业步
+	econ.cashout_count = tut_base_cashouts + 1
+	_refresh_ui()
+	_scene_check(tut_step == 4 and tut_next_btn.visible, "第4步自由练习完成一次收手后自动进入毕业总结步")
+	# 点击开始正式玩完成引导
+	tut_next_btn.position = Vector2(556, 32)
+	_click_at(tut_next_btn.get_global_rect().get_center())
+	_scene_check(not tut_active and tut_done_flag and not tut_card.visible, "点击开始正式玩完成引导并记录已完成标记")
+	# 重开再测跳过按钮直接关闭
+	_tut_start()
+	_refresh_ui()
+	_click_at(tut_skip_btn.get_global_rect().get_center())
+	_scene_check(not tut_active and tut_done_flag and tut_card.position == TUT_PANEL_R.position, "引导中点击跳过按钮立即结束且卡片位置稳定不漂移")
+
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
-	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 65 else 1)
+	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 71 else 1)
 
 
 func _save_shot(filename: String) -> void:
@@ -2985,6 +3102,40 @@ func _run_capture() -> void:
 	await _wait_frames(3)
 	_refresh_ui()
 	await _save_shot("v5_16_frenzy_timer_banner.png")
+
+	# 14. 新手引导实拍：第1步（光圈框锻造按钮）与第3步（光圈框概率条 + 下一步按钮）
+	econ = Econ3.new(20261229)
+	_clear_floats()
+	econ.drain_events()
+	help_open = false; help_overlay.visible = false
+	mat_open = false; mat_overlay.visible = false
+	craft_open = false; craft_overlay.visible = false
+	tujian_open = false; tujian_overlay.visible = false
+	win_overlay.visible = false
+	econ.frenzy_t = 0.0
+	econ.stance_unlocked = false; econ.stake_unlocked = false; econ.refine_unlocked = false
+	econ.craft_unlocked = false; econ.frenzy_unlocked = false; econ.tickets_unlocked = false
+	econ.treasure_unlocked = false; econ.auto_unlocked = false
+	econ.cashout_count = 0
+	econ.tier_rank = [0, 0, 0, 0, 0]
+	econ.sel_tier = 0
+	econ.level = 0
+	econ.strikes_in_pot = 0
+	econ._sync_value()
+	_value_shown = float(econ.value)
+	_item_squash = 0.0
+	_item_pop = 1.0
+	_tut_start()
+	await _wait_frames(4)
+	_refresh_ui()
+	_item_pop = 1.0
+	await _save_shot("v5_17_tutorial_step1.png")
+	tut_step = 2
+	_tut_dirty = true
+	_refresh_ui()
+	await _wait_frames(3)
+	await _save_shot("v5_18_tutorial_explain.png")
+	_tut_finish()
 
 	print("CAPTURE2_DONE")
 	get_tree().quit(0)
@@ -3353,3 +3504,128 @@ func _step_frenzy_audio() -> void:
 		for k in idxs:
 			sfx.play_frz_tick(int(k))
 	_frz_prev_left = cur_l
+
+
+# ---------------- 五步互动新手引导逻辑 ----------------
+func _tut_is_test_env() -> bool:
+	var ua := OS.get_cmdline_user_args()
+	return ("--autotest" in ua) or ("--capture" in ua) or ("--photo31" in ua)
+
+
+func _tut_load() -> void:
+	if _tut_is_test_env():
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load("user://gunlu_guide.cfg") == OK:
+		tut_done_flag = bool(cfg.get_value("tutorial", "done", false))
+
+
+func _tut_save() -> void:
+	if _tut_is_test_env():
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("tutorial", "done", bool(tut_done_flag))
+	cfg.save("user://gunlu_guide.cfg")
+
+
+func _tut_auto_begin() -> void:
+	if tut_done_flag or _tut_is_test_env():
+		return
+	_tut_start()
+
+
+func _tut_start() -> void:
+	tut_active = true
+	tut_step = 0
+	tut_base_cashouts = int(econ.cashout_count)
+	_tut_dirty = true
+	# 第1锤保底升一级（只在台面空闲且炉内尚未锤过时放入，绝不打断进行中的挥锤）
+	if econ.on_table and int(econ.strikes_in_pot) == 0 and float(econ.swing_t) <= 0.0 and int(econ.level) < int(Econ3.MAX_LEVEL):
+		econ.force_queue.append("up")
+
+
+func _tut_finish() -> void:
+	tut_active = false
+	tut_done_flag = true
+	_tut_save()
+	if tut_card != null:
+		tut_card.visible = false
+	if tut_ring != null:
+		tut_ring.visible = false
+
+
+func _tut_advance() -> void:
+	if tut_step < 4:
+		tut_step += 1
+		if tut_step == 3:
+			tut_base_cashouts = int(econ.cashout_count)
+		_tut_dirty = true
+	else:
+		_tut_finish()
+		_toast_text = "上手啦！记住见好就收，祝你开出混元天玺、盆满钵满！"
+		_toast_t = 4.0
+
+
+func _tut_step_text(st: int) -> String:
+	match st:
+		0:
+			return "【1/5 锤一锤】欢迎来到滚炉！点橙色【再锻一次】（或按空格）锤它一锤。"
+		1:
+			return "【2/5 落袋为安】涨啦！牌上是当前估值，没收手前碎掉只捡铜渣。点绿色【收手拿钱】或按 S 收钱！"
+		2:
+			return "【3/5 看懂概率】升+1级、暴+2级、稳不变、伤掉1级、碎报废；连锤疲劳越高碎率越涨。"
+		3:
+			return "【4/5 亲手试一炉】现在自己试！锤几锤看碎率变化，觉得赚够了就按 S 或点绿钮收手落袋。"
+		4:
+			return "【5/5 上手啦】顶栏图鉴 P 收集宝物，收手满2次解锁材料库，后面还有秘技与8珍宝。随时 H 重看说明！"
+	return ""
+
+
+func _tut_target_rect(st: int) -> Rect2:
+	match st:
+		0:
+			return RECT_FORGE.grow(6.0)
+		1:
+			return RECT_CASH.grow(6.0)
+		2:
+			if prob_bar != null:
+				return prob_bar.get_global_rect().grow(6.0)
+			return Rect2(316, 192, 648, 36)
+		3:
+			if int(econ.level) >= 1:
+				return RECT_CASH.grow(6.0)
+			return RECT_FORGE.grow(6.0)
+	return Rect2(-100, -100, 2, 2)
+
+
+func _sync_tutorial() -> void:
+	if tut_card == null:
+		return
+	var show_tut := tut_active and not _modal_any_open()
+	tut_card.visible = show_tut
+	if show_tut and tut_step == 3 and int(econ.cashout_count) >= tut_base_cashouts + 1:
+		tut_step = 4
+		_tut_dirty = true
+	if show_tut:
+		bottom_pill.visible = false
+		tut_card.position = TUT_PANEL_R.position
+		tut_card.size = TUT_PANEL_R.size
+		var rr := _tut_target_rect(tut_step)
+		var r_key := str(rr)
+		if r_key != _tut_ring_key:
+			_tut_ring_key = r_key
+			tut_ring.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.84, 0.2, 0.06), Color(1.0, 0.78, 0.14, 1.0), 3, 18, true))
+		tut_ring.position = rr.position
+		tut_ring.size = rr.size
+		tut_ring.visible = tut_step != 4
+		tut_ring.modulate.a = 0.68 + 0.32 * sin(_t * 6.0)
+		tut_next_btn.visible = (tut_step == 2 or tut_step == 4)
+		if tut_next_btn.visible:
+			var nl: Label = tut_next_btn.get_meta("lbl") as Label
+			nl.text = "下一步 →" if tut_step == 2 else "开始正式玩"
+		if _tut_dirty:
+			tut_text.text = _tut_step_text(tut_step)
+			_tut_dirty = false
+	else:
+		if tut_ring != null:
+			tut_ring.visible = false
