@@ -272,6 +272,8 @@ var lbl_profit: Label = null
 var frenzy_row: Control = null
 var lbl_frenzy_cap: Label = null
 var frenzy_pips: Array = []
+var frenzy_bar_bg: Panel = null
+var frenzy_bar_fill: Panel = null
 var prob_bar: Control = null
 var prob_labels: Array = []
 
@@ -901,6 +903,9 @@ func _build_scene() -> void:
 	bottom_pill = add_panel(self, Rect2(286, 650, 708, 34), Color(1.0, 0.97, 0.90, 0.97), GOLD_BORDER, 17, false)
 	lbl_bottom = add_lbl(bottom_pill, Vector2(8, 0), Vector2(692, 34), "", 15, Color(0.36, 0.23, 0.10), true)
 	lbl_bottom.add_theme_constant_override("outline_size", 0)
+	frenzy_bar_bg = add_panel(bottom_pill, Rect2(10, 26, 688, 6), Color(0.88, 0.74, 0.58), Color(0.80, 0.55, 0.32), 3, false)
+	frenzy_bar_fill = add_panel(frenzy_bar_bg, Rect2(0, 0, 688, 6), Color(1.0, 0.40, 0.06), Color(1.0, 0.40, 0.06), 3, false)
+	frenzy_bar_bg.visible = false
 
 	# 左栏赌具箱
 	left_panel = add_panel(self, RECT_LEFT_PANEL, PAPER_WARM, GOLD_BORDER, 20)
@@ -2024,19 +2029,28 @@ func _refresh_ui() -> void:
 
 	# 狂暴槽
 	frenzy_row.visible = bool(econ.frenzy_unlocked) and not mat_open and not craft_open
-	lbl_frenzy_cap.text = ("免碎狂涨中" if econ.in_frenzy() else "狂暴 %d/%d" % [int(econ.charge), int(econ.fatigue_need())])
-	lbl_frenzy_cap.add_theme_color_override("font_color", Color(0.95, 0.3, 0.05) if econ.in_frenzy() else GOLD_DARK)
+	var frz_dur_max := maxf(0.5, float(econ.frenzy_duration()))
+	var frz_left := float(econ.frenzy_t)
+	var frz_frac := clampf(frz_left / frz_dur_max, 0.0, 1.0)
+	lbl_frenzy_cap.text = ("剩 %.1f秒" % frz_left if econ.in_frenzy() else "狂暴 %d/%d" % [int(econ.charge), int(econ.fatigue_need())])
+	lbl_frenzy_cap.add_theme_font_size_override("font_size", 15 if econ.in_frenzy() else 13)
+	lbl_frenzy_cap.add_theme_color_override("font_color", Color(0.95, 0.24, 0.04) if econ.in_frenzy() else GOLD_DARK)
+	var frz_lit_n := int(ceil(frz_frac * float(frenzy_pips.size()))) if econ.in_frenzy() else 0
 	for i in frenzy_pips.size():
 		var pip: Panel = frenzy_pips[i]
-		var lit: bool = bool(econ.in_frenzy()) or i < int(econ.charge)
-		pip.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.78, 0.18) if lit else Color(0.9, 0.88, 0.82), GOLD if lit else Color(0.82, 0.76, 0.7), 1, 4, false))
+		var lit: bool = (i < frz_lit_n) if econ.in_frenzy() else (i < int(econ.charge))
+		var lit_col: Color = Color(1.0, 0.42, 0.10) if econ.in_frenzy() else Color(1.0, 0.78, 0.18)
+		pip.add_theme_stylebox_override("panel", sb_style(lit_col if lit else Color(0.88, 0.86, 0.80), Color(1.0, 0.32, 0.06) if econ.in_frenzy() else GOLD if lit else Color(0.82, 0.76, 0.7), 1, 4, false))
 
 	# 两个核心大按钮
 	if econ.in_frenzy():
-		lbl_forge_main.text = "免碎狂砸！"
-		lbl_forge_sub.text = "剩 %.1f 秒 · 只涨估值绝不会碎！" % float(econ.frenzy_t)
-		forge_btn.add_theme_stylebox_override("panel", sb_style(Color(0.98, 0.72, 0.12), Color(0.78, 0.48, 0.04), 2, 20, true, 7))
+		lbl_forge_main.add_theme_font_size_override("font_size", 24)
+		lbl_forge_main.text = "狂砸免碎  %.1f秒" % frz_left
+		lbl_forge_sub.text = "绝不会碎 · 只涨估值 · 空格快连锤！"
+		var btn_col := Color(0.98, 0.62, 0.14) if frz_left > 0.8 else Color(1.0, 0.46, 0.16)
+		forge_btn.add_theme_stylebox_override("panel", sb_style(btn_col, Color(0.82, 0.24, 0.04), 3, 20, true, 7))
 	else:
+		lbl_forge_main.add_theme_font_size_override("font_size", 28)
 		lbl_forge_main.text = "再锻一次"
 		if econ.on_table and int(econ.level) >= int(Econ3.MAX_LEVEL):
 			_fit_font(lbl_forge_sub, "已至巅峰满级 · 点绿钮收手落袋！", 14, 11)
@@ -2078,6 +2092,27 @@ func _refresh_ui() -> void:
 	# 底部铭牌
 	bottom_pill.visible = not _modal_any_open()
 	lbl_bottom.text = _bottom_line()
+	if frenzy_bar_bg != null:
+		var is_frz_now: bool = econ.in_frenzy()
+		frenzy_bar_bg.visible = is_frz_now and bottom_pill.visible
+		if is_frz_now:
+			lbl_bottom.position = Vector2(8, -2)
+			lbl_bottom.size = Vector2(692, 28)
+			lbl_bottom.add_theme_font_size_override("font_size", 16)
+			lbl_bottom.add_theme_color_override("font_color", Color(0.78, 0.16, 0.02))
+			lbl_bottom.text = "狂暴免碎中 · 还剩 %.1f 秒（进度条走完即结束，快连锤！）" % frz_left
+			frenzy_bar_fill.size = Vector2(maxf(4.0, 688.0 * frz_frac), 6)
+			frenzy_bar_fill.position = Vector2.ZERO
+			var fill_c := Color(1.0, 0.40, 0.06) if frz_left > 0.8 else Color(1.0, 0.22, 0.08)
+			frenzy_bar_fill.add_theme_stylebox_override("panel", sb_style(fill_c, fill_c, 0, 3, false))
+			var border_c := Color(0.95, 0.35, 0.05) if frz_left > 0.8 or fmod(_t * 6.0, 1.0) < 0.55 else Color(1.0, 0.88, 0.65)
+			bottom_pill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.87, 0.56), border_c, 2, 17, false))
+		else:
+			lbl_bottom.position = Vector2(8, 0)
+			lbl_bottom.size = Vector2(692, 34)
+			lbl_bottom.add_theme_font_size_override("font_size", 15)
+			lbl_bottom.add_theme_color_override("font_color", Color(0.36, 0.23, 0.10))
+			bottom_pill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.97, 0.90, 0.97), GOLD_BORDER, 2, 17, false))
 	var mp := get_viewport().get_mouse_position()
 	if prob_bar.get_global_rect().grow(14).has_point(mp):
 		lbl_bottom.text = "碎=整炉报废(含疲劳+%d%%) · 伤=掉1级 · 稳=不变 · 升=+1级 · 暴=+2级" % roundi(float(econ.fatigue_pct()))
@@ -2674,8 +2709,26 @@ func _run_autotest() -> void:
 	_drain_events()
 	_scene_check(_stage_ring_t > 0.0, "高等级大暴击触发扩散冲击环特效")
 
+	# 13. 狂暴持续时间直观倒计时（按钮秒数 + 狂暴槽掉格 + 底部粗进度条）
+	_ensure_test_pot()
+	econ.frenzy_unlocked = true
+	econ.frenzy_t = float(econ.frenzy_duration()) * 0.5
+	econ.charge = 0
+	_refresh_ui()
+	var tj_frz_lit := 0
+	for p_ip in frenzy_pips:
+		pass
+	var tj_fill_w := frenzy_bar_fill.size.x
+	_scene_check(econ.in_frenzy() and frenzy_bar_bg.visible and String(lbl_forge_main.text).contains("秒") and String(lbl_frenzy_cap.text).contains("秒") and tj_fill_w > 250.0 and tj_fill_w < 430.0, "狂暴过半时按钮与信息牌显示剩余秒数、底部计时进度条显示约一半")
+	econ.frenzy_t = float(econ.frenzy_duration()) * 0.15
+	_refresh_ui()
+	_scene_check(frenzy_bar_fill.size.x < tj_fill_w and String(lbl_frenzy_cap.text).contains("秒"), "狂暴剩余时间变少时进度条与显示同步缩短")
+	econ.frenzy_t = 0.0
+	_refresh_ui()
+	_scene_check(not frenzy_bar_bg.visible and String(lbl_forge_main.text) == "再锻一次", "狂暴结束后计时进度条自动隐藏且按钮恢复常规文案")
+
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
-	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 60 else 1)
+	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 63 else 1)
 
 
 func _save_shot(filename: String) -> void:
@@ -2899,6 +2952,28 @@ func _run_capture() -> void:
 	if item_mat != null:
 		item_mat.set_shader_parameter("u_royal_flow", 1.0)
 	await _save_shot("v5_15_vfx_plus30_royal.png")
+
+	# 13. 狂暴持续时间直观计时界面（底部粗进度条 + 按钮大字秒数 + 狂暴槽掉格）
+	econ.sel_tier = 2
+	econ.on_table = true
+	econ.frenzy_unlocked = true
+	econ.level = 14
+	econ._sync_value()
+	_value_shown = float(econ.value)
+	econ.frenzy_t = float(econ.frenzy_duration()) * 0.52
+	econ.swing_t = 0.0
+	_hammer_hold = 0.0
+	_hammer_rebound = 0.0
+	_last_tier = -1
+	_last_indep_lv = -1
+	_last_form_stage = _stage_for_level(14)
+	_item_pop = 1.0
+	_item_squash = 0.0
+	_toast_t = 0.0
+	_refresh_ui()
+	await _wait_frames(3)
+	_refresh_ui()
+	await _save_shot("v5_16_frenzy_timer_banner.png")
 
 	print("CAPTURE2_DONE")
 	get_tree().quit(0)
