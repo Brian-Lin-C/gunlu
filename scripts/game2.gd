@@ -138,6 +138,7 @@ var offer_icon_rects: Array = []
 var offer_card_rects: Array = []
 var offer_cancel_rect := Rect2(540, 566, 200, 40)
 var help_overlay: Control = null
+var help_rule_lbls: Array = []
 var help_close_rect := Rect2(540, 520, 200, 52)
 var win_overlay: Control = null
 var win_continue_rect := Rect2(360, 510, 260, 60)
@@ -588,17 +589,18 @@ func _build_overlays() -> void:
 	hv.color = Color(0.08, 0.22, 0.18, 0.42); hv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help_overlay.add_child(hv)
 	add_panel(help_overlay, Rect2(270, 110, 740, 490), PAPER, GOLD_BORDER, 26)
-	add_lbl(help_overlay, Vector2(270, 128), Vector2(740, 44), "怎么玩？四句话就懂", 30, INK, true)
+	add_lbl(help_overlay, Vector2(270, 126), Vector2(740, 44), "怎么玩？六句话就懂", 30, INK, true)
 	var rules := [
 		"1. 点橙色【再锻一次】或按空格锤胚子，点绿色【收手拿钱】落袋为安。",
-		"2. 每炉只花固定胚价；没收手的胚子一旦「碎」了，只能捡回碎钱。",
+		"2. 每炉只花固定胚价；没收手的胚子若「碎」了，只能捡回铜渣。",
 		"3. 连锤疲劳：同一炉锤得越久越容易裂，收手立刻清零炉温！",
 		"4. 右键 / Tab 切锤势：搏锤冲级快，稳锤抗碎但卡壳多也费炉温。",
 		"5. 收手留最多 4 格狂暴火候；碎裂则火候全光、只赔铜渣！",
 		"6. 解锁银锭金坯好料更耐打；买齐四件镇店之宝就盘下金铺！",
 	]
+	help_rule_lbls.clear()
 	for i in rules.size():
-		add_lbl(help_overlay, Vector2(36, 186 + i * 50), Vector2(668, 44), String(rules[i]), 19, INK, false, HORIZONTAL_ALIGNMENT_LEFT)
+		help_rule_lbls.append(add_lbl(help_overlay, Vector2(306, 188 + i * 50), Vector2(668, 44), String(rules[i]), 19, INK, false, HORIZONTAL_ALIGNMENT_LEFT))
 	var hb2 := add_panel(help_overlay, help_close_rect, Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 14, false)
 	add_lbl(hb2, Vector2.ZERO, hb2.size, "知道啦（Esc）", 21, Color(1, 1, 1), true)
 
@@ -1546,6 +1548,12 @@ func _run_autotest() -> void:
 	# 6. 说明弹窗开关与缩放压力
 	_click_at(RECT_HELP.get_center())
 	_scene_check(help_open and help_overlay.visible, "点击玩法说明打开说明卡")
+	var help_panel_r := Rect2(270, 110, 740, 490)
+	var all_inside := help_rule_lbls.size() == 6
+	for rl in help_rule_lbls:
+		if not help_panel_r.encloses((rl as Label).get_global_rect()):
+			all_inside = false
+	_scene_check(all_inside, "玩法说明 6 行正文全部位于说明面板内部无错位越界")
 	_click_at(help_close_rect.get_center())
 	_scene_check(not help_open and not help_overlay.visible, "点击知道啦关闭说明卡")
 
@@ -1710,6 +1718,15 @@ func _run_capture() -> void:
 	_handle_event({"type": "game_won"})
 	await _wait_frames(3)
 	await _save_shot("v2_6_game_won.png")
+
+	# 7. 玩法说明弹窗排版检查
+	win_overlay.visible = false
+	help_open = true
+	help_overlay.visible = true
+	await _wait_frames(3)
+	await _save_shot("v2_9_help.png")
+	help_open = false
+	help_overlay.visible = false
 
 	print("CAPTURE2_DONE")
 	get_tree().quit(0)
