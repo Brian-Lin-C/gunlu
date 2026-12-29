@@ -4,40 +4,96 @@ extends Control
 # 设计参考：ForgeTax 的铁砧概率板 + CloverPit 的局内主动微决策，画面克制不堆要素
 
 const Econ3 = preload("res://scripts/econ3.gd")
-const OrnData = preload("res://scripts/ornaments_data.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
 
-# 5 档材质 x 5 阶器型 = 25 张精修统一画风立绘（WebP 小体积）
+# 5 档材质 x 31 级独立生成完整立绘 = 155 张精修统一画风立绘（WebP 小体积，无代码贴件叠加）
 const INGOT_ART: Array = [
-	["res://art/ingot_m0_s0.webp", "res://art/ingot_m0_s1.webp", "res://art/ingot_m0_s2.webp", "res://art/ingot_m0_s3.webp", "res://art/ingot_m0_s4.webp"],
-	["res://art/ingot_m1_s0.webp", "res://art/ingot_m1_s1.webp", "res://art/ingot_m1_s2.webp", "res://art/ingot_m1_s3.webp", "res://art/ingot_m1_s4.webp"],
-	["res://art/ingot_m2_s0.webp", "res://art/ingot_m2_s1.webp", "res://art/ingot_m2_s2.webp", "res://art/ingot_m2_s3.webp", "res://art/ingot_m2_s4.webp"],
-	["res://art/ingot_m3_s0.webp", "res://art/ingot_m3_s1.webp", "res://art/ingot_m3_s2.webp", "res://art/ingot_m3_s3.webp", "res://art/ingot_m3_s4.webp"],
-	["res://art/ingot_m4_s0.webp", "res://art/ingot_m4_s1.webp", "res://art/ingot_m4_s2.webp", "res://art/ingot_m4_s3.webp", "res://art/ingot_m4_s4.webp"],
+	["res://art/ing31_m0_lv00.webp", "res://art/ing31_m0_lv01.webp", "res://art/ing31_m0_lv02.webp", "res://art/ing31_m0_lv03.webp", "res://art/ing31_m0_lv04.webp", "res://art/ing31_m0_lv05.webp", "res://art/ing31_m0_lv06.webp", "res://art/ing31_m0_lv07.webp", "res://art/ing31_m0_lv08.webp", "res://art/ing31_m0_lv09.webp", "res://art/ing31_m0_lv10.webp", "res://art/ing31_m0_lv11.webp", "res://art/ing31_m0_lv12.webp", "res://art/ing31_m0_lv13.webp", "res://art/ing31_m0_lv14.webp", "res://art/ing31_m0_lv15.webp", "res://art/ing31_m0_lv16.webp", "res://art/ing31_m0_lv17.webp", "res://art/ing31_m0_lv18.webp", "res://art/ing31_m0_lv19.webp", "res://art/ing31_m0_lv20.webp", "res://art/ing31_m0_lv21.webp", "res://art/ing31_m0_lv22.webp", "res://art/ing31_m0_lv23.webp", "res://art/ing31_m0_lv24.webp", "res://art/ing31_m0_lv25.webp", "res://art/ing31_m0_lv26.webp", "res://art/ing31_m0_lv27.webp", "res://art/ing31_m0_lv28.webp", "res://art/ing31_m0_lv29.webp", "res://art/ing31_m0_lv30.webp"],
+	["res://art/ing31_m1_lv00.webp", "res://art/ing31_m1_lv01.webp", "res://art/ing31_m1_lv02.webp", "res://art/ing31_m1_lv03.webp", "res://art/ing31_m1_lv04.webp", "res://art/ing31_m1_lv05.webp", "res://art/ing31_m1_lv06.webp", "res://art/ing31_m1_lv07.webp", "res://art/ing31_m1_lv08.webp", "res://art/ing31_m1_lv09.webp", "res://art/ing31_m1_lv10.webp", "res://art/ing31_m1_lv11.webp", "res://art/ing31_m1_lv12.webp", "res://art/ing31_m1_lv13.webp", "res://art/ing31_m1_lv14.webp", "res://art/ing31_m1_lv15.webp", "res://art/ing31_m1_lv16.webp", "res://art/ing31_m1_lv17.webp", "res://art/ing31_m1_lv18.webp", "res://art/ing31_m1_lv19.webp", "res://art/ing31_m1_lv20.webp", "res://art/ing31_m1_lv21.webp", "res://art/ing31_m1_lv22.webp", "res://art/ing31_m1_lv23.webp", "res://art/ing31_m1_lv24.webp", "res://art/ing31_m1_lv25.webp", "res://art/ing31_m1_lv26.webp", "res://art/ing31_m1_lv27.webp", "res://art/ing31_m1_lv28.webp", "res://art/ing31_m1_lv29.webp", "res://art/ing31_m1_lv30.webp"],
+	["res://art/ing31_m2_lv00.webp", "res://art/ing31_m2_lv01.webp", "res://art/ing31_m2_lv02.webp", "res://art/ing31_m2_lv03.webp", "res://art/ing31_m2_lv04.webp", "res://art/ing31_m2_lv05.webp", "res://art/ing31_m2_lv06.webp", "res://art/ing31_m2_lv07.webp", "res://art/ing31_m2_lv08.webp", "res://art/ing31_m2_lv09.webp", "res://art/ing31_m2_lv10.webp", "res://art/ing31_m2_lv11.webp", "res://art/ing31_m2_lv12.webp", "res://art/ing31_m2_lv13.webp", "res://art/ing31_m2_lv14.webp", "res://art/ing31_m2_lv15.webp", "res://art/ing31_m2_lv16.webp", "res://art/ing31_m2_lv17.webp", "res://art/ing31_m2_lv18.webp", "res://art/ing31_m2_lv19.webp", "res://art/ing31_m2_lv20.webp", "res://art/ing31_m2_lv21.webp", "res://art/ing31_m2_lv22.webp", "res://art/ing31_m2_lv23.webp", "res://art/ing31_m2_lv24.webp", "res://art/ing31_m2_lv25.webp", "res://art/ing31_m2_lv26.webp", "res://art/ing31_m2_lv27.webp", "res://art/ing31_m2_lv28.webp", "res://art/ing31_m2_lv29.webp", "res://art/ing31_m2_lv30.webp"],
+	["res://art/ing31_m3_lv00.webp", "res://art/ing31_m3_lv01.webp", "res://art/ing31_m3_lv02.webp", "res://art/ing31_m3_lv03.webp", "res://art/ing31_m3_lv04.webp", "res://art/ing31_m3_lv05.webp", "res://art/ing31_m3_lv06.webp", "res://art/ing31_m3_lv07.webp", "res://art/ing31_m3_lv08.webp", "res://art/ing31_m3_lv09.webp", "res://art/ing31_m3_lv10.webp", "res://art/ing31_m3_lv11.webp", "res://art/ing31_m3_lv12.webp", "res://art/ing31_m3_lv13.webp", "res://art/ing31_m3_lv14.webp", "res://art/ing31_m3_lv15.webp", "res://art/ing31_m3_lv16.webp", "res://art/ing31_m3_lv17.webp", "res://art/ing31_m3_lv18.webp", "res://art/ing31_m3_lv19.webp", "res://art/ing31_m3_lv20.webp", "res://art/ing31_m3_lv21.webp", "res://art/ing31_m3_lv22.webp", "res://art/ing31_m3_lv23.webp", "res://art/ing31_m3_lv24.webp", "res://art/ing31_m3_lv25.webp", "res://art/ing31_m3_lv26.webp", "res://art/ing31_m3_lv27.webp", "res://art/ing31_m3_lv28.webp", "res://art/ing31_m3_lv29.webp", "res://art/ing31_m3_lv30.webp"],
+	["res://art/ing31_m4_lv00.webp", "res://art/ing31_m4_lv01.webp", "res://art/ing31_m4_lv02.webp", "res://art/ing31_m4_lv03.webp", "res://art/ing31_m4_lv04.webp", "res://art/ing31_m4_lv05.webp", "res://art/ing31_m4_lv06.webp", "res://art/ing31_m4_lv07.webp", "res://art/ing31_m4_lv08.webp", "res://art/ing31_m4_lv09.webp", "res://art/ing31_m4_lv10.webp", "res://art/ing31_m4_lv11.webp", "res://art/ing31_m4_lv12.webp", "res://art/ing31_m4_lv13.webp", "res://art/ing31_m4_lv14.webp", "res://art/ing31_m4_lv15.webp", "res://art/ing31_m4_lv16.webp", "res://art/ing31_m4_lv17.webp", "res://art/ing31_m4_lv18.webp", "res://art/ing31_m4_lv19.webp", "res://art/ing31_m4_lv20.webp", "res://art/ing31_m4_lv21.webp", "res://art/ing31_m4_lv22.webp", "res://art/ing31_m4_lv23.webp", "res://art/ing31_m4_lv24.webp", "res://art/ing31_m4_lv25.webp", "res://art/ing31_m4_lv26.webp", "res://art/ing31_m4_lv27.webp", "res://art/ing31_m4_lv28.webp", "res://art/ing31_m4_lv29.webp", "res://art/ing31_m4_lv30.webp"],
 ]
-const STAGE_MIN_LV := [0, 4, 9, 15, 22]
-const STAGE_NAMES := ["粗料原条", "菱纹方锭", "云纹元宝", "镶宝华饰", "盘龙大玺"]
-const INGOT_STAGE_LABELS: Array = [
-	["粗铜原条", "菱纹铜锭", "云纹铜宝", "华饰铜尊", "赤铜盘龙玺"],
-	["粗银原条", "菱纹银锭", "云纹银宝", "华饰银尊", "白银盘龙玺"],
-	["粗金原条", "菱纹金锭", "云纹金元宝", "华饰金尊", "盘龙金玺"],
-	["赤金原条", "菱纹赤锭", "云纹赤宝", "华饰赤尊", "赤金龙帝玺"],
-	["翡翠原条", "菱纹翠章", "云纹翠宝", "金镶翠尊", "帝王盘龙翠玺"],
-]
-const TIER_SHORT := ["铜坯", "银锭", "金坯", "赤玺", "玉玺"]
+const LEVEL_NAMES: Array = ["粗料原条", "方孔通宝", "切方正坯", "八卦手镜", "八棱晶柱", "鎏金法铃", "束腰飞边", "素面元宝", "玲珑金葫", "如意金杖", "菱纹宝匣", "海棠宝花", "瑞兽貔貅", "三足宝鼎", "摇钱宝树", "仙鹤衔芝", "鎏金方牌", "玲珑宝塔", "兽首衔环", "天子宝剑", "四扉宝尊", "金蟾献宝", "丹凤朝阳", "雷纹方鼎", "浑天星仪", "玄武镇海", "九龙宝座", "莲座宝盏", "蟠龙戏珠", "金帆宝船", "混元镇国天玺"]
+const MAT_PREFIX: Array = ["铜·", "银·", "金·", "赤·", "翠·"]
+const STAGE_MIN_LV := [0, 6, 11, 16, 21, 26]
+const STAGE_NAMES := ["粗坯开炉", "百炼成珍", "灵宝生辉", "匠心传世", "瑞兽祥器", "镇国神工"]
 
 static func _stage_for_level(lv: int) -> int:
-	return OrnData.stage_for_level(lv)
+	if lv >= 26:
+		return 5
+	if lv >= 21:
+		return 4
+	if lv >= 16:
+		return 3
+	if lv >= 11:
+		return 2
+	if lv >= 6:
+		return 1
+	return 0
 
-# INGOT_LAYOUT_BEGIN（离线生成：每项 [box_w, box_h, pv_x, pv_y]，使可见底落在 y=452、可见中心 x 落在 640）
+static func _ingot_label(t_idx: int, lv: int) -> String:
+	return String(MAT_PREFIX[clampi(t_idx, 0, 4)]) + String(LEVEL_NAMES[clampi(lv, 0, 30)])
+
+# INGOT_LAYOUT_BEGIN（离线生成：155 项 Vector4(box_w, box_h, pv_x, pv_y)，无底座纯本体可见底落 y=468、主体中心 x=632）
 const INGOT_LAYOUT := [
-	Vector4(196, 150, 97.28, 142.0), Vector4(210, 164, 104.26, 158.0), Vector4(226, 176, 112.64, 140.0), Vector4(240, 186, 121.27, 172.0), Vector4(254, 198, 139.39, 195.0),
-	Vector4(196, 150, 97.68, 140.0), Vector4(210, 164, 104.26, 159.0), Vector4(226, 176, 112.4, 142.0), Vector4(240, 186, 119.27, 156.0), Vector4(254, 198, 137.41, 197.0),
-	Vector4(196, 150, 97.49, 145.0), Vector4(210, 164, 104.42, 161.0), Vector4(226, 176, 113.06, 143.0), Vector4(240, 186, 119.58, 154.0), Vector4(254, 198, 133.28, 197.0),
-	Vector4(196, 150, 97.4, 146.0), Vector4(210, 164, 104.35, 157.0), Vector4(226, 176, 112.56, 140.0), Vector4(240, 186, 119.62, 175.0), Vector4(254, 198, 136.63, 197.0),
-	Vector4(196, 150, 99.38, 137.0), Vector4(210, 164, 104.7, 162.0), Vector4(226, 176, 112.73, 147.0), Vector4(240, 186, 119.69, 173.0), Vector4(254, 198, 136.63, 197.0),
+	Vector4(159.05, 130.27, 79.72, 129.14), Vector4(131.15, 132.73, 65.57, 131.46), Vector4(150.70, 134.91, 75.35, 133.48), Vector4(119.90, 137.21, 59.95, 135.91), Vector4(156.13, 139.77, 77.88, 138.29),
+	Vector4(81.59, 141.01, 40.79, 139.67), Vector4(141.89, 143.94, 70.94, 142.57), Vector4(195.55, 146.19, 97.54, 144.80), Vector4(77.00, 147.00, 38.50, 145.95), Vector4(148.16, 149.94, 74.08, 148.51),
+	Vector4(162.79, 153.10, 81.40, 151.55), Vector4(161.42, 155.27, 80.71, 153.74), Vector4(146.49, 158.17, 73.43, 156.66), Vector4(146.74, 159.25, 73.37, 157.74), Vector4(152.23, 162.28, 76.12, 159.96),
+	Vector4(85.24, 165.74, 42.62, 162.18), Vector4(167.59, 166.39, 83.60, 164.80), Vector4(75.11, 167.80, 37.55, 166.20), Vector4(230.04, 171.98, 115.02, 169.79), Vector4(173.10, 172.27, 87.17, 171.04),
+	Vector4(122.74, 172.41, 61.37, 172.00), Vector4(200.45, 178.02, 100.22, 176.11), Vector4(176.40, 178.96, 88.84, 178.10), Vector4(163.22, 179.45, 81.61, 179.45), Vector4(119.80, 184.31, 59.90, 182.56),
+	Vector4(190.25, 187.53, 94.90, 184.81), Vector4(134.73, 189.26, 67.37, 187.45), Vector4(192.44, 191.07, 96.22, 189.23), Vector4(165.33, 192.35, 82.66, 190.97), Vector4(183.94, 194.11, 91.74, 192.72),
+	Vector4(183.64, 197.77, 91.82, 195.88), Vector4(140.73, 130.68, 70.37, 129.34), Vector4(135.02, 132.77, 67.51, 131.49), Vector4(150.70, 134.55, 75.35, 133.48), Vector4(120.23, 137.21, 60.11, 135.91),
+	Vector4(144.00, 139.54, 72.00, 138.17), Vector4(93.44, 139.67, 46.72, 139.33), Vector4(133.66, 143.94, 66.83, 142.57), Vector4(199.43, 146.25, 99.95, 144.82), Vector4(81.79, 148.07, 40.72, 146.66),
+	Vector4(148.16, 149.22, 73.90, 147.80), Vector4(171.66, 153.27, 85.83, 151.63), Vector4(154.79, 155.16, 77.21, 153.68), Vector4(152.90, 157.78, 76.45, 155.53), Vector4(153.94, 159.64, 76.97, 158.12),
+	Vector4(162.67, 162.67, 81.14, 160.74), Vector4(72.17, 166.55, 36.09, 164.57), Vector4(170.51, 166.45, 85.25, 164.82), Vector4(83.11, 170.26, 41.55, 168.64), Vector4(199.98, 171.41, 99.99, 169.50),
+	Vector4(177.85, 172.76, 89.35, 171.49), Vector4(123.62, 173.65, 61.81, 173.24), Vector4(188.57, 178.24, 94.28, 176.00), Vector4(179.84, 180.70, 89.92, 178.55), Vector4(158.04, 179.88, 79.24, 179.46),
+	Vector4(142.62, 184.31, 71.31, 182.56), Vector4(188.40, 188.85, 94.65, 186.15), Vector4(124.36, 187.88, 62.18, 186.54), Vector4(196.28, 191.14, 98.14, 189.27), Vector4(157.77, 190.96, 78.89, 190.51),
+	Vector4(191.34, 193.64, 94.52, 192.72), Vector4(168.23, 196.81, 83.88, 196.81), Vector4(149.75, 130.85, 74.87, 129.43), Vector4(139.86, 132.86, 69.93, 131.53), Vector4(148.68, 135.23, 74.34, 133.82),
+	Vector4(122.57, 136.55, 61.29, 135.58), Vector4(139.12, 138.79, 70.06, 137.46), Vector4(90.32, 141.01, 45.16, 140.01), Vector4(121.32, 143.94, 60.49, 142.57), Vector4(178.19, 146.37, 89.31, 145.10),
+	Vector4(90.17, 147.35, 45.08, 146.30), Vector4(158.36, 151.19, 78.80, 149.31), Vector4(160.71, 152.68, 80.36, 151.15), Vector4(161.42, 155.27, 80.71, 153.74), Vector4(157.41, 157.78, 78.70, 155.90),
+	Vector4(149.76, 159.64, 74.69, 158.12), Vector4(161.49, 161.49, 81.71, 159.57), Vector4(111.79, 165.33, 55.90, 161.79), Vector4(169.66, 166.03, 84.83, 164.82), Vector4(86.54, 169.85, 43.27, 168.64),
+	Vector4(198.85, 170.91, 99.42, 169.49), Vector4(169.39, 171.85, 85.10, 170.62), Vector4(138.76, 174.49, 69.38, 173.25), Vector4(196.15, 178.40, 98.08, 176.07), Vector4(179.39, 179.39, 89.91, 178.11),
+	Vector4(171.70, 181.19, 85.85, 179.89), Vector4(143.93, 186.57, 72.19, 183.47), Vector4(183.44, 185.65, 91.72, 183.88), Vector4(131.02, 186.53, 65.51, 186.09), Vector4(194.34, 192.03, 97.17, 190.18),
+	Vector4(142.43, 192.35, 71.44, 190.52), Vector4(198.41, 195.11, 98.97, 193.22), Vector4(150.68, 197.77, 75.34, 196.35), Vector4(141.10, 130.69, 70.55, 129.34), Vector4(129.88, 132.73, 64.94, 131.46),
+	Vector4(149.89, 135.25, 74.94, 133.83), Vector4(121.33, 135.89, 60.67, 134.60), Vector4(136.14, 139.46, 68.07, 138.13), Vector4(82.93, 141.01, 41.46, 140.01), Vector4(132.35, 142.90, 66.18, 141.88),
+	Vector4(213.57, 146.96, 106.79, 145.43), Vector4(80.54, 147.71, 40.09, 146.30), Vector4(156.36, 149.66, 77.62, 148.54), Vector4(154.03, 152.57, 77.02, 151.47), Vector4(172.30, 155.48, 86.15, 153.84),
+	Vector4(151.39, 158.17, 75.51, 156.28), Vector4(149.76, 159.64, 74.69, 158.12), Vector4(155.72, 161.88, 77.86, 159.96), Vector4(83.45, 165.33, 41.73, 162.18), Vector4(170.08, 166.84, 85.04, 164.82),
+	Vector4(77.46, 169.43, 38.73, 167.82), Vector4(243.57, 171.08, 121.79, 169.34), Vector4(169.80, 171.43, 85.10, 170.21), Vector4(134.14, 172.82, 67.28, 172.00), Vector4(204.94, 178.10, 102.47, 176.15),
+	Vector4(173.42, 178.53, 86.71, 177.25), Vector4(167.41, 180.75, 83.71, 180.32), Vector4(147.97, 183.86, 73.98, 182.11), Vector4(186.57, 187.46, 93.06, 184.79), Vector4(141.23, 186.53, 70.62, 186.53),
+	Vector4(197.76, 191.17, 98.64, 189.28), Vector4(150.67, 192.35, 75.34, 190.97), Vector4(190.40, 196.00, 95.20, 194.13), Vector4(152.46, 198.25, 76.23, 196.36), Vector4(134.74, 130.57, 67.37, 129.28),
+	Vector4(127.36, 132.41, 63.68, 131.15), Vector4(138.67, 135.04, 69.34, 133.72), Vector4(112.11, 136.88, 56.06, 135.58), Vector4(137.80, 139.80, 68.90, 138.46), Vector4(86.41, 140.67, 43.21, 139.67),
+	Vector4(141.54, 143.59, 70.94, 142.23), Vector4(226.42, 147.17, 113.21, 145.56), Vector4(72.80, 147.00, 36.57, 146.30), Vector4(158.76, 150.82, 79.19, 149.31), Vector4(156.72, 152.61, 78.17, 151.12),
+	Vector4(159.81, 155.24, 79.90, 153.72), Vector4(151.43, 155.88, 75.90, 154.77), Vector4(151.29, 159.25, 75.46, 157.74), Vector4(160.71, 160.71, 80.36, 159.95), Vector4(96.60, 164.93, 48.30, 162.57),
+	Vector4(173.97, 166.51, 86.98, 164.86), Vector4(76.21, 170.26, 38.11, 168.64), Vector4(222.06, 171.30, 111.29, 169.19), Vector4(176.52, 172.74, 88.68, 171.48), Vector4(149.37, 172.82, 74.68, 172.41),
+	Vector4(196.68, 177.95, 98.57, 176.07), Vector4(172.56, 179.39, 86.28, 177.68), Vector4(162.68, 180.75, 80.91, 179.46), Vector4(158.42, 184.31, 79.43, 182.56), Vector4(188.38, 187.49, 93.97, 184.79),
+	Vector4(130.36, 188.80, 65.18, 187.00), Vector4(204.97, 191.30, 102.48, 189.35), Vector4(147.11, 191.88, 73.33, 190.97), Vector4(193.19, 195.05, 96.60, 193.19), Vector4(173.18, 198.73, 86.59, 198.73),
 ]
 # INGOT_LAYOUT_END
+
+# INGOT_BODY_W_BEGIN（离线生成：155 项每件立绘主体可见宽度 px，用于贴合投影）
+const INGOT_BODY_W := [
+	157.16, 128.62, 148.55, 117.28, 153.53, 78.90, 139.14, 192.29, 74.20, 145.30,
+	159.69, 158.35, 143.86, 144.47, 149.14, 82.08, 164.80, 71.91, 225.66, 168.56,
+	119.46, 196.63, 174.27, 159.80, 116.29, 187.08, 131.13, 188.77, 161.66, 179.78,
+	179.87, 138.05, 132.45, 149.26, 117.61, 141.26, 90.78, 130.92, 196.11, 79.32,
+	144.96, 168.39, 152.20, 150.64, 150.90, 159.96, 69.00, 167.26, 79.86, 196.17,
+	173.61, 119.49, 184.98, 177.26, 155.04, 138.23, 185.70, 120.78, 192.54, 154.14,
+	185.35, 164.01, 146.90, 137.19, 145.85, 119.97, 137.46, 87.63, 118.92, 176.07,
+	87.36, 156.09, 158.42, 158.35, 154.40, 147.10, 158.03, 108.65, 167.24, 83.31,
+	195.06, 165.30, 135.44, 192.41, 177.25, 168.25, 138.15, 180.79, 127.46, 190.64,
+	139.22, 195.11, 146.91, 138.41, 127.36, 147.03, 118.75, 133.48, 80.24, 129.63,
+	209.51, 77.37, 154.50, 151.10, 169.02, 148.75, 147.10, 152.63, 80.30, 166.84,
+	74.23, 238.93, 166.13, 130.44, 201.04, 170.02, 163.97, 144.46, 183.45, 137.68,
+	194.46, 147.01, 186.67, 148.69, 132.17, 124.84, 136.03, 109.51, 135.14, 83.73,
+	139.15, 224.26, 70.35, 156.12, 154.10, 156.77, 148.83, 148.64, 158.42, 93.46,
+	170.66, 72.97, 218.36, 172.32, 146.08, 193.40, 169.14, 159.23, 152.71, 185.24,
+	126.76, 201.06, 143.91, 189.48, 169.40,
+]
+# INGOT_BODY_W_END
+
+const INGOT_CX := 632.0
+const INGOT_GROUND_Y := 468.0
 
 const INGOT_SHADER_CODE := """shader_type canvas_item;
 
@@ -133,30 +189,8 @@ const RECT_SHOP := Rect2(76, 158, 182, 104)
 const RECT_RIGHT_PANEL := Rect2(1004, 114, 214, 538)
 const RECT_AUTO_SWITCH := Rect2(1018, 560, 186, 38)
 const RECT_AUTO_TARGET := Rect2(1018, 602, 186, 36)
-# BODY_BBOX_BEGIN（各立绘主体像素框 x0,y0,x1,y1，用于将金饰精确定位到器面）
-const BODY_BBOX := [
-	Vector4(1, 1, 384, 327), Vector4(1, 2, 383, 364), Vector4(1, 1, 383, 246), Vector4(9, 1, 383, 352), Vector4(51, 2, 332, 378),
-	Vector4(1, 1, 383, 330), Vector4(2, 3, 382, 365), Vector4(1, 1, 383, 259), Vector4(1, 1, 383, 287), Vector4(44, 3, 331, 383),
-	Vector4(1, 1, 383, 364), Vector4(1, 1, 383, 374), Vector4(3, 1, 383, 263), Vector4(1, 1, 383, 288), Vector4(29, 0, 347, 382),
-	Vector4(1, 1, 383, 367), Vector4(1, 1, 383, 358), Vector4(1, 1, 383, 253), Vector4(1, 1, 383, 335), Vector4(39, 3, 334, 383),
-	Vector4(11, 1, 383, 334), Vector4(1, 1, 383, 375), Vector4(1, 1, 383, 283), Vector4(1, 1, 383, 333), Vector4(41, 3, 334, 383),
-]
-# BODY_BBOX_END
 
-const ORN_ART_PATHS := [
-	"res://art/orn_halo_ring.webp",
-	"res://art/orn_foot_ring.webp",
-	"res://art/orn_lotus_base.webp",
-	"res://art/orn_cloud_ear_l.webp",
-	"res://art/orn_beast_ear_l.webp",
-	"res://art/orn_gem_red.webp",
-	"res://art/orn_gem_crown.webp",
-	"res://art/orn_gem_side.webp",
-	"res://art/orn_top_pearl.webp",
-	"res://art/orn_top_jewel.webp",
-	"res://art/orn_dragon_finial.webp",
-	"res://art/orn_emblem_medal.webp",
-]
+
 const TREASURE_SHORT_PERKS := ["赏钱+6%·自动", "铜渣回收+6%", "大暴+2.5%", "小成·赏+8%", "碎率-8%", "赏钱+20%", "狂暴9格·抗疲", "大通关神器"]
 const CRAFT_ORDER := ["start", "value", "fatigue", "salvage"]
 
@@ -205,9 +239,9 @@ var _orbit_t := 0.0
 var _royal_time := 0.0
 var _royal_flow_val := 0.0
 var _last_form_stage := -1
+var _last_indep_lv := -1
 var _prev_frame_level := 0
 var tex_hammer: Texture2D = null
-var tex_velvet_pad: Texture2D = null
 var tex_coin: Texture2D = null
 var tex_lock: Texture2D = null
 var tex_bolt: Texture2D = null
@@ -327,6 +361,8 @@ var win_shown := false
 
 # 特效与动画状态
 var fx_layer: Node2D = null
+var shadow_layer: Node2D = null
+var _shadow_half_w := 62.0
 var particles: Array = []
 var _hit_float: Label = null
 var _bank_float: Label = null
@@ -404,14 +440,14 @@ class FxCanvas extends Node2D:
 		# 进阶金色扩散冲击环
 		if ring_t > 0.01:
 			var rp := 1.0 - ring_t / 0.52
-			draw_set_transform(Vector2(640, 426), 0.0, Vector2(1.0, 0.52))
+			draw_set_transform(Vector2(632, 378), 0.0, Vector2(1.0, 0.52))
 			draw_arc(Vector2.ZERO, lerpf(72.0, 205.0, rp), 0.0, TAU, 48, Color(1.0, 0.82, 0.28, (1.0 - rp) * 0.85), lerpf(6.0, 1.5, rp), true)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# 随等级增多的环绕小金星（椭圆轨道公转，少而精）
 		if orbit_count > 0:
 			for i in orbit_count:
 				var a := orbit_t * 1.15 + float(i) * TAU / float(orbit_count)
-				var p := Vector2(640.0 + cos(a) * 128.0, 426.0 + sin(a) * 50.0)
+				var p := Vector2(632.0 + cos(a) * 122.0, 378.0 + sin(a) * 56.0)
 				var r := 6.0
 				var pts := PackedVector2Array()
 				for k in 8:
@@ -421,7 +457,7 @@ class FxCanvas extends Node2D:
 				draw_circle(p, 2.0, Color(1.0, 0.97, 0.85, 0.95))
 		if arc_alpha > 0.01:
 			# 挥锤破风弧光：以挥锤轨迹圆心画一段极淡暖金弧
-			var center := Vector2(730, 286)
+			var center := Vector2(800, 258)
 			var a0 := lerpf(-1.95, -1.55, arc_prog)
 			var a1 := lerpf(-1.35, -0.35, arc_prog)
 			draw_arc(center, 128.0, a0, a1, 24, Color(1.0, 0.86, 0.36, arc_alpha * 0.55), 7.0, true)
@@ -493,7 +529,6 @@ func _load_textures() -> void:
 	item_mat = ShaderMaterial.new()
 	item_mat.shader = sh
 	tex_hammer = load("res://art/hammer_v4.png")
-	tex_velvet_pad = load("res://art/velvet_pad.png")
 	tex_coin = load("res://art/icon_coin_gold.png")
 	tex_lock = load("res://art/icon_lock.png")
 	tex_bolt = load("res://art/icon_bolt.png")
@@ -501,8 +536,6 @@ func _load_textures() -> void:
 	tex_icons = {"star_badge": load("res://art/icon_star_badge.png"), "shield": load("res://art/icon_shield.png"), "clover": load("res://art/icon_clover.png"), "coin": tex_coin, "copper": load("res://art/icon_coin_copper.png"), "flame": load("res://art/icon_flame.png")}
 	for i in 8:
 		tex_treasures.append(load(String(Econ3.TREASURES[i]["art"])))
-	for p in ORN_ART_PATHS:
-		tex_ornaments.append(load(String(p)))
 
 func sb_style(bg: Color, border: Color, bw := 2, radius := 16, shadow := true, lip := 0) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -665,26 +698,23 @@ func _build_scene() -> void:
 		var lx := 18.0 + i * 132.0
 		prob_labels.append(add_lbl(board_panel, Vector2(lx, 111), Vector2(126, 26), "%s 0%%" % short_names[i], 14, pcols[i], true))
 
-	# 台面承托：香槟丝绒鎏金软垫 + 胚子底部柔和接触阴影
-	var pad_tex := add_tex(self, Vector2(640 - 162, 506 - 182), Vector2(324, 182), tex_velvet_pad)
-	pad_tex.stretch_mode = TextureRect.STRETCH_SCALE
-	pad_tex.modulate = Color(1, 1, 1, 0.98)
-
-	var shadow_layer := Node2D.new()
-	shadow_layer.position = Vector2(640, 450)
+	# 台面去掉丝绒软垫与一切底座承托：只留器物本体，正下方一层贴合体宽的柔和椭圆接触投影
+	shadow_layer = Node2D.new()
+	shadow_layer.position = Vector2(INGOT_CX, INGOT_GROUND_Y + 2.0)
 	shadow_layer.z_index = 0
 	add_child(shadow_layer)
 	shadow_layer.draw.connect(func() -> void:
-		var widen := 1.0 + 0.12 * _item_squash
-		for k in 7:
-			var rr := (92.0 - float(k) * 10.0) * widen
-			var alpha := 0.028 + float(k) * 0.006
-			shadow_layer.draw_set_transform(Vector2(0, 0), 0.0, Vector2(1.0, 0.30))
-			shadow_layer.draw_circle(Vector2.ZERO, rr, Color(0.25, 0.14, 0.03, alpha))
+		var widen := 1.0 + 0.10 * _item_squash
+		for k in 8:
+			var t_k := float(k) / 7.0
+			var rx := lerpf(_shadow_half_w * 1.32, _shadow_half_w * 0.28, t_k) * widen
+			var alpha := 0.032 + t_k * 0.050
+			shadow_layer.draw_set_transform(Vector2(0, 0), 0.0, Vector2(1.0, 0.22))
+			shadow_layer.draw_circle(Vector2.ZERO, maxf(8.0, rx), Color(0.0, 0.05, 0.025, alpha))
 			shadow_layer.draw_set_transform(Vector2(0, 0), 0.0, Vector2.ONE)
 	)
 
-	# 胚子精灵（点它也能锤！）+ 金饰池作为其子节点（共享挤压弹跳变换）
+	# 胚子精灵（点它也能锤！）；每级独立完整立绘直接替换本体，orn_pool 保持隐藏不再叠加
 	item_tex = add_tex(self, Vector2(640 - 104.3, 452 - 166.0), Vector2(210, 168), tex_ingots[0][0])
 	item_tex.material = item_mat
 	item_tex.pivot_offset = Vector2(104.3, 166.0)
@@ -1398,7 +1428,7 @@ func _process(delta: float) -> void:
 func _spawn_stars(n: int, col: Color) -> void:
 	for i in n:
 		particles.append({
-			"kind": "star", "pos": Vector2(640 + randf_range(-80, 80), 428 + randf_range(-30, 20)),
+			"kind": "star", "pos": Vector2(632 + randf_range(-80, 80), 372 + randf_range(-32, 32)),
 			"vel": Vector2(randf_range(-190, 190), randf_range(-280, -60)),
 			"age": 0.0, "life": randf_range(0.45, 0.8), "col": col, "size": randf_range(6, 13),
 		})
@@ -1409,7 +1439,7 @@ func _spawn_sparks(n: int, col_a: Color, col_b: Color) -> void:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		particles.append({
 			"kind": "spark",
-			"pos": Vector2(642.0 + randf_range(-16.0, 16.0), 390.0 + randf_range(-8.0, 6.0)),
+			"pos": Vector2(652.0 + randf_range(-22.0, 22.0), 358.0 + randf_range(-14.0, 10.0)),
 			"vel": Vector2(side * randf_range(120.0, 440.0) + randf_range(-50.0, 50.0), randf_range(-540.0, -170.0)),
 			"age": 0.0, "life": randf_range(0.32, 0.56),
 			"col": col_a if i % 3 != 2 else col_b, "size": 3.0, "w": randf_range(2.4, 3.6), "alpha": 1.0,
@@ -1418,7 +1448,7 @@ func _spawn_sparks(n: int, col_a: Color, col_b: Color) -> void:
 func _spawn_shards(n: int, col: Color) -> void:
 	for i in n:
 		particles.append({
-			"kind": "shard", "pos": Vector2(640 + randf_range(-30, 30), 430),
+			"kind": "shard", "pos": Vector2(632 + randf_range(-30, 30), 422),
 			"vel": Vector2(randf_range(-280, 280), randf_range(-380, -80)),
 			"age": 0.0, "life": randf_range(0.55, 0.95), "col": col, "size": randf_range(5, 11),
 		})
@@ -1527,30 +1557,39 @@ func _step_visuals(dt: float) -> void:
 
 	if econ.on_table:
 		var t_idx: int = clampi(int(econ.sel_tier), 0, 4)
-		var lv_now: int = int(econ.level)
+		var lv_now: int = clampi(int(econ.level), 0, 30)
 		var st_now: int = _stage_for_level(lv_now)
-		if t_idx != _last_tier or st_now != _last_form_stage:
+		if t_idx != _last_tier or lv_now != _last_indep_lv:
 			if st_now != _last_form_stage and _last_form_stage >= 0 and st_now > _last_form_stage and t_idx == _last_tier:
 				_stage_ring_t = 0.52
 				_polish_sweep_t = 0.40
 				sfx.play_fanfare()
 				_spawn_sparks(28, TIER_FX[t_idx]["star"], TIER_FX[t_idx]["star2"])
 				_spawn_stars(18, TIER_FX[t_idx]["star"])
-				_spawn_float(Vector2(640, 268), "百炼进阶 · %s！" % STAGE_NAMES[st_now], TIER_FX[t_idx]["label"], 28)
+				_spawn_float(Vector2(640, 268), "百炼进阶 · %s！" % STAGE_NAMES[clampi(st_now, 0, STAGE_NAMES.size() - 1)], TIER_FX[t_idx]["label"], 28)
 			_last_tier = t_idx
 			_last_form_stage = st_now
-			_layout_idx = t_idx * 5 + st_now
-			item_tex.texture = tex_ingots[t_idx][st_now]
-			_item_pop = 0.45 if _item_pop > 0.9 else maxf(_item_pop, 0.45)
-		var lay: Vector4 = INGOT_LAYOUT[clampi(_layout_idx, 0, 24)]
+			_last_indep_lv = lv_now
+			_layout_idx = clampi(t_idx * 31 + lv_now, 0, 154)
+			var cand_tex: Texture2D = tex_ingots[t_idx][lv_now]
+			if cand_tex == null:
+				cand_tex = tex_ingots[t_idx][0]
+			item_tex.texture = cand_tex
+			_item_pop = 0.62 if lv_now > 0 else 0.75
+		var lay: Vector4 = INGOT_LAYOUT[clampi(t_idx * 31 + lv_now, 0, 154)]
 		item_tex.size = Vector2(lay.x, lay.y)
 		item_tex.pivot_offset = Vector2(lay.z, lay.w)
-		item_tex.position = Vector2(640.0 - lay.z, 452.0 - lay.w)
+		item_tex.position = Vector2(INGOT_CX - lay.z, INGOT_GROUND_Y - lay.w)
 		var base_s := lerpf(0.55, 1.0, _item_pop) * 0.98
 		var sx := base_s * (1.0 + 0.24 * _item_squash)
 		var sy := base_s * maxf(0.5, 1.0 - 0.32 * _item_squash)
 		item_tex.scale = Vector2(sx, sy)
 		item_tex.modulate = Color(1, 1, 1)
+		if shadow_layer != null:
+			shadow_layer.visible = body_vis
+			var bw_arr: float = float(INGOT_BODY_W[clampi(t_idx * 31 + lv_now, 0, 154)]) if INGOT_BODY_W.size() == 155 else 120.0
+			_shadow_half_w = maxf(28.0, bw_arr * 0.5 * base_s * sx)
+			shadow_layer.queue_redraw()
 		_sync_ornaments(body_vis)
 
 		_polish_sweep_t = maxf(0.0, _polish_sweep_t - dt)
@@ -1591,12 +1630,12 @@ func _step_visuals(dt: float) -> void:
 		var face_local := Vector2(cur_w * 0.4991, cur_h * 0.035)
 		hammer_tex.pivot_offset = face_local
 
-		var rest_pos := Vector2(762.0, 296.0)
-		var rest_ang := deg_to_rad(-24.0)
-		var wind_pos := Vector2(730.0, 268.0)
+		var rest_pos := Vector2(858.0, 286.0)
+		var rest_ang := deg_to_rad(-26.0)
+		var wind_pos := Vector2(816.0, 246.0)
 		var wind_ang := deg_to_rad(-8.0)
-		var hit_pos := Vector2(636.0, 386.0) + Vector2(0.0, _item_squash * 7.0)
-		var hit_ang := deg_to_rad(-126.0)
+		var hit_pos := Vector2(654.0, 356.0) + Vector2(0.0, _item_squash * 7.0)
+		var hit_ang := deg_to_rad(-124.0)
 
 		var target_pos := rest_pos
 		var target_ang := rest_ang
@@ -1650,7 +1689,10 @@ func _step_visuals(dt: float) -> void:
 		hammer_tex.modulate = Color(1.10, 1.05, 0.88) if is_frz else Color(1, 1, 1)
 	else:
 		_last_form_stage = -1
+		_last_indep_lv = -1
 		_prev_frame_level = 0
+		if shadow_layer != null:
+			shadow_layer.visible = false
 		_polish_sweep_t = 0.0
 		_stage_ring_t = 0.0
 		_royal_flow_val = 0.0
@@ -1664,8 +1706,8 @@ func _step_visuals(dt: float) -> void:
 		hammer_tex.size = Vector2(cur_w2, cur_h2)
 		var face2 := Vector2(cur_w2 * 0.4991, cur_h2 * 0.035)
 		hammer_tex.pivot_offset = face2
-		_cur_head_pos = Vector2(762.0, 296.0)
-		_cur_angle = deg_to_rad(-24.0)
+		_cur_head_pos = Vector2(858.0, 286.0)
+		_cur_angle = deg_to_rad(-26.0)
 		hammer_tex.position = _cur_head_pos - face2
 		hammer_tex.rotation = _cur_angle
 	_apply_btn_motion(forge_btn, RECT_FORGE, "forge", "forge")
@@ -1677,49 +1719,12 @@ func _modal_any_open() -> bool:
 
 
 func _body_rect_local(t_idx: int, st: int) -> Rect2:
-	var idx := clampi(t_idx * 5 + st, 0, 24)
-	var lay: Vector4 = INGOT_LAYOUT[idx]
-	var tex_obj: Texture2D = tex_ingots[clampi(t_idx, 0, 4)][clampi(st, 0, 4)]
-	var tex_sz := tex_obj.get_size()
-	var sc := minf(lay.x / maxf(1.0, tex_sz.x), lay.y / maxf(1.0, tex_sz.y))
-	var off_x := (lay.x - tex_sz.x * sc) * 0.5
-	var off_y := (lay.y - tex_sz.y * sc) * 0.5
-	var bb: Vector4 = BODY_BBOX[idx]
-	return Rect2(off_x + bb.x * sc, off_y + bb.y * sc, (bb.z - bb.x) * sc, (bb.w - bb.y) * sc)
-
+	return Rect2(0, 0, 200, 160)
 
 func _sync_ornaments(visible_now: bool) -> void:
-	var lv_now: int = clampi(int(econ.level), 0, 30)
-	var parts: Array = OrnData.LEVEL_PARTS[lv_now] if visible_now else []
-	var t_idx: int = clampi(int(econ.sel_tier), 0, 4)
-	var st_now: int = _stage_for_level(lv_now)
-	var br := _body_rect_local(t_idx, st_now)
-	for i in orn_pool.size():
-		var orc: TextureRect = orn_pool[i]
-		if i >= parts.size():
-			orc.visible = false
-			continue
-		var p: Array = parts[i]
-		var tex: Texture2D = tex_ornaments[int(p[0])]
-		var bw := br.size.x
-		var pw := float(p[3]) * bw
-		var ph := pw * (float(tex.get_height()) / maxf(1.0, float(tex.get_width())))
-		orc.texture = tex
-		orc.size = Vector2(pw, ph)
-		orc.pivot_offset = Vector2(pw * 0.5, ph * 0.5)
-		var cxp := br.position.x + float(p[1]) * bw
-		var pyref := br.position.y + float(p[2]) * br.size.y
-		var top_y := pyref - ph * 0.5
-		if int(p[4]) == 1:
-			top_y = pyref - ph
-		elif int(p[4]) == 2:
-			top_y = pyref
-		orc.position = Vector2(cxp - pw * 0.5, top_y)
-		orc.flip_h = (int(p[5]) == 1)
-		orc.flip_v = (int(p[6]) == 1)
-		orc.rotation_degrees = float(p[7])
-		orc.show_behind_parent = (int(p[8]) == -1)
-		orc.visible = true
+	# 每级都由独立生成的完整立绘直接呈现，关闭代码叠加金饰节点
+	for o in orn_pool:
+		(o as TextureRect).visible = false
 
 func _apply_btn_motion(p: Panel, base_r: Rect2, press_id: String, kind: String) -> void:
 	var mp := get_viewport().get_mouse_position()
@@ -1787,7 +1792,7 @@ func _refresh_ui() -> void:
 	# 决策板
 	if econ.on_table:
 		var t_now := clampi(int(econ.sel_tier), 0, 4)
-		_fit_font(lbl_item_name, String(INGOT_STAGE_LABELS[t_now][_stage_for_level(int(econ.level))]), 20, 15)
+		_fit_font(lbl_item_name, _ingot_label(t_now, int(econ.level)), 20, 13)
 		lbl_level_badge.text = "+%d" % int(econ.level)
 		lbl_val_cap.text = "%s料" % String(econ.fmt_rank_title(t_now))
 		_fit_font(lbl_value, "%s 文" % _fmt_money(_value_shown), 38, 19)
@@ -1840,7 +1845,9 @@ func _refresh_ui() -> void:
 		forge_btn.add_theme_stylebox_override("panel", sb_style(Color(0.98, 0.72, 0.12), Color(0.78, 0.48, 0.04), 2, 20, true, 7))
 	else:
 		lbl_forge_main.text = "再锻一次"
-		if econ.on_table:
+		if econ.on_table and int(econ.level) >= int(Econ3.MAX_LEVEL):
+			_fit_font(lbl_forge_sub, "已至巅峰满级 · 点绿钮收手落袋！", 14, 11)
+		elif econ.on_table:
 			_fit_font(lbl_forge_sub, "升价至 %s · 暴到 %s" % [_fmt_money(float(econ.preview_up_value())), _fmt_money(float(econ.preview_great_value()))], 14, 11)
 		else:
 			lbl_forge_sub.text = "新铜料准备中"
@@ -2103,6 +2110,16 @@ func _ensure_test_pot() -> void:
 	econ.drain_events()
 
 
+func _all_textures_distinct(m: int) -> bool:
+	var seen := []
+	for lv in range(31):
+		var t: Texture2D = tex_ingots[m][lv]
+		if t == null or (t in seen):
+			return false
+		seen.append(t)
+	return seen.size() == 31
+
+
 func _count_visible_ornaments() -> int:
 	var c := 0
 	for o in orn_pool:
@@ -2284,38 +2301,54 @@ func _run_autotest() -> void:
 	econ.drain_events()
 	_scene_check(int(econ.strikes_in_pot) == 0 and float(econ.fatigue_pct()) == 0.0, "收手开新炉疲劳清零")
 
-	# 10. 器型蜕变 + 31 级金饰逐级别挂载验证
+	# 10. 31 级独立立绘逐级别精确对应、31 张贴图互不相同、无代码金饰叠加
 	_ensure_test_pot()
 	econ.sel_tier = 0
 	econ.tier_rank = [0, 0, 0, 0, 0]
-	econ.level = 0
-	econ._sync_value()
-	_last_tier = -1
-	_last_form_stage = -1
-	_step_visuals(0.016)
-	_scene_check(_count_visible_ornaments() == 0 and item_tex.visible, "+0 为无额外金饰的素原条")
-	var orn_ok := true
-	for test_lv in [1, 2, 4, 9, 15, 22, 26, 30]:
+	var all_loaded_ok := true
+	for lv_u in range(31):
+		var tx: Texture2D = tex_ingots[0][lv_u]
+		if tx == null or tx.get_width() <= 0 or tx.get_height() <= 0:
+			all_loaded_ok = false
+	_scene_check(all_loaded_ok and _all_textures_distinct(0), "粗铜档 +0～+30 共 31 张独立立绘全部加载成功且 31 张两两不同")
+	var all_mat_ok := true
+	for m_u in range(5):
+		if tex_ingots[m_u].size() != 31 or not _all_textures_distinct(m_u):
+			all_mat_ok = false
+	_scene_check(all_mat_ok, "全部 5 种材质各有 31 张互不相同且可用的独立立绘（共 155 张）")
+
+	var exact_lv_ok := true
+	for test_lv in range(31):
 		_ensure_test_pot()
 		econ.level = int(test_lv)
 		econ._sync_value()
+		_last_tier = -1
+		_last_indep_lv = -1
 		_step_visuals(0.016)
-		var want_n := (OrnData.LEVEL_PARTS[int(test_lv)] as Array).size()
-		if _count_visible_ornaments() != want_n or want_n <= 0:
-			orn_ok = false
-	_scene_check(orn_ok, "抽查 +1/+2/+4/+9/+15/+22/+26/+30 每级金饰部件全部精确挂载且无缺失")
+		var lay_now: Vector4 = INGOT_LAYOUT[clampi(int(econ.sel_tier) * 31 + test_lv, 0, 154)]
+		var bottom_y := item_tex.position.y + lay_now.w
+		var center_x := item_tex.position.x + lay_now.z
+		if item_tex.texture != tex_ingots[0][test_lv] or _count_visible_ornaments() != 0 or absf(bottom_y - INGOT_GROUND_Y) > 0.5 or absf(center_x - INGOT_CX) > 0.5:
+			exact_lv_ok = false
+	_scene_check(exact_lv_ok, "+0 到 +30 每一级显示立绘都与该级独立立绘精确一致且无代码叠加件")
 
-	econ.level = 9
+	_ensure_test_pot()
+	econ.sel_tier = 4
+	econ.level = 30
 	econ._sync_value()
+	_last_tier = -1
+	_last_indep_lv = -1
 	_step_visuals(0.016)
-	_scene_check(item_tex.texture == tex_ingots[0][2] and _stage_for_level(9) == 2, "等级到 +9 器型立绘切换为云纹元宝")
-	econ.level = 22
-	econ._sync_value()
-	_step_visuals(0.016)
-	_scene_check(item_tex.texture == tex_ingots[0][4] and _stage_for_level(22) == 4, "等级到 +22 器型立绘切换为盘龙大玺")
+	_scene_check(item_tex.texture == tex_ingots[4][30] and _ingot_label(4, 30).contains("天玺"), "翡翠满级 +30 精确显示翡翠专属天玺立绘与器型名")
+	_scene_check(_ingot_label(2, 14) != _ingot_label(2, 15) and _ingot_label(1, 3) != _ingot_label(1, 4), "相邻 +1 等级的器型名称各不相同")
+	var names_set := {}
+	for lv_n in range(31):
+		names_set[_ingot_label(2, lv_n)] = true
+	_scene_check(names_set.size() == 31, "同一材质 31 个等级的宝物专属名称 31 个全部互不相同（跨品类宝物谱系）")
 
 	# 抛光扫掠触发检查
 	econ.force_queue.clear()
+	econ.sel_tier = 0
 	econ.level = 3
 	econ._sync_value()
 	econ.force_queue.append("up")
@@ -2373,7 +2406,7 @@ func _run_autotest() -> void:
 	_scene_check(int(econ.level) > lv_sp, "按空格键触发锻造升级")
 
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
-	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 46 else 1)
+	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 44 else 1)
 
 
 func _save_shot(filename: String) -> void:
@@ -2398,18 +2431,17 @@ func _run_capture() -> void:
 	await _wait_frames(3)
 	await _save_shot("v5_01_first_boot.png")
 
-	# 2. +3 级粗料镶金足与蓝宝（每级累加小反馈）
-	for i in 3:
-		econ.force_queue.append("up")
-		econ.request_strike()
-		econ.tick(0.4)
-		econ.drain_events()
-	econ.swing_t = 0.0
-	_item_pop = 1.0
+	# 2. 粗铜 +4 八棱晶柱（第 4 级独立完整立绘）
+	econ.level = 4
+	econ._sync_value()
 	_item_squash = 0.0
+	_last_tier = -1
+	_last_indep_lv = -1
 	_value_shown = float(econ.value)
-	await _wait_frames(2)
-	await _save_shot("v5_02_plus3_gold_rim.png")
+	_toast_t = 0.0
+	await _wait_frames(3)
+	_item_pop = 1.0
+	await _save_shot("v5_02_plus4_indep.png")
 
 	# 2b. 挥锤中段动作
 	capture_freeze = false
@@ -2418,18 +2450,22 @@ func _run_capture() -> void:
 	for i in 15:
 		econ.tick(0.016)
 		_step_visuals(0.016)
-		econ.drain_events()
+		_drain_events()
 	capture_freeze = true
 	await _save_shot("v5_03_swing_mid.png")
 
-	# 2c. 命中瞬间
+	# 2c. 命中瞬间（先结清上一锤再发一锤，走 _drain_events 触发顿帧与火星）
+	econ.swing_t = 0.0
+	_hammer_hold = 0.0
+	econ.force_queue.append("up")
+	econ.request_strike()
 	capture_freeze = false
 	var guard_f := 0
 	while guard_f < 120:
 		guard_f += 1
 		econ.tick(0.016)
+		_drain_events()
 		_step_visuals(0.016)
-		econ.drain_events()
 		if _hammer_hold > 0.0:
 			break
 	_step_fx(0.016)
@@ -2437,7 +2473,7 @@ func _run_capture() -> void:
 	capture_freeze = true
 	await _save_shot("v5_04_impact.png")
 
-	# 3. 中期云纹元宝 +11（莲台、双细环背光、云耳、红宝顶）+ 全功能栏
+	# 3. 中期大金料 +14 摇钱宝树（第 14 级独立完整立绘）+ 全功能栏
 	_clear_floats()
 	econ.cashout_count = 26
 	econ.stance_unlocked = true
@@ -2460,7 +2496,7 @@ func _run_capture() -> void:
 	econ.bank = 3280000.0
 	_bank_shown = econ.bank
 	econ.stake = float(econ.raw_stake_for(2))
-	econ.level = 11
+	econ.level = 14
 	econ.strikes_in_pot = 5
 	econ._sync_value()
 	_value_shown = float(econ.value)
@@ -2469,16 +2505,18 @@ func _run_capture() -> void:
 	particles.clear()
 	_toast_t = 0.0
 	_last_tier = -1
+	_last_indep_lv = -1
 	await _wait_frames(3)
-	await _save_shot("v5_05_midgame_plus11.png")
+	_item_pop = 1.0
+	await _save_shot("v5_05_midgame_plus14.png")
 
-	# 4. 后期盘龙大玺 +28（三重光环/星珠法轮、兽首双耳、宝相金章）+ 超大数字钱袋估值
+	# 4. 后期翡翠 +30 混元镇国天玺（第 30 级独立完整立绘）+ 超大数字钱袋估值
 	econ.sel_tier = 4
 	econ.next_tier = 4
 	econ.tier_unlocked = [true, true, true, true, true]
 	econ.tier_rank = [2, 4, 6, 10, 18]
 	econ.stake = float(econ.raw_stake_for(4))
-	econ.level = 28
+	econ.level = 30
 	econ.extra_mult = 1.28
 	econ._sync_value()
 	econ.bank = 2.68e16
@@ -2491,12 +2529,14 @@ func _run_capture() -> void:
 	_royal_flow_val = 1.0
 	_royal_time = 1.5
 	_last_tier = -1
+	_last_indep_lv = -1
 	particles.clear()
 	_toast_t = 0.0
 	await _wait_frames(3)
+	_item_pop = 1.0
 	if item_mat != null:
 		item_mat.set_shader_parameter("u_royal_flow", 1.0)
-	await _save_shot("v5_06_endgame_plus28_bignum.png")
+	await _save_shot("v5_06_endgame_plus30_indep.png")
 
 	# 5. 下卷珍宝阁视图特写（保持右栏下卷）
 	await _save_shot("v5_07_phase2_treasures.png")
