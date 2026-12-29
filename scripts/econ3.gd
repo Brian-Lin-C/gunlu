@@ -1,0 +1,1001 @@
+extends RefCounted
+
+# 《滚炉 V0.5》30 级器型 + 材料精炼品阶 + 工艺秘技 + 上下卷八珍大消费池内核
+# 核心数学原则：
+# 1) 胚价 = 材料底价 x 2^品阶 x 注额倍率（不随钱袋等比自乘，斩断利滚利双指数爆炸）
+# 2) 估值 value = stake x M[level] x extra_mult（extra_mult 硬顶 1.35，收手/爆炉归零）
+# 3) 严格概率守恒：所有加成都从明确来源扣多少加多少，绝不稀释碎率、绝不偷吃升率
+# 4) 金额统一 float（double），硬上限防 NaN/溢出
+
+const TIER_COST := [50.0, 500.0, 5000.0, 50000.0, 500000.0]
+const TIER_NAMES := ["粗铜料", "精银料", "大金料", "赤金料", "翡翠料"]
+const TIER_UNLOCK_FEE := [0.0, 1500.0, 15000.0, 180000.0, 2400000.0]
+const TIER_BR_CUT := 1.0  # 每档材料自带纯净度：基础碎率 -1%*档（最高 -4%，从碎率扣补给升率）
+
+const RANK_FEE_BASE := [200.0, 2000.0, 20000.0, 200000.0, 2000000.0]
+const MAX_RANK := 30
+const RANK_FEE_GROW_C := 2.7     # 升品费 x4.6^rank（费用增速 4.6 > 胚价增速 2.0，保证边际回本变慢）
+const RANK_STAKE_GROW := 2.0     # 每品胚价 x2（15 品满阶 = x32768）
+const RANK_QUALITY_PER_LV := 0.5 # 每品基础碎率 -0.5%（满 15 品 -7.5%，从 br 扣给 up，受总保底约束）
+const RANK_GREAT_PER_LV := 0.3   # 每品大暴率 +0.3%（满 15 品 +4.5%，只从 hold 扣）
+
+const BET_MULTS := [0.5, 1.0, 2.5]  # 注额档：小注 x0.5 / 中注 x1 / 大注 x2.5
+const BET_NAMES := ["小注 ×0.5", "中注 ×1", "大注 ×2.5"]
+const BET_RATIOS := BET_MULTS       # 兼容旧引用
+
+const RANK_TITLES := ["凡品", "良品", "精品", "极品", "灵品", "玄品", "妙品", "宝品", "法品", "名器", "王品", "皇品", "帝品", "尊品", "圣品", "神品", "仙品", "道品", "灵宝", "玄宝", "天宝", "神器", "仙器", "道器", "至尊", "无双", "混沌", "鸿蒙", "太初", "无极", "混元"]
+
+const TREASURES := [
+	{"name": "金算盘", "price": 9200, "perk": "收手额外 +6% 赏钱，附赠自动锻打", "art": "res://art/treasure_1.png"},
+	{"name": "金貔貅", "price": 410000, "perk": "碎裂铜渣回收比例 +6%", "art": "res://art/treasure_2.png"},
+	{"name": "珊瑚树", "price": 330000000, "perk": "大暴率 +2.5%（优先转化掉级）", "art": "res://art/treasure_3.png"},
+	{"name": "传国金玺", "price": 420000000000, "perk": "金铺小成开下卷，收手赏钱 +8%", "art": "res://art/treasure_4.png"},
+	{"name": "九龙金鼎", "price": 12000000000000, "perk": "基础碎率再降 8%（相对削减）", "art": "res://art/treasure_5.png"},
+	{"name": "聚宝神盆", "price": 64000000000000, "perk": "收手额外赏钱再 +20%", "art": "res://art/treasure_6.png"},
+	{"name": "乾坤金匣", "price": 230000000000000, "perk": "狂暴只需 9 格充能，狂暴大暴更猛，疲劳增速降低", "art": "res://art/treasure_7.png"},
+	{"name": "混元紫金阙", "price": 980000000000000, "perk": "登临御用金铺通关！前 12 锤额外抢火加成", "art": "res://art/treasure_8.png"},
+]
+
+const CRAFT_INFO := {
+	"start": {"name": "秘制抢火", "desc": "新炉前 10 锤每级降碎 3%、升率 +10%（上限 5 级）", "max": 5, "base_fee": 4000.0, "grow": 6.0},
+	"value": {"name": "淬火锋锐", "desc": "碎率相对降低每级 2.5%（上限 20 级）", "max": 20, "base_fee": 3500.0, "grow": 2.35},
+	"fatigue": {"name": "炉温精控", "desc": "连锤疲劳增速每级 -7%（上限 12 级）", "max": 12, "base_fee": 6000.0, "grow": 2.8},
+	"salvage": {"name": "碎铜回炉", "desc": "爆炉铜渣回收比例每级 +2.5%（上限 10 级）", "max": 10, "base_fee": 5000.0, "grow": 2.6},
+}
+
+const SWING_TIME := 0.30
+const SWING_TIME_FRENZY := 0.13
+const RESTART_TIME := 0.60
+const MAX_LEVEL := 30
+const MAX_CAP := 1.0e30          # 金额全局硬上限（double 安全区，远超正常通关体量）
+const MAX_VALUE := 1.0e27        # 单炉估值硬上限
+const EXTRA_MULT_CAP := 1.80     # 估值附加倍率硬顶（狂暴 + 文火合计上限 1.8 倍，正常狂暴窗约涨到 1.4~1.6）
+const BAILOUT_FLOOR := 300.0     # 破产救济：钱袋低于 50 时补足到 300 文东山再起
+const FRENZY_NEED := 12
+const MAX_RELIC_LV := 3
+const SALVAGE_CAP := 0.60        # 铜渣回收硬顶 60%（理论满值 58.5%，爆炉仍至少亏 40%）
+
+# 基础 M 表（31 项，level 0..30）：单级倍率比从 1.28~1.35 平缓递减至 1.20，杜绝高层正期望彩票区
+# 大数字膨胀主要靠胚价（材料档 x 品阶 2^rank x 注额档）与狂暴 extra_mult 实现，而非失控赔率
+const DEF_M := [
+	1.00, 1.20, 1.48, 1.85, 2.32, 2.95, 3.78, 4.88, 6.35, 8.30,
+	10.9, 14.4, 19.0, 25.2, 33.4, 44.5, 59.2, 79.0, 105.0, 140.0,
+	187.0, 250.0, 334.0, 446.0, 595.0, 785.0, 1040.0, 1370.0, 1810.0, 2390.0,
+	3160.0,
+]
+
+# [碎, 伤(down), 稳(hold), 升(up), 暴(great)] 0..30 级全表（V0.4 防磨表延伸，高层保留 1% 搏命大暴火种）
+const DEF_PROBS := [
+	[0.0,  6.0, 20.0, 63.0, 11.0],
+	[2.5, 12.0, 19.0, 56.0, 10.5],
+	[6.5, 18.0, 18.0, 48.0,  9.5],
+	[10.5,20.0, 17.0, 43.0,  9.5],
+	[15.0,21.0, 16.0, 39.0,  9.0],
+	[20.0,21.0, 15.0, 35.5,  8.5],
+	[25.5,20.5, 14.0, 33.0,  7.0],
+	[31.0,19.5, 13.5, 30.5,  5.5],
+	[36.0,18.5, 13.0, 28.0,  4.5],
+	[41.0,17.0, 12.5, 26.0,  3.5],
+	[45.5,15.5, 12.0, 24.5,  2.5],
+	[50.0,14.0, 11.0, 23.0,  2.0],
+	[54.0,12.5, 10.5, 21.5,  1.5],
+	[57.0,11.0, 10.0, 20.5,  1.5],
+	[60.0, 9.5,  9.5, 19.5,  1.5],
+	[62.5, 8.5,  9.0, 18.5,  1.5],
+	[65.0, 7.5,  8.5, 17.5,  1.5],
+	[67.0, 6.5,  8.0, 17.0,  1.5],
+	[69.0, 6.0,  7.5, 16.5,  1.0],
+	[71.0, 5.0,  7.0, 16.0,  1.0],
+	[73.0, 4.0,  6.5, 15.5,  1.0],
+	[75.0, 3.0,  6.0, 15.0,  1.0],
+	[76.5, 2.5,  5.5, 14.5,  1.0],
+	[78.0, 2.0,  5.0, 14.0,  1.0],
+	[79.0, 2.0,  4.5, 13.5,  1.0],
+	[80.0, 1.5,  4.5, 13.0,  1.0],
+	[81.0, 1.5,  4.0, 12.5,  1.0],
+	[82.0, 1.0,  4.0, 12.0,  1.0],
+	[82.5, 1.0,  3.5, 12.0,  1.0],
+	[83.0, 1.0,  3.0, 12.0,  1.0],
+	[83.5, 1.0,  3.0, 11.5,  1.0],
+]
+
+const RELIC_POOL := ["lucky", "guard", "great", "simmer", "salvage", "rage", "frenzy", "interest"]
+const RELIC_INFO := {
+	"lucky": {"name": "金手指", "desc": "碎率降低 5%，转为升率", "icon": "star_badge"},
+	"guard": {"name": "软垫铁砧", "desc": "6% 的碎裂被垫成维持", "icon": "shield"},
+	"great": {"name": "四叶草", "desc": "大暴率 +1.8%（转化掉级）", "icon": "clover"},
+	"simmer": {"name": "文火慢炖", "desc": "维持时估值 +2%，充能+1", "icon": "copper"},
+	"salvage": {"name": "碎铜回炉", "desc": "爆炉铜渣多回收 2.5% 胚价", "icon": "coin"},
+	"rage": {"name": "愈挫愈勇", "desc": "爆后下炉 4 锤碎率减半", "icon": "flame"},
+	"frenzy": {"name": "长明引线", "desc": "狂暴免碎时间 +0.4 秒", "icon": "flame"},
+	"interest": {"name": "本钱生息", "desc": "收手按胚价 +6% 生息", "icon": "coin"},
+}
+
+static func fmt_money(v: float) -> String:
+	if v != v or v <= 0.0:
+		return "0"
+	v = minf(v, MAX_CAP)
+	if v < 10000.0:
+		var n := roundi(v)
+		var s := str(absi(n))
+		var out := ""
+		while s.length() > 3:
+			out = "," + s.right(3) + out
+			s = s.left(s.length() - 3)
+		return s + out
+	var unit := ""
+	var scaled := v
+	if v < 100000000.0:
+		scaled = v / 10000.0
+		unit = "万"
+	elif v < 1000000000000.0:
+		scaled = v / 100000000.0
+		unit = "亿"
+	elif v < 10000000000000000.0:
+		scaled = v / 1000000000000.0
+		unit = "万亿"
+	elif v < 100000000000000000000.0:
+		scaled = v / 10000000000000000.0
+		unit = "亿亿"
+	elif v < 100000000000000000000000.0:
+		scaled = v / 100000000000000000000.0
+		unit = "万亿亿"
+	else:
+		scaled = v / 1.0e24
+		unit = "亿亿亿"
+	var str_v := ("%.2f" % scaled) if scaled < 100.0 else ("%.1f" % scaled if scaled < 1000.0 else str(roundi(scaled)))
+	while str_v.ends_with("0") and str_v.contains("."):
+		str_v = str_v.left(str_v.length() - 1)
+	if str_v.ends_with("."):
+		str_v = str_v.left(str_v.length() - 1)
+	return str_v + " " + unit
+
+static func rank_title(r: int) -> String:
+	if r < 0:
+		return RANK_TITLES[0]
+	return String(RANK_TITLES[clampi(r, 0, RANK_TITLES.size() - 1)])
+
+var m_table: Array = []
+var probs_table: Array = []
+var cfg_frz_dur := 2.2
+var cfg_frz_up := 0.06
+var cfg_frz_gr := 0.13
+var cfg_fatigue := 1.0          # 每锤基础疲劳 +1.0% 碎率（V0.4 验证手感）
+var cfg_fatigue_cap := 28.0
+var cfg_tier_quality := 1.0
+var bet_mode := 1
+
+var tier_cost_base: Array = []
+var tier_fee_arr: Array = []
+var rank_fee_base: Array = []
+var treasure_price_arr: Array = []
+
+var rng := RandomNumberGenerator.new()
+
+var bank: float = 500.0
+var next_tier := 0
+var sel_tier := 0
+var tier_unlocked: Array = [true, false, false, false, false]
+var tier_rank: Array = [0, 0, 0, 0, 0]
+
+var on_table := false
+var stake: float = 0.0
+var level := 0
+var extra_mult := 1.0
+var value: float = 0.0
+
+var stance := 0
+var strikes_in_pot := 0
+var swing_t := 0.0
+var swing_total := SWING_TIME
+var pending_outcome := ""
+
+var charge := 0
+var frenzy_t := 0.0
+var frenzy_used := false
+var restart_cd := 0.0
+
+var rage_hits := 0
+var rage_pending := 0
+
+var craft := {"start": 0, "value": 0, "fatigue": 0, "salvage": 0}
+
+var relics: Dictionary = {}
+var tickets := 0
+var ticket_alias: Array = []
+
+var cashout_count := 0
+var lifetime_earned: float = 0.0
+var max_level_reached := 0
+var best_level := 0
+var best_value: float = 0.0
+
+var stance_unlocked := false
+var stake_unlocked := false
+var frenzy_unlocked := false
+var tickets_unlocked := false
+var craft_unlocked := false
+var refine_unlocked := false
+var treasure_unlocked := false
+var relic_tickets := 0
+var offer_open := false
+var offer_choices: Array = []
+
+var owned_treasures: Array = [false, false, false, false, false, false, false, false]
+var treasures_bought := 0
+var phase_one_done := false
+var game_won := false
+
+var auto_unlocked := false
+var auto_on := false
+var auto_target := 5
+var auto_cd := 0.0
+const AUTO_INTERVAL := 0.62
+
+var strikes := 0
+var breaks := 0
+var guard_saves := 0
+var frenzy_count := 0
+var bailouts := 0
+var events: Array = []
+var force_queue: Array = []
+var _bounty_best := 0
+
+func _init(seed_value: int = 0, overrides: Dictionary = {}) -> void:
+	m_table = DEF_M.duplicate()
+	probs_table = DEF_PROBS.duplicate(true)
+	if overrides.has("M"):
+		m_table = overrides["M"].duplicate()
+	if overrides.has("probs"):
+		probs_table = overrides["probs"].duplicate(true)
+	cfg_frz_dur = float(overrides.get("frz_dur", cfg_frz_dur))
+	cfg_frz_up = float(overrides.get("frz_up", cfg_frz_up))
+	cfg_frz_gr = float(overrides.get("frz_gr", cfg_frz_gr))
+	cfg_fatigue = float(overrides.get("fatigue", cfg_fatigue))
+	cfg_fatigue_cap = float(overrides.get("fatigue_cap", cfg_fatigue_cap))
+	cfg_tier_quality = float(overrides.get("tier_quality", cfg_tier_quality))
+
+	tier_cost_base = overrides.get("tier_cost", TIER_COST).duplicate()
+	tier_fee_arr = overrides.get("tier_fee", TIER_UNLOCK_FEE).duplicate()
+	rank_fee_base = overrides.get("rank_fee_base", RANK_FEE_BASE).duplicate()
+	if overrides.has("treasure_price"):
+		treasure_price_arr = overrides["treasure_price"].duplicate()
+	else:
+		for tr in TREASURES:
+			treasure_price_arr.append(float(tr["price"]))
+
+	if seed_value == 0:
+		rng.randomize()
+	else:
+		rng.seed = seed_value
+	start_pot()
+
+func cost_of(t: int) -> float:
+	return float(tier_cost_base[clampi(t, 0, tier_cost_base.size() - 1)])
+
+func set_bet_mode(m: int) -> void:
+	bet_mode = clampi(m, 0, BET_MULTS.size() - 1)
+
+func cycle_bet_mode() -> void:
+	bet_mode = (bet_mode + 1) % BET_MULTS.size()
+
+func bet_ratio() -> float:
+	# 兼容旧接口：返回当前注额倍率
+	return bet_mult()
+
+func bet_mult() -> float:
+	return float(BET_MULTS[clampi(bet_mode, 0, BET_MULTS.size() - 1)])
+
+func raw_stake_for(t: int, m: int = -1) -> float:
+	var mm := bet_mode if m < 0 else clampi(m, 0, BET_MULTS.size() - 1)
+	var r := int(tier_rank[clampi(t, 0, 4)])
+	return minf(cost_of(t) * pow(RANK_STAKE_GROW, r) * float(BET_MULTS[mm]), MAX_CAP)
+
+func next_pot_stake(t: int) -> float:
+	# 本炉完整胚价：由材料档、品阶、注额档唯一确定（不随钱袋比例自乘）
+	return raw_stake_for(t)
+
+func max_affordable_tier(m: int = -1) -> int:
+	# 当前钱袋能按完整胚价（最多押钱袋 85%）打起的最高已解锁材料档
+	for t in range(maxi(0, max_tier_unlocked()), -1, -1):
+		if bool(tier_unlocked[t]) and raw_stake_for(t, m) <= maxf(50.0, bank * 0.85):
+			return t
+	return 0
+
+func fee_of(t: int) -> float:
+	return float(tier_fee_arr[clampi(t, 0, tier_fee_arr.size() - 1)])
+
+func price_of_treasure(i: int) -> float:
+	return float(treasure_price_arr[clampi(i, 0, treasure_price_arr.size() - 1)])
+
+func craft_fee(key: String) -> float:
+	if not CRAFT_INFO.has(key):
+		return MAX_CAP
+	var lv := int(craft.get(key, 0))
+	var info: Dictionary = CRAFT_INFO[key]
+	return minf(float(info["base_fee"]) * pow(float(info["grow"]), float(lv)), MAX_CAP)
+
+func craft_rank_mult(t: int) -> float:
+	return 1.0
+
+func craft_value_mult() -> float:
+	return 1.0
+
+func treasure_value_mult() -> float:
+	return 1.0
+
+func total_value_mult() -> float:
+	return 1.0
+
+func fatigue_need() -> int:
+	return 9 if bool(owned_treasures[6]) else FRENZY_NEED
+
+func effective_fatigue() -> float:
+	var mult := maxf(0.30, 1.0 - 0.07 * float(craft.get("fatigue", 0))) - (0.10 if bool(owned_treasures[6]) else 0.0)
+	return maxf(0.25, cfg_fatigue * mult)
+
+func start_level() -> int:
+	return 0
+
+func ignite_window() -> int:
+	return 12 if bool(owned_treasures[7]) else 10
+
+func ignite_hits_left() -> int:
+	# 前 10 锤（混元紫金阙为前 12 锤）享受秘制抢火升率祝福
+	if strikes_in_pot >= ignite_window() or in_frenzy():
+		return 0
+	return int(craft.get("start", 0)) * 10 + (12 if bool(owned_treasures[7]) else 0)
+
+func ignite_br_cut(br: float) -> float:
+	# 秘制抢火每级前 10 锤再减 1% 基础碎率（从 br 扣给 up，计入保底前）
+	if strikes_in_pot >= ignite_window() or in_frenzy():
+		return 0.0
+	var cut := minf(br, 3.0 * float(craft.get("start", 0)))
+	return cut
+
+func fmt_rank_title(t: int) -> String:
+	return rank_title(int(tier_rank[clampi(t, 0, 4)]))
+
+func refine_fee(t: int) -> float:
+	var r := float(tier_rank[clampi(t, 0, 4)])
+	return minf(float(rank_fee_base[clampi(t, 0, 4)]) * pow(RANK_FEE_GROW_C, r), MAX_CAP)
+
+func can_refine(t: int) -> bool:
+	return t >= 0 and t < 5 and bool(tier_unlocked[t]) and int(tier_rank[t]) < MAX_RANK
+
+func refine_tier(t: int) -> bool:
+	if not can_refine(t) or offer_open:
+		events.append({"type": "notice", "text": "该档材料已达混元满阶（30 品）或尚未解锁！"})
+		return false
+	var fee := refine_fee(t)
+	if bank < fee:
+		events.append({"type": "notice", "text": "精炼【%s】还差 %s 本钱！" % [TIER_NAMES[t], fmt_money(fee - bank)]})
+		return false
+	bank -= fee
+	tier_rank[t] = int(tier_rank[t]) + 1
+	events.append({"type": "tier_refined", "tier": t, "rank": int(tier_rank[t]), "title": fmt_rank_title(t), "name": TIER_NAMES[t]})
+	return true
+
+func buy_craft(key: String) -> bool:
+	if not CRAFT_INFO.has(key) or offer_open:
+		return false
+	var lv := int(craft.get(key, 0))
+	var info: Dictionary = CRAFT_INFO[key]
+	if lv >= int(info["max"]):
+		events.append({"type": "notice", "text": "【%s】已臻化境（满级）！" % String(info["name"])})
+		return false
+	var fee := craft_fee(key)
+	if bank < fee:
+		events.append({"type": "notice", "text": "升级【%s】还差 %s 本钱！" % [String(info["name"]), fmt_money(fee - bank)]})
+		return false
+	bank -= fee
+	craft[key] = lv + 1
+	events.append({"type": "craft_upgraded", "key": key, "level": lv + 1, "name": String(info["name"])})
+	return true
+
+func relic(n: String) -> int:
+	return int(relics.get(n, 0))
+
+func in_frenzy() -> bool:
+	return frenzy_t > 0.0
+
+func tier_index(lv: int = -1) -> int:
+	return sel_tier
+
+func tier_name() -> String:
+	return String(TIER_NAMES[clampi(sel_tier, 0, TIER_NAMES.size() - 1)])
+
+func stake_amount() -> float:
+	return raw_stake_for(next_tier)
+
+func break_ratio() -> float:
+	# 铜渣回收比例：基础 20% + 秘技 2.5%/级 + 符牌 2.5%/级 + 貔貅 6%，理论满值 58.5%（硬顶 60% 仅作保险）
+	var s := 0.20 + 0.025 * float(craft.get("salvage", 0)) + 0.025 * float(relic("salvage")) + (0.06 if bool(owned_treasures[1]) else 0.0)
+	return minf(SALVAGE_CAP, s)
+
+func salvage_ratio() -> float:
+	return break_ratio()
+
+func frenzy_duration() -> float:
+	return cfg_frz_dur + 0.4 * float(relic("frenzy"))
+
+func floor_value() -> float:
+	if not on_table:
+		return 0.0
+	return maxf(1.0, stake * break_ratio())
+
+func profit() -> float:
+	if not on_table:
+		return 0.0
+	return maxf(0.0, value - stake)
+
+func can_strike() -> bool:
+	return on_table and level < m_table.size() - 1 and swing_t <= 0.0 and not offer_open and restart_cd <= 0.0
+
+func can_cash_out() -> bool:
+	return on_table and swing_t <= 0.0 and not offer_open
+
+func _level_mult(lv: int) -> float:
+	return float(m_table[clampi(lv, 0, m_table.size() - 1)])
+
+func value_at_level(lv: int, st: float = -1.0) -> float:
+	var use_s := stake if st < 0.0 else st
+	var v := use_s * _level_mult(lv) * (extra_mult if use_s == stake else 1.0)
+	return clampf(maxf(1.0, v), 1.0, MAX_VALUE)
+
+func _sync_value() -> void:
+	var v := stake * _level_mult(level) * extra_mult
+	if v != v or v < 1.0:
+		v = maxf(1.0, stake)
+	value = clampf(v, 1.0, MAX_VALUE)
+
+func fatigue_pct() -> float:
+	if in_frenzy():
+		return 0.0
+	return minf(cfg_fatigue_cap, effective_fatigue() * float(strikes_in_pot))
+
+func weights_dict() -> Dictionary:
+	# 严格概率守恒 + 乘性相对减碎：减碎以乘性作用于 br 并将削减量等额补给 up/ho，总和恒为 100
+	if in_frenzy():
+		var gs := minf(45.0, 22.0 + 5.0 * float(relic("frenzy")) + (12.0 if bool(owned_treasures[6]) else 0.0))
+		return {"break": 0.0, "down": 0.0, "hold": 0.0, "up": 100.0 - gs, "great": gs}
+	var base: Array = probs_table[clampi(level, 0, probs_table.size() - 1)].duplicate()
+	var br := float(base[0])
+	var dn := float(base[1])
+	var ho := float(base[2])
+	var up := float(base[3])
+	var gr := float(base[4])
+	var base_raw_br := br
+	var q_rank := mini(int(tier_rank[sel_tier]), 15)
+
+	# 1~6. 综合减碎预算模型：品质/抢火/金鼎先作用于 br，姿态折扣后受综合倍率下限保护（搏锤>=0.50、稳锤>=0.36），削减量等额补给 up（守恒）
+	var rel_cut := minf(0.80, 0.02 * float(sel_tier) + 0.012 * float(q_rank) + 0.025 * float(craft.get("value", 0)))
+	var br_start := br
+	var b_after_q := br * (1.0 - rel_cut)
+	if strikes_in_pot < ignite_window():
+		b_after_q *= (1.0 - minf(0.35, 0.03 * float(craft.get("start", 0))))
+	if bool(owned_treasures[4]):
+		b_after_q *= 0.92
+	if stance == 1:
+		b_after_q *= 0.55  # 稳锤姿态基础乘数 0.55（配合下限 0.36 使高层有真实减碎感）
+	# 金手指乘性减碎计入预算前
+	if relic("lucky") > 0:
+		b_after_q *= (1.0 - minf(0.30, 0.05 * float(relic("lucky"))))
+
+	var floor_mult := base_raw_br
+	var budget_floor := floor_mult * (0.36 if stance == 1 else 0.50)
+	var br_final := maxf(b_after_q, budget_floor)
+	var q_cut := br_start - br_final
+	if q_cut > 0.0:
+		# 削减部分 80% 给升率 up，20% 给维持 ho（避免 up 过度膨胀）
+		var to_u := q_cut * 0.80
+		br -= q_cut
+		up += to_u
+		ho += (q_cut - to_u)
+
+	# 锤势对掉级与大暴的修正（保持搏锤冲级爽、稳锤抗伤稳）
+	if stance == 1:
+		var dn_n := dn * 0.80
+		var gr_n := gr * 0.65
+		var rem2 := (dn - dn_n) + (gr - gr_n)
+		dn = dn_n; gr = gr_n
+		ho += rem2 * 0.85
+		up += rem2 * 0.15
+	else:
+		var sh := minf(ho, 3.0)
+		ho -= sh
+		gr += sh
+
+	# 护垫铁砧：从当前 br 中转化一小部分给维持（有上限，不破坏守恒）
+	if relic("guard") > 0:
+		var gc := minf(br * 0.25, br * 0.05 * float(relic("guard")))
+		br -= gc
+		ho += gc
+	if rage_hits > 0:
+		var rc := br * 0.45
+		br -= rc
+		up += rc
+
+	# 7. 秘制抢火：前 N 锤升率祝福（只从 hold 和 down 扣，扣多少加多少）
+	var up_add := float(ignite_hits_left())
+	if up_add > 0.0:
+		var ch2 := minf(ho, up_add)
+		ho -= ch2
+		var cd := minf(dn, up_add - ch2)
+		dn -= cd
+		up += ch2 + cd
+
+	# 8. 品质大暴（品阶 + 四叶草 + 珊瑚树）：优先把「掉级 down」淬炼成大暴，其次最多转化 40% 维持
+	var want_g := RANK_GREAT_PER_LV * float(q_rank) + 1.8 * float(relic("great")) + (2.5 if bool(owned_treasures[2]) else 0.0)
+	if want_g > 0.0:
+		var dc_g := minf(dn, want_g)
+		dn -= dc_g
+		gr += dc_g
+		var rem_g := minf(ho * 0.4, want_g - dc_g)
+		ho -= rem_g
+		gr += rem_g
+
+	# 9. 疲劳最后叠加（不吃稳锤折扣）：从 hold 和 up 挤多少加多少给 br（守恒）
+	var f_add := fatigue_pct()
+	if f_add > 0.0:
+		var ch3 := minf(ho, f_add)
+		ho -= ch3
+		var cu3 := minf(up, f_add - ch3)
+		up -= cu3
+		br += ch3 + cu3
+
+	var d := {"break": br, "down": dn, "hold": ho, "up": up, "great": gr}
+	var s := 0.0
+	for k in d:
+		d[k] = maxf(0.0, float(d[k]))
+		s += float(d[k])
+	var out := {}
+	for k in d:
+		out[k] = float(d[k]) * 100.0 / maxf(0.0001, s)
+	return out
+
+func prob_percents() -> Array:
+	var w := weights_dict()
+	var order := ["break", "down", "hold", "up", "great"]
+	var ints := []
+	var rem_list := []
+	var tot := 0
+	for k in order:
+		var v := float(w[k])
+		var f := int(floor(v))
+		ints.append(f)
+		rem_list.append({"i": ints.size() - 1, "r": v - f})
+		tot += f
+	rem_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["r"]) > float(b["r"]))
+	var idx := 0
+	while tot < 100 and idx < rem_list.size():
+		ints[int(rem_list[idx]["i"])] += 1
+		tot += 1
+		idx += 1
+	return ints
+
+func preview_up_value() -> float:
+	if not on_table or level >= m_table.size() - 1:
+		return value
+	return clampf(stake * _level_mult(level + 1) * extra_mult, value, MAX_VALUE)
+
+func preview_great_value() -> float:
+	if not on_table or level >= m_table.size() - 1:
+		return value
+	var nl := mini(m_table.size() - 1, level + 2)
+	return clampf(stake * _level_mult(nl) * extra_mult, value, MAX_VALUE)
+
+func set_stance(s: int) -> void:
+	if swing_t > 0.0 or offer_open:
+		return
+	stance = clampi(s, 0, 1)
+	events.append({"type": "stance", "stance": stance})
+
+func toggle_stance() -> void:
+	set_stance(1 if stance == 0 else 0)
+
+func select_tier(t: int) -> Dictionary:
+	if offer_open or t < 0 or t >= tier_cost_arr_len():
+		return {"ok": false}
+	if bool(tier_unlocked[t]):
+		next_tier = t
+		if not on_table:
+			sel_tier = t
+		events.append({"type": "tier_selected", "tier": t})
+		return {"ok": true, "unlocked": true}
+	if t > 0 and not bool(tier_unlocked[t - 1]):
+		events.append({"type": "notice", "text": "请先解锁上一档材料，再解锁更高档！"})
+		return {"ok": false, "reason": "order"}
+	var fee := fee_of(t)
+	if bank < fee:
+		events.append({"type": "notice", "text": "解锁【%s】需要 %s 文（还差 %s）" % [TIER_NAMES[t], fmt_money(fee), fmt_money(fee - bank)]})
+		return {"ok": false, "reason": "fee"}
+	bank -= fee
+	tier_unlocked[t] = true
+	next_tier = t
+	events.append({"type": "tier_unlocked", "tier": t, "fee": fee, "name": TIER_NAMES[t]})
+	return {"ok": true, "unlocked": true}
+
+func tier_cost_arr_len() -> int:
+	return tier_cost_base.size()
+
+static func fmt_int_safe(n: int) -> String:
+	return fmt_money(float(n))
+
+func bailout_floor() -> float:
+	# 东山再起救济金：随当前最高已解锁材料档提升，保证破产也不会被打回 50 粗铜原形
+	return maxf(BAILOUT_FLOOR, raw_stake_for(max_tier_unlocked(), 0) * 3.0)
+
+func _bailout_if_broke() -> void:
+	# 当钱袋连粗铜中注底胚（50 文）都付不起时，按当前最高材料档的救济线补足（maxf 只补不叠，绝不刷钱）
+	if bank < 50.0:
+		var fl := bailout_floor()
+		bank = maxf(bank, fl)
+		bailouts += 1
+		events.append({"type": "bailout", "amount": fl})
+
+func start_pot() -> bool:
+	if on_table or offer_open:
+		return false
+	_bailout_if_broke()
+	var t := clampi(next_tier, 0, tier_cost_arr_len() - 1)
+	# 若当前选中的材料档完整胚价超过钱袋 85%，自动向下找买得起的已解锁材料档（保证用什么料付什么胚价）
+	while t > 0 and (not bool(tier_unlocked[t]) or raw_stake_for(t) > bank * 0.85):
+		t -= 1
+	next_tier = t
+	var s := minf(raw_stake_for(t), maxf(25.0, bank * 0.95))
+	bank -= s
+	bank = clampf(bank, 0.0, MAX_CAP)
+	sel_tier = t
+	stake = s
+	level = 0
+	strikes_in_pot = 0
+	extra_mult = 1.0
+	_sync_value()
+	rage_hits = rage_pending
+	rage_pending = 0
+	swing_t = 0.0
+	pending_outcome = ""
+	on_table = true
+	if not in_frenzy():
+		charge = mini(charge, 4)
+		frenzy_used = false
+	max_level_reached = maxi(max_level_reached, level)
+	best_level = maxi(best_level, level)
+	_check_unlocks()
+	events.append({"type": "new_pot", "stake": s, "tier": t, "level": level, "rank": int(tier_rank[t]), "rage_hits": rage_hits})
+	return true
+
+func adjust_stake(dir: int) -> void:
+	var nt := clampi(next_tier + dir, 0, tier_cost_arr_len() - 1)
+	if bool(tier_unlocked[nt]):
+		next_tier = nt
+
+func request_strike() -> bool:
+	if not can_strike():
+		return false
+	pending_outcome = _roll()
+	swing_total = SWING_TIME_FRENZY if in_frenzy() else SWING_TIME
+	swing_t = swing_total
+	events.append({"type": "swing", "frenzy": in_frenzy(), "duration": swing_t})
+	return true
+
+func _roll() -> String:
+	if not force_queue.is_empty():
+		return String(force_queue.pop_front())
+	var w := weights_dict()
+	var r := rng.randf() * 100.0
+	var acc := 0.0
+	for k in ["break", "down", "hold", "up", "great"]:
+		acc += float(w[k])
+		if r <= acc:
+			return k
+	return "up"
+
+func cash_out(auto := false) -> bool:
+	if not can_cash_out():
+		return false
+	var v := value
+	var st_snap := stake
+	var lv_out := level
+	var bonus_rate := (0.06 if bool(owned_treasures[0]) else 0.0) + (0.08 if bool(owned_treasures[3]) else 0.0) + (0.20 if bool(owned_treasures[5]) else 0.0)
+	var bonus := roundf(v * bonus_rate) if bonus_rate > 0.0 else 0.0
+	var interest := 0.0
+	if relic("interest") > 0:
+		# 只按胚价给生息，绝不按钱袋总量滚利息
+		interest = minf(v * 0.15, st_snap * 0.06 * float(relic("interest")))
+	var total_pay := minf(v + bonus + interest, MAX_CAP)
+	bank = minf(bank + total_pay, MAX_CAP)
+	lifetime_earned = minf(lifetime_earned + total_pay, MAX_CAP)
+	cashout_count += 1
+	best_value = maxf(best_value, v)
+	on_table = false
+	extra_mult = 1.0
+	frenzy_t = 0.0
+	strikes_in_pot = 0
+	stake = 0.0
+	value = 0.0
+	level = 0
+	swing_t = 0.0
+	events.append({"type": "cash_out", "amount": total_pay, "value": v, "level": lv_out, "bonus": bonus, "interest": interest, "bank": bank, "auto": auto})
+	if tickets_unlocked and cashout_count % 5 == 0 and relic_tickets < 4 and _pick_relic_choices(1).size() > 0:
+		relic_tickets += 1
+		events.append({"type": "ticket", "count": relic_tickets})
+	_check_unlocks()
+	if not on_table and not offer_open:
+		start_pot()
+	return true
+
+func open_relic_shop() -> bool:
+	if offer_open or relic_tickets <= 0:
+		return false
+	if _pick_relic_choices(1).is_empty():
+		var bonus := maxf(50.0, raw_stake_for(max_tier_unlocked(), 0) * 10.0) * float(relic_tickets)
+		bank = minf(bank + bonus, MAX_CAP)
+		relic_tickets = 0
+		events.append({"type": "notice", "text": "符牌已全部满级！剩余兑换券已折算成贺礼红包入账！"})
+		events.append({"type": "ticket_redeemed", "amount": bonus})
+		return false
+	relic_tickets -= 1
+	offer_open = true
+	offer_choices = _pick_relic_choices(3)
+	events.append({"type": "offer_open", "choices": offer_choices.duplicate()})
+	return true
+
+func close_relic_shop(skip := false) -> void:
+	if not offer_open:
+		return
+	offer_open = false
+	offer_choices.clear()
+	if skip:
+		relic_tickets += 1
+		events.append({"type": "offer_cancel"})
+	if not on_table:
+		start_pot()
+
+func choose_relic(idx: int) -> bool:
+	if not offer_open or idx < 0 or idx >= offer_choices.size():
+		return false
+	var id := String(offer_choices[idx])
+	relics[id] = mini(MAX_RELIC_LV, relic(id) + 1)
+	offer_open = false
+	offer_choices.clear()
+	events.append({"type": "relic_added", "id": id, "name": RELIC_INFO[id]["name"]})
+	if not on_table:
+		start_pot()
+	return true
+
+func _pick_relic_choices(n: int) -> Array:
+	var pool: Array = []
+	for id in RELIC_POOL:
+		if relic(String(id)) < MAX_RELIC_LV:
+			pool.append(id)
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = pool[i]; pool[i] = pool[j]; pool[j] = t
+	return pool.slice(0, mini(n, pool.size()))
+
+func buy_treasure(idx: int) -> bool:
+	if idx < 0 or idx >= 8 or bool(owned_treasures[idx]) or offer_open:
+		return false
+	if idx > 0 and not bool(owned_treasures[idx - 1]):
+		events.append({"type": "notice", "text": "珍宝阁按顺序请宝：请先请回前一件镇店之宝！"})
+		return false
+	var price := price_of_treasure(idx)
+	if bank < price:
+		events.append({"type": "notice", "text": "请回【%s】还差 %s，再锻造几炉吧！" % [TREASURES[idx]["name"], fmt_money(price - bank)]})
+		return false
+	bank -= price
+	bank = maxf(0.0, bank)
+	owned_treasures[idx] = true
+	treasures_bought += 1
+	events.append({"type": "treasure_bought", "idx": idx, "name": TREASURES[idx]["name"]})
+	if idx == 0 and not auto_unlocked:
+		auto_unlocked = true
+		events.append({"type": "unlock", "key": "auto", "text": "金算盘附赠【自动锻打】！点右侧开关自动锻造（速度比手动慢）。"})
+	if not treasure_unlocked:
+		treasure_unlocked = true
+	if idx == 3 and not phase_one_done:
+		phase_one_done = true
+		events.append({"type": "phase_one", "text": "恭贺金铺小成！珍宝阁下卷【传世四神器】开启，买齐混元紫金阙方为大圆满！"})
+	_check_unlocks()
+	if treasures_bought >= 8 and not game_won:
+		game_won = true
+		events.append({"type": "game_won"})
+	return true
+
+func toggle_auto() -> void:
+	if not auto_unlocked:
+		return
+	auto_on = not auto_on
+	auto_cd = 0.2
+
+func cycle_auto_target() -> void:
+	var opts := [3, 4, 5, 6, 8, 10]
+	for i in opts.size():
+		if int(opts[i]) == auto_target:
+			auto_target = int(opts[(i + 1) % opts.size()])
+			return
+	auto_target = 4
+
+func tick(dt: float) -> void:
+	restart_cd = maxf(0.0, restart_cd - dt)
+	if not on_table and not offer_open and restart_cd <= 0.0 and not (auto_on and auto_unlocked):
+		start_pot()
+
+	if swing_t > 0.0:
+		swing_t = maxf(0.0, swing_t - dt)
+		if swing_t <= 0.0:
+			var outc := pending_outcome
+			pending_outcome = ""
+			_resolve(outc)
+
+	if frenzy_t > 0.0:
+		frenzy_t = maxf(0.0, frenzy_t - dt)
+		if frenzy_t <= 0.0:
+			frenzy_t = 0.0
+			events.append({"type": "frenzy_end"})
+
+	if auto_on and auto_unlocked and not offer_open:
+		auto_cd = maxf(0.0, auto_cd - dt)
+		if auto_cd <= 0.0:
+			if on_table:
+				if swing_t <= 0.0:
+					var br_now := float(prob_percents()[0])
+					var should_cash: bool = (level >= auto_target or (br_now >= 24.0 and level >= 3) or fatigue_pct() >= 15.0 or not can_strike())
+					if should_cash:
+						if can_cash_out():
+							cash_out(true)
+							auto_cd = 0.32
+					else:
+						stance = 1 if (level >= auto_target - 1 and br_now >= 18.0) else 0
+						request_strike()
+						auto_cd = AUTO_INTERVAL * (0.45 if in_frenzy() else 1.0)
+			elif restart_cd <= 0.0:
+				start_pot()
+				auto_cd = 0.28
+
+func _resolve(outc: String) -> void:
+	strikes += 1
+	if in_frenzy():
+		var w := weights_dict()
+		var is_gr := (outc == "great") or (outc != "up" and rng.randf() * 100.0 < float(w["great"]))
+		extra_mult = minf(EXTRA_MULT_CAP, extra_mult + (cfg_frz_gr if is_gr else cfg_frz_up))
+		_sync_value()
+		events.append({"type": "result", "outcome": "frenzy_great" if is_gr else "frenzy_up", "level": level, "value": value})
+		return
+
+	strikes_in_pot += 1
+
+	match outc:
+		"up":
+			if level < m_table.size() - 1:
+				level += 1
+			_sync_value()
+			events.append({"type": "result", "outcome": "up", "level": level, "value": value})
+		"great":
+			level = mini(m_table.size() - 1, level + 2)
+			_sync_value()
+			events.append({"type": "result", "outcome": "great", "level": level, "value": value})
+		"hold":
+			if relic("simmer") > 0:
+				extra_mult = minf(EXTRA_MULT_CAP, extra_mult + 0.02 * float(relic("simmer")))
+				_sync_value()
+				events.append({"type": "result", "outcome": "hold_up", "level": level, "value": value})
+			else:
+				events.append({"type": "result", "outcome": "hold", "level": level, "value": value})
+		"down":
+			level = maxi(0, level - 1)
+			_sync_value()
+			events.append({"type": "result", "outcome": "down", "level": level, "value": value})
+		"break":
+			_handle_break()
+			return
+
+	if rage_hits > 0:
+		rage_hits -= 1
+
+	max_level_reached = maxi(max_level_reached, level)
+	best_level = maxi(best_level, level)
+	_check_level_bounty()
+	_check_unlocks()
+
+	if frenzy_unlocked and not frenzy_used:
+		var dc := 0
+		match outc:
+			"up": dc = 1
+			"great": dc = 3
+			"hold", "hold_up": dc = (1 if relic("simmer") > 0 else 0)
+			"down": dc = -1
+		charge = clampi(charge + dc, 0, fatigue_need())
+		if charge >= fatigue_need():
+			charge = 0
+			frenzy_used = true
+			frenzy_t = frenzy_duration()
+			frenzy_count += 1
+			events.append({"type": "frenzy_start", "duration": frenzy_t})
+
+func _handle_break() -> void:
+	var lv := level
+	_sync_value()
+	var val_before := value
+	var back := maxf(1.0, roundf(stake * break_ratio()))
+	bank = minf(bank + back, MAX_CAP)
+	on_table = false
+	stake = 0.0
+	level = 0
+	extra_mult = 1.0
+	value = 0.0
+	strikes_in_pot = 0
+	charge = 0
+	rage_hits = 0
+	swing_t = 0.0
+	frenzy_t = 0.0
+	restart_cd = RESTART_TIME
+	breaks += 1
+	if relic("rage") > 0:
+		rage_pending = 4 * relic("rage")
+	events.append({"type": "break", "level": lv, "lost": val_before, "back": back})
+
+func _check_level_bounty() -> void:
+	if level <= _bounty_best:
+		return
+	_bounty_best = level
+	# 冲级小彩头：按胚价给，封顶底粗铜胚价 2 倍/级，纯添头不滚雪球
+	var bounty := minf(stake * 0.02, 100.0) * float(level)
+	bank = minf(bank + bounty, MAX_CAP)
+	events.append({"type": "bounty", "level": level, "amount": bounty})
+
+func _check_unlocks() -> void:
+	if not stance_unlocked and cashout_count >= 1:
+		stance_unlocked = true
+		events.append({"type": "unlock", "key": "stance", "text": "解锁【锤势切换】！点左下胶囊或右键/Tab：搏锤冲级快，稳锤更抗碎。"})
+	if not stake_unlocked and cashout_count >= 2:
+		stake_unlocked = true
+		events.append({"type": "unlock", "key": "stake", "text": "解锁【注额与胚料】！下方切换小/中/大注，点材料名解锁更高档材料。"})
+	if not refine_unlocked and cashout_count >= 6:
+		refine_unlocked = true
+		events.append({"type": "unlock", "key": "refine", "text": "解锁【材料精炼】！点下方材料名打开材料库，升品可让胚价翻倍、品质提升。"})
+	if not craft_unlocked and (cashout_count >= 8 or bool(tier_unlocked[1])):
+		craft_unlocked = true
+		events.append({"type": "unlock", "key": "craft", "text": "解锁右上【工坊秘技】！永久升级抢火、锋锐、炉温与回炉回收。"})
+	if not treasure_unlocked and cashout_count >= 10:
+		treasure_unlocked = true
+		events.append({"type": "unlock", "key": "treasure", "text": "右侧【珍宝阁】开张！请回镇店之宝提升金铺实力。"})
+	if not frenzy_unlocked and max_level_reached >= 5:
+		frenzy_unlocked = true
+		charge = maxi(charge, 4)
+		events.append({"type": "unlock", "key": "frenzy", "text": "解锁【狂暴槽】！升+1、暴+3，攒满触发限时免碎狂涨（收手留 4 格火候）。"})
+	if not tickets_unlocked and cashout_count >= 20:
+		tickets_unlocked = true
+		relic_tickets += 2
+		events.append({"type": "unlock", "key": "tickets", "text": "解锁左侧【赌具箱】！送 2 张兑换券，三选一挑符牌（每种最多 3 级）。"})
+
+func max_tier_unlocked() -> int:
+	var m := 0
+	for i in tier_unlocked.size():
+		if bool(tier_unlocked[i]):
+			m = i
+	return m
+
+func next_locked_tier() -> int:
+	for t in tier_unlocked.size():
+		if not bool(tier_unlocked[t]):
+			return t
+	return -1
+
+func guide_line() -> String:
+	if cashout_count == 0:
+		if not on_table:
+			return "炉子歇一口气，新料马上上桌……"
+		if strikes_in_pot >= 3:
+			return "本炉已锤 %d 次，炉温升高容易裂！收手开新炉就清零。" % strikes_in_pot
+		if value <= stake:
+			return "按【空格】锤它！涨了就按【回车 / S】或点绿色按钮收钱落袋。"
+		return "涨啦！点绿色【收手拿钱】或按【回车 / S】——落袋才归你。"
+	return ""
+
+func drain_events() -> Array:
+	var out := events.duplicate()
+	events.clear()
+	return out
