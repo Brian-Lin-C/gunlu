@@ -243,6 +243,8 @@ var f_bold: Font = null
 
 var tex_tiers: Array = []
 var tex_ingots: Array = []
+var _sb_cache := {}
+var _fit_cache := {}
 var item_mat: ShaderMaterial = null
 var _polish_sweep_t := 0.0
 var _hit_flash_t := 0.0
@@ -678,12 +680,9 @@ func _ready() -> void:
 			call_deferred("_tut_auto_begin")
 
 func _load_textures() -> void:
-	for row in INGOT_ART:
-		var line: Array = []
-		for p in row:
-			line.append(load(String(p)))
-		tex_ingots.append(line)
-	tex_tiers = tex_ingots[0]
+	_ensure_tex_rows()
+	var _first_tx := _get_ingot_tex(0, 0)
+	_first_tx = _first_tx
 	var sh := Shader.new()
 	sh.code = INGOT_SHADER_CODE
 	item_mat = ShaderMaterial.new()
@@ -884,7 +883,7 @@ func _build_scene() -> void:
 	aura_layer = AuraCanvas.new()
 	add_child(aura_layer)
 
-	item_tex = add_tex(self, Vector2(640 - 104.3, 452 - 166.0), Vector2(210, 168), tex_ingots[0][0])
+	item_tex = add_tex(self, Vector2(640 - 104.3, 452 - 166.0), Vector2(210, 168), _get_ingot_tex(0, 0))
 	item_tex.material = item_mat
 	item_tex.pivot_offset = Vector2(104.3, 166.0)
 	orn_pool.clear()
@@ -902,7 +901,7 @@ func _build_scene() -> void:
 
 	# 两个核心大按钮
 	forge_btn = add_panel(self, RECT_FORGE, Color(1.0, 0.55, 0.16), Color(0.83, 0.37, 0.05), 20, true)
-	forge_btn.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.55, 0.16), Color(0.80, 0.34, 0.04), 2, 20, true, 7))
+	forge_btn.add_theme_stylebox_override("panel", _sb("forge_norm", Color(1.0, 0.55, 0.16), Color(0.80, 0.34, 0.04), 2, 20, true, 7))
 	add_hl(forge_btn, Rect2(18, 7, 304, 13), Color(1, 1, 1, 0.20), 7)
 	lbl_forge_main = add_lbl(forge_btn, Vector2(0, 8), Vector2(340, 38), "再锻一次", 28, Color(1, 1, 1), true)
 	lbl_forge_main.add_theme_color_override("font_outline_color", Color(0.55, 0.22, 0.02, 0.8))
@@ -912,7 +911,7 @@ func _build_scene() -> void:
 	add_lbl(key_cap1, Vector2.ZERO, key_cap1.size, "空格", 13, Color(0.64, 0.28, 0.04), true)
 
 	cash_btn = add_panel(self, RECT_CASH, Color(0.16, 0.75, 0.40), Color(0.08, 0.48, 0.24), 20, true)
-	cash_btn.add_theme_stylebox_override("panel", sb_style(Color(0.16, 0.75, 0.40), Color(0.06, 0.46, 0.22), 2, 20, true, 7))
+	cash_btn.add_theme_stylebox_override("panel", _sb("cash_norm", Color(0.16, 0.75, 0.40), Color(0.06, 0.46, 0.22), 2, 20, true, 7))
 	add_hl(cash_btn, Rect2(18, 7, 304, 13), Color(1, 1, 1, 0.20), 7)
 	lbl_cash_main = add_lbl(cash_btn, Vector2(0, 8), Vector2(340, 38), "收手拿钱", 28, Color(1, 1, 1), true)
 	lbl_cash_main.add_theme_color_override("font_outline_color", Color(0.03, 0.3, 0.13, 0.85))
@@ -1150,7 +1149,7 @@ func _build_overlays() -> void:
 	mat_use_panels.clear(); mat_use_lbls.clear(); mat_refine_panels.clear(); mat_refine_lbls.clear()
 	for t in 5:
 		var rp := add_panel(mat_panel, Rect2(24, 92 + t * 94, 892, 84), PAPER_WARM, BORDER_SOFT, 14, false)
-		add_tex(rp, Vector2(10, 12), Vector2(62, 60), tex_ingots[t][0])
+		add_tex(rp, Vector2(10, 12), Vector2(62, 60), _get_ingot_tex(t, 0))
 		var nl := add_lbl(rp, Vector2(80, 6), Vector2(468, 28), "粗铜料 · 凡品", 18, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
 		var il := add_lbl(rp, Vector2(80, 34), Vector2(470, 44), "", 12, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
 		il.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -1859,9 +1858,10 @@ func _step_visuals(dt: float) -> void:
 			_last_form_stage = st_now
 			_last_indep_lv = lv_now
 			_layout_idx = clampi(t_idx * 31 + lv_now, 0, 154)
-			var cand_tex: Texture2D = tex_ingots[t_idx][lv_now]
-			if cand_tex == null:
-				cand_tex = tex_ingots[t_idx][0]
+			var cand_tex: Texture2D = _get_ingot_tex(t_idx, lv_now)
+			if lv_now < 30:
+				var _pre_nxt: Texture2D = _get_ingot_tex(t_idx, lv_now + 1)
+				_pre_nxt = _pre_nxt
 			item_tex.texture = cand_tex
 			_item_pop = 0.62 if lv_now > 0 else 0.75
 		var lay: Vector4 = INGOT_LAYOUT[clampi(t_idx * 31 + lv_now, 0, 154)]
@@ -2061,7 +2061,16 @@ func _fmt_money(v: float) -> String:
 
 
 func _fit_font(lbl: Label, text: String, base_fsz: int, min_fsz: int) -> void:
-	lbl.text = text
+	var lid := lbl.get_instance_id()
+	var w_key := roundi(lbl.size.x)
+	var hit: Array = _fit_cache.get(lid, [])
+	if hit.size() == 5 and hit[0] == text and int(hit[1]) == base_fsz and int(hit[2]) == min_fsz and int(hit[4]) == w_key:
+		_set_lbl(lbl, text)
+		var h_fsz := int(hit[3])
+		if lbl.get_theme_font_size("font_size") != h_fsz:
+			lbl.add_theme_font_size_override("font_size", h_fsz)
+		return
+	_set_lbl(lbl, text)
 	var fnt: Font = lbl.get_theme_font("font")
 	if fnt == null:
 		fnt = f_bold if f_bold != null else f_reg
@@ -2069,7 +2078,9 @@ func _fit_font(lbl: Label, text: String, base_fsz: int, min_fsz: int) -> void:
 	var max_w := maxf(10.0, lbl.size.x - 4.0)
 	while fsz > min_fsz and fnt != null and fnt.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x > max_w:
 		fsz -= 1
-	lbl.add_theme_font_size_override("font_size", fsz)
+	if lbl.get_theme_font_size("font_size") != fsz:
+		lbl.add_theme_font_size_override("font_size", fsz)
+	_fit_cache[lid] = [text, base_fsz, min_fsz, fsz, w_key]
 
 
 func _text_fits(lbl: Label) -> bool:
@@ -2109,22 +2120,22 @@ func _refresh_ui() -> void:
 		for i in 4:
 			top_goal_icons[i].visible = false
 
-	lbl_sound.text = "音效：关" if sfx.muted else "音效：开"
+	_set_lbl(lbl_sound, "音效：关" if sfx.muted else "音效：开")
 	craft_btn_panel.visible = bool(econ.craft_unlocked) and not _modal_any_open()
 	if tujian_btn_panel != null:
 		tujian_btn_panel.visible = not _modal_any_open()
-		tujian_lbl_btn.text = "宗师图鉴" if tujian_all_claimed else "图鉴 P"
+		_set_lbl(tujian_lbl_btn, "宗师图鉴" if tujian_all_claimed else "图鉴 P")
 		_apply_btn_motion(tujian_btn_panel, RECT_TUJIAN, "tujian", "top")
 
 	# 决策板
 	if econ.on_table:
 		var t_now := clampi(int(econ.sel_tier), 0, 4)
 		_fit_font(lbl_item_name, _ingot_label(t_now, int(econ.level)), 20, 13)
-		lbl_level_badge.text = "+%d" % int(econ.level)
-		lbl_val_cap.text = "%s料" % String(econ.fmt_rank_title(t_now))
+		_set_lbl(lbl_level_badge, "+%d" % int(econ.level))
+		_set_lbl(lbl_val_cap, "%s料" % String(econ.fmt_rank_title(t_now)))
 		_fit_font(lbl_value, "%s 文" % _fmt_money(_value_shown), 38, 19)
 		var pf := float(econ.profit())
-		lbl_profit.text = "本钱 %s\n%s" % [_fmt_money(float(econ.stake)), ("+" + _fmt_money(pf)) if pf > 0.5 else "未涨"]
+		_set_lbl(lbl_profit, "本钱 %s\n%s" % [_fmt_money(float(econ.stake)), ("+" + _fmt_money(pf)) if pf > 0.5 else "未涨"])
 		lbl_profit.add_theme_color_override("font_color", GREEN.darkened(0.12) if pf > 0.5 else INK_SOFT)
 	else:
 		lbl_item_name.text = "空台歇火"
@@ -2153,7 +2164,7 @@ func _refresh_ui() -> void:
 	prob_bar.queue_redraw()
 	var names := ["碎", "伤", "稳", "升", "暴"]
 	for i in 5:
-		prob_labels[i].text = "%s %d%%" % [names[i], int(probs[i])]
+		_set_lbl(prob_labels[i], "%s %d%%" % [names[i], int(probs[i])])
 		prob_labels[i].modulate.a = 1.0 if int(probs[i]) > 0 else 0.55
 
 	# 狂暴槽
@@ -2161,7 +2172,7 @@ func _refresh_ui() -> void:
 	var frz_dur_max := maxf(0.5, float(econ.frenzy_duration()))
 	var frz_left := float(econ.frenzy_t)
 	var frz_frac := clampf(frz_left / frz_dur_max, 0.0, 1.0)
-	lbl_frenzy_cap.text = ("剩 %.1f秒" % frz_left if econ.in_frenzy() else "狂暴 %d/%d" % [int(econ.charge), int(econ.fatigue_need())])
+	_set_lbl(lbl_frenzy_cap, "剩 %.1f秒" % frz_left if econ.in_frenzy() else "狂暴 %d/%d" % [int(econ.charge), int(econ.fatigue_need())])
 	lbl_frenzy_cap.add_theme_font_size_override("font_size", 15 if econ.in_frenzy() else 13)
 	lbl_frenzy_cap.add_theme_color_override("font_color", Color(0.95, 0.24, 0.04) if econ.in_frenzy() else GOLD_DARK)
 	var frz_lit_n := int(ceil(frz_frac * float(frenzy_pips.size()))) if econ.in_frenzy() else 0
@@ -2169,37 +2180,38 @@ func _refresh_ui() -> void:
 		var pip: Panel = frenzy_pips[i]
 		var lit: bool = (i < frz_lit_n) if econ.in_frenzy() else (i < int(econ.charge))
 		var lit_col: Color = Color(1.0, 0.42, 0.10) if econ.in_frenzy() else Color(1.0, 0.78, 0.18)
-		pip.add_theme_stylebox_override("panel", sb_style(lit_col if lit else Color(0.88, 0.86, 0.80), Color(1.0, 0.32, 0.06) if econ.in_frenzy() else GOLD if lit else Color(0.82, 0.76, 0.7), 1, 4, false))
+		var pk := ("pip_frz_on" if lit else "pip_frz_off") if econ.in_frenzy() else ("pip_on" if lit else "pip_off")
+		pip.add_theme_stylebox_override("panel", _sb(pk, lit_col if lit else Color(0.88, 0.86, 0.80), Color(1.0, 0.32, 0.06) if econ.in_frenzy() else GOLD if lit else Color(0.82, 0.76, 0.7), 1, 4, false))
 
 	# 两个核心大按钮
 	if econ.in_frenzy():
 		lbl_forge_main.add_theme_font_size_override("font_size", 24)
-		lbl_forge_main.text = "狂砸免碎  %.1f秒" % frz_left
-		lbl_forge_sub.text = "绝不会碎 · 只涨估值 · 空格快连锤！"
+		_set_lbl(lbl_forge_main, "狂砸免碎  %.1f秒" % frz_left)
+		_set_lbl(lbl_forge_sub, "绝不会碎 · 只涨估值 · 空格快连锤！")
 		var btn_col := Color(0.98, 0.62, 0.14) if frz_left > 0.8 else Color(1.0, 0.46, 0.16)
-		forge_btn.add_theme_stylebox_override("panel", sb_style(btn_col, Color(0.82, 0.24, 0.04), 3, 20, true, 7))
+		forge_btn.add_theme_stylebox_override("panel", _sb("forge_frz_hi" if frz_left > 0.8 else "forge_frz_lo", btn_col, Color(0.82, 0.24, 0.04), 3, 20, true, 7))
 	else:
 		lbl_forge_main.add_theme_font_size_override("font_size", 28)
-		lbl_forge_main.text = "再锻一次"
+		_set_lbl(lbl_forge_main, "再锻一次")
 		if econ.on_table and int(econ.level) >= int(Econ3.MAX_LEVEL):
 			_fit_font(lbl_forge_sub, "已至巅峰满级 · 点绿钮收手落袋！", 14, 11)
 		elif econ.on_table:
 			_fit_font(lbl_forge_sub, "升价至 %s · 暴到 %s" % [_fmt_money(float(econ.preview_up_value())), _fmt_money(float(econ.preview_great_value()))], 14, 11)
 		else:
-			lbl_forge_sub.text = "新铜料准备中"
-		forge_btn.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.55, 0.16), Color(0.80, 0.34, 0.04), 2, 20, true, 7))
+			_set_lbl(lbl_forge_sub, "新铜料准备中")
+		forge_btn.add_theme_stylebox_override("panel", _sb("forge_norm", Color(1.0, 0.55, 0.16), Color(0.80, 0.34, 0.04), 2, 20, true, 7))
 	lbl_forge_main.modulate.a = 1.0 if econ.can_strike() else 0.75
 
 	if econ.on_table:
 		var bonus_rate := (0.06 if bool(econ.owned_treasures[0]) else 0.0) + (0.08 if bool(econ.owned_treasures[3]) else 0.0) + (0.20 if bool(econ.owned_treasures[5]) else 0.0)
 		var pay_est := float(econ.value) * (1.0 + bonus_rate)
-		lbl_cash_main.text = "收手拿钱"
+		_set_lbl(lbl_cash_main, "收手拿钱")
 		_fit_font(lbl_cash_sub, "落袋 +%s（清零疲劳）" % _fmt_money(pay_est), 14, 11)
-		cash_btn.add_theme_stylebox_override("panel", sb_style(Color(0.16, 0.75, 0.40), Color(0.06, 0.46, 0.22), 2, 20, true, 7))
+		cash_btn.add_theme_stylebox_override("panel", _sb("cash_norm", Color(0.16, 0.75, 0.40), Color(0.06, 0.46, 0.22), 2, 20, true, 7))
 	else:
-		lbl_cash_main.text = "收手拿钱"
-		lbl_cash_sub.text = "新炉上桌后即可收"
-		cash_btn.add_theme_stylebox_override("panel", sb_style(Color(0.62, 0.72, 0.65), Color(0.45, 0.56, 0.5), 2, 20, true, 7))
+		_set_lbl(lbl_cash_main, "收手拿钱")
+		_set_lbl(lbl_cash_sub, "新炉上桌后即可收")
+		cash_btn.add_theme_stylebox_override("panel", _sb("cash_off", Color(0.62, 0.72, 0.65), Color(0.45, 0.56, 0.5), 2, 20, true, 7))
 	lbl_cash_main.modulate.a = 1.0 if econ.can_cash_out() else 0.8
 
 	# 底部三胶囊（锤势 / 注额 / 材料库）
@@ -2233,7 +2245,7 @@ func _refresh_ui() -> void:
 			frenzy_bar_fill.size = Vector2(maxf(4.0, 688.0 * frz_frac), 6)
 			frenzy_bar_fill.position = Vector2.ZERO
 			var fill_c := Color(1.0, 0.40, 0.06) if frz_left > 0.8 else Color(1.0, 0.22, 0.08)
-			frenzy_bar_fill.add_theme_stylebox_override("panel", sb_style(fill_c, fill_c, 0, 3, false))
+			frenzy_bar_fill.add_theme_stylebox_override("panel", _sb("fbar_hi" if frz_left > 0.8 else "fbar_lo", fill_c, fill_c, 0, 3, false))
 			var border_c := Color(0.95, 0.35, 0.05) if frz_left > 0.8 or fmod(_t * 6.0, 1.0) < 0.55 else Color(1.0, 0.88, 0.65)
 			bottom_pill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.87, 0.56), border_c, 2, 17, false))
 		else:
@@ -2241,7 +2253,7 @@ func _refresh_ui() -> void:
 			lbl_bottom.size = Vector2(692, 34)
 			lbl_bottom.add_theme_font_size_override("font_size", 15)
 			lbl_bottom.add_theme_color_override("font_color", Color(0.36, 0.23, 0.10))
-			bottom_pill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.97, 0.90, 0.97), GOLD_BORDER, 2, 17, false))
+			bottom_pill.add_theme_stylebox_override("panel", _sb("bottom_norm", Color(1.0, 0.97, 0.90, 0.97), GOLD_BORDER, 2, 17, false))
 	var mp := get_viewport().get_mouse_position()
 	if prob_bar.get_global_rect().grow(14).has_point(mp):
 		lbl_bottom.text = "碎=整炉报废(含疲劳+%d%%) · 伤=掉1级 · 稳=不变 · 升=+1级 · 暴=+2级" % roundi(float(econ.fatigue_pct()))
@@ -2477,7 +2489,7 @@ func _ensure_test_pot() -> void:
 func _all_textures_distinct(m: int) -> bool:
 	var seen := []
 	for lv in range(31):
-		var t: Texture2D = tex_ingots[m][lv]
+		var t: Texture2D = _get_ingot_tex(m, lv)
 		if t == null or (t in seen):
 			return false
 		seen.append(t)
@@ -2671,7 +2683,7 @@ func _run_autotest() -> void:
 	econ.tier_rank = [0, 0, 0, 0, 0]
 	var all_loaded_ok := true
 	for lv_u in range(31):
-		var tx: Texture2D = tex_ingots[0][lv_u]
+		var tx: Texture2D = _get_ingot_tex(0, lv_u)
 		if tx == null or tx.get_width() <= 0 or tx.get_height() <= 0:
 			all_loaded_ok = false
 	_scene_check(all_loaded_ok and _all_textures_distinct(0), "粗铜档 +0～+30 共 31 张独立立绘全部加载成功且 31 张两两不同")
@@ -2692,7 +2704,7 @@ func _run_autotest() -> void:
 		var lay_now: Vector4 = INGOT_LAYOUT[clampi(int(econ.sel_tier) * 31 + test_lv, 0, 154)]
 		var bottom_y := item_tex.position.y + lay_now.w
 		var center_x := item_tex.position.x + lay_now.z
-		if item_tex.texture != tex_ingots[0][test_lv] or _count_visible_ornaments() != 0 or absf(bottom_y - INGOT_GROUND_Y) > 0.5 or absf(center_x - INGOT_CX) > 0.5:
+		if item_tex.texture != _get_ingot_tex(0, test_lv) or _count_visible_ornaments() != 0 or absf(bottom_y - INGOT_GROUND_Y) > 0.5 or absf(center_x - INGOT_CX) > 0.5:
 			exact_lv_ok = false
 	_scene_check(exact_lv_ok, "+0 到 +30 每一级显示立绘都与该级独立立绘精确一致且无代码叠加件")
 
@@ -2703,7 +2715,7 @@ func _run_autotest() -> void:
 	_last_tier = -1
 	_last_indep_lv = -1
 	_step_visuals(0.016)
-	_scene_check(item_tex.texture == tex_ingots[4][30] and _ingot_label(4, 30).contains("天玺"), "翡翠满级 +30 精确显示翡翠专属天玺立绘与器型名")
+	_scene_check(item_tex.texture == _get_ingot_tex(4, 30) and _ingot_label(4, 30).contains("天玺"), "翡翠满级 +30 精确显示翡翠专属天玺立绘与器型名")
 	_scene_check(_ingot_label(2, 14) != _ingot_label(2, 15) and _ingot_label(1, 3) != _ingot_label(1, 4), "相邻 +1 等级的器型名称各不相同")
 	var names_set := {}
 	for lv_n in range(31):
@@ -2972,8 +2984,14 @@ func _run_autotest() -> void:
 	_click_at(RECT_FULLSCREEN.get_center())
 	_scene_check(fs_vis_ok and _fs_toggles == tj_fs0 + 1 and lbl_fs_btn != null, "左下全屏按钮不与左栏或底牌重叠且点击正确触发全屏路由")
 
+	# 18. 立绘懒加载按需解码与实例缓存一致
+	_ensure_tex_rows()
+	var _lt_a: Texture2D = _get_ingot_tex(3, 27)
+	var _lt_b: Texture2D = _get_ingot_tex(3, 27)
+	_scene_check(_lt_a != null and _lt_a == _lt_b and tex_ingots[3][27] == _lt_a and _lt_a.get_width() > 0, "立绘按需懒加载可正确解码并缓存复用同一 Texture 实例")
+
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
-	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 81 else 1)
+	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 82 else 1)
 
 
 func _save_shot(filename: String) -> void:
@@ -3599,7 +3617,7 @@ func _build_tujian_overlay() -> void:
 			tujian_card_panels.append(cp)
 			var lvl := add_lbl(cp, Vector2(6, 3), Vector2(42, 20), "+%d" % i, 12, INK_SOFT, true, HORIZONTAL_ALIGNMENT_LEFT)
 			var ckl := add_lbl(cp, Vector2(94, 3), Vector2(20, 20), "", 12, GREEN, true)
-			var ic := add_tex(cp, Vector2(9, 20), Vector2(100, 58), tex_ingots[0][i])
+			var ic := add_tex(cp, Vector2(9, 20), Vector2(100, 58), _get_ingot_tex(0, 0))
 			var nm := add_lbl(cp, Vector2(2, 80), Vector2(114, 22), "", 12, INK, true)
 			lvl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tujian_card_nm_lbls.append(nm)
@@ -3693,7 +3711,7 @@ func _sync_tujian() -> void:
 		for i in 31:
 			var seen := (mask & (1 << i)) != 0
 			var ic: TextureRect = tujian_card_icons[i]
-			ic.texture = tex_ingots[cur_t][i]
+			ic.texture = _get_ingot_tex(cur_t, i)
 			ic.modulate = Color(1, 1, 1, 1) if seen else Color(0.15, 0.20, 0.18, 0.82)
 			(tujian_card_nm_lbls[i] as Label).text = String(LEVEL_NAMES[i]) if seen else "？？？"
 			(tujian_card_nm_lbls[i] as Label).add_theme_color_override("font_color", INK if seen else INK_SOFT)
@@ -3975,5 +3993,51 @@ func _push_web_telemetry() -> void:
 		"help_open": bool(help_open),
 		"mat_open": bool(mat_open),
 		"fs_toggles": int(_fs_toggles),
+		"tex_cached": _count_cached_tex(),
 	}
 	JavaScriptBridge.eval("window.__gunluState = " + JSON.stringify(d) + ";", true)
+
+
+func _count_cached_tex() -> int:
+	var c := 0
+	for row in tex_ingots:
+		for v in row:
+			if v != null:
+				c += 1
+	return c
+
+
+# ---------------- 纯提速辅助：样式缓存 / 文本脏赋值 / 立绘懒加载 ----------------
+func _sb(key: String, bg: Color, border: Color, bw: int, radius: int, shadow: bool, lip := 0) -> StyleBoxFlat:
+	if _sb_cache.has(key):
+		return _sb_cache[key]
+	var st := sb_style(bg, border, bw, radius, shadow, lip)
+	_sb_cache[key] = st
+	return st
+
+
+func _set_lbl(lbl: Label, txt: String) -> void:
+	if lbl != null and lbl.text != txt:
+		lbl.text = txt
+
+
+func _ensure_tex_rows() -> void:
+	if tex_ingots.size() != 5:
+		tex_ingots.clear()
+		for m in 5:
+			var line: Array = []
+			line.resize(31)
+			line.fill(null)
+			tex_ingots.append(line)
+	tex_tiers = tex_ingots[0]
+
+
+func _get_ingot_tex(t_idx: int, lv: int) -> Texture2D:
+	_ensure_tex_rows()
+	var t := clampi(t_idx, 0, 4)
+	var l := clampi(lv, 0, 30)
+	var tx: Texture2D = tex_ingots[t][l]
+	if tx == null:
+		tx = load(String(INGOT_ART[t][l])) as Texture2D
+		tex_ingots[t][l] = tx
+	return tx

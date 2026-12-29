@@ -38,6 +38,30 @@ INTERCEPTOR_JS = r"""
   ];
   const origFetch = window.fetch.bind(window);
   const hasDS = typeof DecompressionStream !== "undefined";
+  const CACHE_OK = (typeof caches !== "undefined") && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost");
+  const CK_BASE = location.origin + "/__gunlu_bin_cache__/" + TAG + "_";
+  const KEEP1 = CK_BASE + "pck", KEEP2 = CK_BASE + "wasm";
+
+  function cacheGet(kind) {
+    if (!CACHE_OK) return Promise.resolve(null);
+    const p = caches.open("gunlu-bin-v1").then(c => c.match(CK_BASE + kind)).then(r => r ? r.arrayBuffer() : null);
+    return Promise.race([p.catch(() => null), new Promise(res => setTimeout(() => res(null), 1200))]);
+  }
+
+  function cachePut(kind, buf) {
+    if (!CACHE_OK || !buf) return;
+    setTimeout(() => {
+      caches.open("gunlu-bin-v1").then(c => {
+        return c.keys().then(keys => {
+          for (const req of keys) {
+            const u = String(req.url);
+            if (u.indexOf("/__gunlu_bin_cache__/") >= 0 && u !== KEEP1 && u !== KEEP2) c.delete(req);
+          }
+          return c.put(CK_BASE + kind, new Response(buf, { headers: { "Content-Type": "application/octet-stream" } }));
+        }).catch(() => {});
+      }).catch(() => {});
+    }, 200);
+  }
 
   function setStatusText(t) {
     try {
@@ -73,6 +97,7 @@ INTERCEPTOR_JS = r"""
       if (kind === "pck") {
         const buf = await readAllWithProgress(r, "资源包");
         if (buf.byteLength !== EXPECT_PCK) throw new Error("pck size mismatch " + buf.byteLength);
+        cachePut("pck", buf);
         return new Response(buf, { status: 200, headers: { "Content-Type": "application/octet-stream" } });
       } else {
         const ce = (r.headers.get("Content-Encoding") || "").toLowerCase();
@@ -99,6 +124,7 @@ INTERCEPTOR_JS = r"""
         }
         if (rawBuf.byteLength !== EXPECT_WASM) throw new Error("wasm size mismatch " + rawBuf.byteLength);
         setStatusText("资源下载完成，正在启动引擎…");
+        cachePut("wasm", rawBuf);
         return new Response(rawBuf, { status: 200, headers: { "Content-Type": "application/wasm" } });
       }
     })());
@@ -119,7 +145,8 @@ INTERCEPTOR_JS = r"""
       const dec = await new Response(outS).arrayBuffer();
       return new Response(dec, { status: 200, headers: { "Content-Type": "application/wasm" } });
     }
-    if (isWasm) return new Response(buf, { status: 200, headers: { "Content-Type": "application/wasm" } });
+    if (isWasm) { if (buf.byteLength === EXPECT_WASM) cachePut("wasm", buf); return new Response(buf, { status: 200, headers: { "Content-Type": "application/wasm" } }); }
+    cachePut("pck", buf);
     return new Response(buf, { status: 200, headers: { "Content-Type": "application/octet-stream" } });
   }
 
@@ -142,7 +169,23 @@ INTERCEPTOR_JS = r"""
         fn(ac.signal).then(v => { clearTimeout(tm); resolve(v); }, e => { clearTimeout(tm); reject(e); });
       });
       try {
+        const cacheTask = mk(async (sig) => {
+          const cb = await cacheGet(kind);
+          if (!cb || sig.aborted) throw new Error("cache-miss");
+          if (kind === "pck" && cb.byteLength === EXPECT_PCK) {
+            window.__gunluCacheHits = (window.__gunluCacheHits || 0) + 1;
+            setStatusText("命中本地缓存，正在秒开…");
+            return new Response(cb, { status: 200, headers: { "Content-Type": "application/octet-stream" } });
+          }
+          if (kind === "wasm" && cb.byteLength === EXPECT_WASM) {
+            window.__gunluCacheHits = (window.__gunluCacheHits || 0) + 1;
+            setStatusText("命中本地缓存，正在秒开…");
+            return new Response(cb, { status: 200, headers: { "Content-Type": "application/wasm" } });
+          }
+          throw new Error("cache-invalid");
+        });
         const winner = await Promise.any([
+          cacheTask,
           mk(sig => fetchJsd(kind, sig)),
           mk(sig => fetchOrigin(u, init, sig))
         ]);
@@ -160,6 +203,9 @@ INTERCEPTOR_JS = r"""
 
 MOBILE_HEAD = r"""<!-- gunlu-mobile-head-begin -->
 <meta name="theme-color" content="#16583f">
+<link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="https://gcore.jsdelivr.net">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
