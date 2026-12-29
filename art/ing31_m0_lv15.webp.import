@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/ing31_m0_lv15.webp-de02e4f0ae83f664c73ff95547
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.86
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

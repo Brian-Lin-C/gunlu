@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/hammer_v4.png-494c60c0f96dd7dfc0c20ef2a99e188
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.86
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
