@@ -39,13 +39,7 @@ jobs:
           mkdir -p build/web
           "$GODOT_BIN" --headless --path . --import --quit
           "$GODOT_BIN" --headless --path . --export-release "Web" build/web/index.html
-          python3 - << 'PYEOF'
-          import re
-          p = "build/web/index.html"
-          s = open(p, encoding="utf-8").read()
-          s = s.replace("engine.startGame({", "engine.startGame({\n\t\t\t'mainPack': 'index.pck?v=${{ github.sha }}',", 1)
-          open(p, "w", encoding="utf-8").write(s)
-          PYEOF
+          python3 tools_patch_web_html.py "${{ github.sha }}"
           touch build/web/.nojekyll
           ls -lh build/web
 
