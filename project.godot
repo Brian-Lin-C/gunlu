@@ -17,6 +17,3 @@ window/stretch/aspect="keep"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-
-[rendering]
-environment/defaults/default_clear_color=Color(0.969, 0.945, 0.898, 1)

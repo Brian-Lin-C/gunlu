@@ -1,7 +1,7 @@
 extends Control
 
-# 《滚炉 V0.2》明亮干净 2D 主界面 —— 一个主角、两个大按钮、一句大白话引导、逐阶段解锁
-# 设计参考：ForgeTax 的铁砧五档概率板 + Scritchy Scratchy 的桌面焦点与 Locked 槽渐进解锁
+# 《滚炉 V0.3》明亮干净 2D 主界面 —— 固定胚价分档 + 连锤疲劳 + 锤势博弈 + 慢速有力挥锤
+# 设计参考：ForgeTax 的铁砧概率板 + CloverPit 的局内主动微决策，画面克制不堆要素
 
 const Econ2 = preload("res://scripts/econ2.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
@@ -13,6 +13,7 @@ const TIER_ART := [
 	"res://art/tier_3.png",
 	"res://art/tier_4.png",
 ]
+const TIER_SHORT := ["铜坯", "银锭", "金坯", "赤玺", "玉玺"]
 
 const INK := Color(0.18, 0.16, 0.20)
 const INK_SOFT := Color(0.42, 0.39, 0.38)
@@ -29,11 +30,13 @@ const GREEN := Color(0.13, 0.72, 0.36)
 const PINK := Color(0.90, 0.27, 0.60)
 
 # 关键矩形（固定 1280x720 坐标，便于点击测试与精确排布）
-const RECT_FORGE := Rect2(292, 530, 340, 76)
-const RECT_CASH := Rect2(648, 530, 340, 76)
-const RECT_STAKE_MINUS := Rect2(492, 615, 32, 28)
-const RECT_STAKE_PLUS := Rect2(756, 615, 32, 28)
-const RECT_STAKE_PILL := Rect2(484, 610, 312, 38)
+const RECT_FORGE := Rect2(292, 518, 340, 74)
+const RECT_CASH := Rect2(648, 518, 340, 74)
+const RECT_STANCE := Rect2(292, 604, 198, 38)
+const RECT_STAKE_PILL := Rect2(498, 604, 490, 38)
+const RECT_STAKE_MINUS := Rect2(506, 609, 30, 28)
+const RECT_STAKE_PLUS := Rect2(542, 609, 30, 28)
+const RECT_TIER_UNLOCK := Rect2(800, 609, 180, 28)
 const RECT_LEFT_PANEL := Rect2(62, 114, 210, 536)
 const RECT_SHOP := Rect2(76, 158, 182, 104)
 const RECT_RIGHT_PANEL := Rect2(1004, 114, 214, 538)
@@ -88,8 +91,13 @@ var cash_btn: Panel = null
 var lbl_cash_main: Label = null
 var lbl_cash_sub: Label = null
 
+var stance_box: Control = null
+var stance_pill: Panel = null
+var lbl_stance: Label = null
 var stake_box: Control = null
 var lbl_stake: Label = null
+var tier_unlock_panel: Panel = null
+var lbl_tier_unlock: Label = null
 var lbl_bottom: Label = null
 
 # 左侧赌具栏
@@ -140,6 +148,9 @@ var _item_squash := 0.0
 var _item_pop := 1.0
 var _last_tier := -1
 var _hammer_rebound := 0.0
+var _hammer_hold := 0.0
+var _cur_head_pos := Vector2(748, 302)
+var _cur_angle := -0.4189
 var _value_shown := 0.0
 var _bank_shown := 0.0
 var _press_anim: Dictionary = {}
@@ -230,7 +241,7 @@ func _ready() -> void:
 func _load_textures() -> void:
 	for p in TIER_ART:
 		tex_tiers.append(load(p))
-	tex_hammer = load("res://art/hammer_main.png")
+	tex_hammer = load("res://art/hammer_rot180.png")
 	tex_coin = load("res://art/icon_coin_gold.png")
 	tex_lock = load("res://art/icon_lock.png")
 	tex_bolt = load("res://art/icon_bolt.png")
@@ -338,10 +349,10 @@ func _build_scene() -> void:
 	board_panel.add_child(frenzy_row)
 	lbl_frenzy_cap = add_lbl(frenzy_row, Vector2(0, 0), Vector2(150, 22), "狂暴 0/10", 13, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_CENTER)
 	frenzy_pips.clear()
-	for i in 10:
+	for i in Econ2.FRENZY_NEED:
 		var pip := Panel.new()
-		pip.position = Vector2(12 + i * 13, 26)
-		pip.size = Vector2(10, 15)
+		pip.position = Vector2(10 + i * 11, 26)
+		pip.size = Vector2(9, 15)
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pip.add_theme_stylebox_override("panel", sb_style(Color(0.9, 0.88, 0.82), Color(0.8, 0.76, 0.7), 1, 3, false))
 		frenzy_row.add_child(pip)
@@ -398,25 +409,36 @@ func _build_scene() -> void:
 	lbl_cash_main.add_theme_constant_override("outline_size", 4)
 	lbl_cash_sub = add_lbl(cash_btn, Vector2(0, 46), Vector2(340, 26), "落袋 +100 文", 14, Color(0.92, 1.0, 0.94), true)
 
-	# 注额控件（第 1 次收手后解锁）
+	# 锤势切换（开局就可用：搏锤冲级 / 稳锤保命）
+	stance_box = Control.new()
+	stance_box.position = Vector2.ZERO
+	stance_box.size = Vector2(1280, 720)
+	stance_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stance_box)
+	stance_pill = add_panel(stance_box, RECT_STANCE, Color(1.0, 0.93, 0.80), Color(0.88, 0.56, 0.14), 19, false)
+	lbl_stance = add_lbl(stance_pill, Vector2.ZERO, stance_pill.size, "锤势：搏锤", 17, Color(0.72, 0.36, 0.04), true)
+
+	# 胚料档选择与解锁（第 1 次收手后解锁）
 	stake_box = Control.new()
 	stake_box.position = Vector2.ZERO
 	stake_box.size = Vector2(1280, 720)
 	stake_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stake_box)
 	add_panel(stake_box, RECT_STAKE_PILL, PAPER, GOLD_BORDER, 19, false)
-	var mn := add_panel(stake_box, RECT_STAKE_MINUS, Color(0.95, 0.91, 0.82), BORDER_SOFT, 9, false)
-	add_lbl(mn, Vector2.ZERO, mn.size, "-", 20, INK, true)
-	var pl := add_panel(stake_box, RECT_STAKE_PLUS, Color(0.95, 0.91, 0.82), BORDER_SOFT, 9, false)
-	add_lbl(pl, Vector2.ZERO, pl.size, "+", 18, INK, true)
-	lbl_stake = add_lbl(stake_box, Vector2(528, 613), Vector2(224, 32), "下一炉注：100", 16, INK, true)
+	var mn := add_panel(stake_box, RECT_STAKE_MINUS, Color(0.95, 0.91, 0.82), BORDER_SOFT, 8, false)
+	add_lbl(mn, Vector2.ZERO, mn.size, "◀", 12, INK, true)
+	var pl := add_panel(stake_box, RECT_STAKE_PLUS, Color(0.95, 0.91, 0.82), BORDER_SOFT, 8, false)
+	add_lbl(pl, Vector2.ZERO, pl.size, "▶", 12, INK, true)
+	lbl_stake = add_lbl(stake_box, Vector2(580, 606), Vector2(216, 34), "粗铜坯 · 50 文", 14, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	tier_unlock_panel = add_panel(stake_box, RECT_TIER_UNLOCK, Color(0.95, 0.91, 0.82), BORDER_SOFT, 8, false)
+	lbl_tier_unlock = add_lbl(tier_unlock_panel, Vector2.ZERO, tier_unlock_panel.size, "解锁银锭 1,500", 13, INK_SOFT, true)
 	stake_box.visible = false
 
 	# 底部奶油区的一句话提示/引导（绝不堆快捷键说明）
 	lbl_bottom = add_lbl(self, Vector2(100, 666), Vector2(1080, 44), "", 19, Color(0.35, 0.24, 0.12), true)
 	lbl_bottom.add_theme_constant_override("outline_size", 0)
 
-	# 左栏赌具箱（收手 3 次后解锁）
+	# 左栏赌具箱（收手满 20 次后解锁，前几分钟保持画面极简）
 	left_panel = add_panel(self, RECT_LEFT_PANEL, PAPER_WARM, GOLD_BORDER, 20)
 	add_tex(left_panel, Vector2(18, 12), Vector2(30, 30), tex_gift)
 	add_lbl(left_panel, Vector2(52, 10), Vector2(140, 34), "赌具箱", 22, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
@@ -424,19 +446,19 @@ func _build_scene() -> void:
 	lbl_ticket_badge = add_lbl(shop_btn_panel, Vector2(6, 12), Vector2(170, 34), "有 1 张券！", 20, GOLD_DARK, true)
 	lbl_left_hint = add_lbl(shop_btn_panel, Vector2(10, 48), Vector2(162, 48), "点这里三选一\n挑一件强力符牌", 14, INK_SOFT)
 	lbl_left_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_lbl(left_panel, Vector2(14, 158), Vector2(182, 26), "已装符牌（悬停看效果）", 13, INK_SOFT)
+	add_lbl(left_panel, Vector2(14, 156), Vector2(182, 24), "已装符牌（最多 3 级）", 13, INK_SOFT)
 	relic_slot_panels.clear()
 	relic_slot_labels.clear()
 	relic_slot_icons.clear()
-	for i in 5:
-		var yy := 188.0 + i * 50.0
-		var sp := add_panel(left_panel, Rect2(14, yy, 182, 42), PAPER, BORDER_SOFT, 10, false)
-		var ic := add_tex(sp, Vector2(6, 5), Vector2(32, 32), tex_treasures[0])
-		var lb := add_lbl(sp, Vector2(40, 2), Vector2(134, 38), "空槽", 15, INK_SOFT, true, HORIZONTAL_ALIGNMENT_LEFT)
+	for i in 8:
+		var yy := 184.0 + i * 38.0
+		var sp := add_panel(left_panel, Rect2(14, yy, 182, 33), PAPER, BORDER_SOFT, 9, false)
+		var ic := add_tex(sp, Vector2(5, 4), Vector2(25, 25), tex_treasures[0])
+		var lb := add_lbl(sp, Vector2(34, 0), Vector2(144, 33), "空符槽", 13, INK_SOFT, true, HORIZONTAL_ALIGNMENT_LEFT)
 		relic_slot_panels.append(sp)
 		relic_slot_icons.append(ic)
 		relic_slot_labels.append(lb)
-	left_tip_lbl = add_lbl(left_panel, Vector2(12, 444), Vector2(186, 82), "每 3 次收手送 1 张兑换券。\n点开上方赌具箱挑符牌！", 13, INK_SOFT)
+	left_tip_lbl = add_lbl(left_panel, Vector2(12, 492), Vector2(186, 40), "每收手 5 次送 1 张券", 12, INK_SOFT)
 	left_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	left_panel.visible = false
 
@@ -449,7 +471,7 @@ func _build_scene() -> void:
 	treasure_name_lbls.clear()
 	treasure_price_lbls.clear()
 	treasure_perk_lbls.clear()
-	var short_perks := ["收手+8%赏钱", "碎裂多回本", "大暴击+5%", "买下即通关"]
+	var short_perks := ["收手+8%赏钱", "铜渣回收+12%", "大暴击+5%", "买下即通关"]
 	for i in 4:
 		var tr := Rect2(14, 64 + i * 96, 186, 88)
 		var tp := add_panel(right_panel, tr, PAPER, BORDER_SOFT, 14, false)
@@ -478,7 +500,7 @@ func _build_scene() -> void:
 	_hit_float.add_theme_color_override("font_outline_color", Color(1, 0.99, 0.95, 0.98))
 	_hit_float.add_theme_constant_override("outline_size", 8)
 	_hit_float.visible = false
-	_bank_float = add_lbl(self, Vector2(24, 78), Vector2(310, 34), "", 20, GREEN.darkened(0.1), true)
+	_bank_float = add_lbl(self, Vector2(324, 22), Vector2(250, 36), "", 20, GREEN.darkened(0.1), true, HORIZONTAL_ALIGNMENT_LEFT)
 	_bank_float.add_theme_color_override("font_outline_color", Color(1, 0.99, 0.95, 0.98))
 	_bank_float.add_theme_constant_override("outline_size", 6)
 	_bank_float.visible = false
@@ -509,7 +531,7 @@ func _build_overlays() -> void:
 	offer_overlay.add_child(veil)
 	add_panel(offer_overlay, Rect2(150, 84, 980, 544), PAPER, GOLD_BORDER, 26)
 	add_lbl(offer_overlay, Vector2(150, 106), Vector2(980, 46), "挑一件赌具符牌", 32, INK, true)
-	add_lbl(offer_overlay, Vector2(150, 154), Vector2(980, 28), "用掉 1 张兑换券 · 装上后永久生效、可叠加", 16, INK_SOFT)
+	add_lbl(offer_overlay, Vector2(150, 154), Vector2(980, 28), "用掉 1 张兑换券 · 永久生效（每种符牌最多 3 级）", 16, INK_SOFT)
 	offer_card_rects.clear()
 	offer_name_lbls.clear()
 	offer_desc_lbls.clear()
@@ -546,14 +568,15 @@ func _build_overlays() -> void:
 	add_panel(help_overlay, Rect2(270, 110, 740, 490), PAPER, GOLD_BORDER, 26)
 	add_lbl(help_overlay, Vector2(270, 128), Vector2(740, 44), "怎么玩？四句话就懂", 30, INK, true)
 	var rules := [
-		"1. 桌上是一块铜坯，点【再锻一次】或按空格，它会变得更值钱。",
-		"2. 任何时候点绿色【收手拿钱】，钱就会飞进左上角的钱袋！",
-		"3. 落袋的钱永远不会丢；但没收手的胚子一旦「碎」了就亏了本钱。",
-		"4. 等级越高越值钱、但碎率越高！前两级绝不会碎，放心试手。",
-		"   后面还有狂暴免碎、赌具符牌和四件镇店宝物等你解锁。",
+		"1. 点橙色【再锻一次】或按空格锤胚子，点绿色【收手拿钱】落袋为安。",
+		"2. 每炉只花固定胚价；没收手的胚子一旦「碎」了，只能捡回碎钱。",
+		"3. 连锤疲劳：同一炉锤得越久越容易裂，收手立刻清零炉温！",
+		"4. 右键 / Tab 切锤势：搏锤冲级快，稳锤抗碎但卡壳多也费炉温。",
+		"5. 收手留最多 4 格狂暴火候；碎裂则火候全光、只赔铜渣！",
+		"6. 解锁银锭金坯好料更耐打；买齐四件镇店之宝就盘下金铺！",
 	]
 	for i in rules.size():
-		add_lbl(help_overlay, Vector2(36, 192 + i * 56), Vector2(668, 48), String(rules[i]), 20, INK, false, HORIZONTAL_ALIGNMENT_LEFT)
+		add_lbl(help_overlay, Vector2(36, 186 + i * 50), Vector2(668, 44), String(rules[i]), 19, INK, false, HORIZONTAL_ALIGNMENT_LEFT)
 	var hb2 := add_panel(help_overlay, help_close_rect, Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 14, false)
 	add_lbl(hb2, Vector2.ZERO, hb2.size, "知道啦（Esc）", 21, Color(1, 1, 1), true)
 
@@ -624,6 +647,14 @@ func _click_at(p: Vector2) -> void:
 	elif econ.stake_unlocked and RECT_STAKE_PLUS.has_point(p):
 		econ.adjust_stake(1)
 		_press_feedback("stake_plus")
+	elif stance_box.visible and RECT_STANCE.has_point(p):
+		econ.toggle_stance()
+		_press_feedback("stance")
+	elif econ.stake_unlocked and RECT_TIER_UNLOCK.has_point(p):
+		var nt: int = econ.next_locked_tier()
+		if nt >= 0:
+			econ.select_tier(nt)
+		_press_feedback("tier_unlock")
 	elif econ.tickets_unlocked and RECT_SHOP.has_point(p):
 		econ.open_relic_shop()
 		_sync_offer_overlay()
@@ -703,6 +734,8 @@ func _key_press(key: int) -> void:
 			econ.adjust_stake(1)
 		KEY_DOWN, KEY_LEFT:
 			econ.adjust_stake(-1)
+		KEY_TAB, KEY_Q:
+			econ.toggle_stance()
 		KEY_T:
 			econ.toggle_auto()
 	_drain_events()
@@ -712,6 +745,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			_click_at(mb.position)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			if not help_open and not econ.offer_open and not win_overlay.visible:
+				econ.toggle_stance()
+				_press_feedback("stance")
+				_drain_events()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			econ.adjust_stake(1)
 			_drain_events()
@@ -738,54 +776,71 @@ func _handle_event(ev: Dictionary) -> void:
 			var outc := String(ev["outcome"])
 			var val := int(ev["value"])
 			_item_squash = 1.0
-			_hammer_rebound = 0.20
+			if outc.begins_with("frenzy"):
+				sfx.play_hammer(true)
+				sfx.play_coin(outc == "frenzy_great")
+				_spawn_stars(14, GOLD)
+				_spawn_float(Vector2(640, 300), "狂暴加值！%s 文" % _fmt_int(val), Color(0.92, 0.42, 0.04), 26)
+				_hammer_rebound = 0.12
+				return
 			_shake = 4.0
 			match outc:
 				"up":
 					sfx.play_hammer(false)
 					sfx.play_coin(false)
 					_spawn_stars(10, GOLD)
-					_spawn_float(Vector2(640, 300), "升 1 级 · 值 %d" % val, GOLD_DARK, 26)
+					_spawn_float(Vector2(640, 300), "升 1 级 · 值 %s" % _fmt_int(val), GOLD_DARK, 25)
 				"great":
 					sfx.play_stamp()
 					sfx.play_coin(true)
 					_spawn_stars(24, Color(1.0, 0.35, 0.7))
 					_spawn_stars(16, GOLD)
-					_spawn_float(Vector2(640, 300), "大暴击 +2！值 %d" % val, PINK, 28)
+					_spawn_float(Vector2(640, 300), "大暴击 +2！值 %s" % _fmt_int(val), PINK, 27)
 					_shake = 9.0
 				"hold":
 					sfx.play_hammer(false)
-					_spawn_float(Vector2(640, 300), "稳住火候 · 没涨没跌", GREY.darkened(0.2), 24)
+					_spawn_float(Vector2(640, 300), "稳住火候 · 没涨没跌", GREY.darkened(0.2), 22)
 				"hold_up":
 					sfx.play_hammer(false)
-					_spawn_float(Vector2(640, 300), "稳中求进 · +%d" % int(ev["delta"]), GREEN.darkened(0.15), 26)
+					_spawn_float(Vector2(640, 300), "文火慢炖 · 微涨！值 %s" % _fmt_int(val), GREEN.darkened(0.15), 23)
 				"down":
 					sfx.play_crack()
 					_spawn_shards(10, Color(0.88, 0.58, 0.3))
-					_spawn_float(Vector2(640, 300), "伤了一下 · 掉 1 级", ORANGE.darkened(0.12), 26)
+					_spawn_float(Vector2(640, 300), "伤了一下 · 掉 1 级", ORANGE.darkened(0.12), 24)
 					_shake = 7.0
-		"guard_save":
-			# 软垫挡住了爆，转为 down 结果
-			pass
+			if not econ.in_frenzy():
+				_hammer_hold = 0.075
+			else:
+				_hammer_rebound = 0.12
+		"notice":
+			_toast_text = String(ev["text"])
+			_toast_t = 3.2
+		"tier_unlocked":
+			sfx.play_fanfare()
+			_spawn_stars(24, GOLD)
+			_toast_text = "解锁好料【%s】！已切为下一炉胚料，好料基础碎率更低。" % String(ev["name"])
+			_toast_t = 3.8
+		"stance":
+			sfx.play_clutch()
 		"cash_out":
 			sfx.play_cash()
 			_item_squash = 0.0
 			_item_pop = 0.0
-			# 一堆金币从胚子位置抛物线飞进钱袋
-			_spawn_flying_coins(clampi(18 + int(int(ev["value"]) / 200), 18, 46))
-			_spawn_float(Vector2(118, 112), "+%d" % int(ev["amount"]), GREEN.darkened(0.1), 34)
+			_hammer_hold = 0.0
+			_hammer_rebound = 0.0
+			_spawn_flying_coins(clampi(16 + int(log(maxf(2.0, float(ev["value"]) / maxf(1.0, float(econ.stake)) + 1.0)) * 8.0), 16, 40))
+			_spawn_float(Vector2(118, 112), "+%s" % _fmt_int(int(ev["amount"])), GREEN.darkened(0.1), 32)
 		"break":
 			sfx.play_boom()
 			_item_squash = 0.0
 			_shake = 13.0
 			_spawn_shards(26, Color(0.88, 0.62, 0.2))
 			_spawn_stars(18, Color(0.95, 0.4, 0.2))
-			# 回收的碎钱自动飞进钱袋，干脆不停顿
-			if int(ev["back"]) > 0:
-				for i in mini(12, 3 + int(int(ev["back"]) / 30)):
-					particles.append({"kind": "coin", "pos": Vector2(640, 430), "vel": Vector2(randf_range(-140, 140), randf_range(-260, -80)), "age": 0.0, "delay": 0.35 + i * 0.025, "dur": 0.55, "start": Vector2(640, 430), "target": Vector2(78, 45), "size": 13.0, "mode": "fly", "alpha": 1.0})
-			_spawn_float(Vector2(640, 300), "碎啦！回收 +%d 文" % int(ev["back"]), RED, 28)
-			_toast_text = "哎哟，碎了一炉！回炉铜渣自动换回 %d 文进钱袋，下一炉马上来。" % int(ev["back"])
+			# 回收的铜渣自动飞进钱袋，干脆不停顿
+			for i in mini(12, 4 + int(int(ev["back"]) / maxi(1, int(ev["lost"]) / 20))):
+				particles.append({"kind": "coin", "pos": Vector2(640, 430), "vel": Vector2(randf_range(-140, 140), randf_range(-260, -80)), "age": 0.0, "delay": 0.35 + i * 0.025, "dur": 0.55, "start": Vector2(640, 430), "target": Vector2(78, 45), "size": 13.0, "mode": "fly", "alpha": 1.0})
+			_spawn_float(Vector2(640, 300), "碎啦！捡回铜渣 +%s" % _fmt_int(int(ev["back"])), RED, 26)
+			_toast_text = "碎了一炉！浮盈没啦，只捡回铜渣 %s 文（火候也烧光了）。" % _fmt_int(int(ev["back"]))
 			_toast_t = 2.8
 		"bounty":
 			sfx.play_coin(true)
@@ -794,7 +849,7 @@ func _handle_event(ev: Dictionary) -> void:
 			sfx.play_fanfare()
 			_spawn_stars(36, GOLD)
 			_spawn_flying_coins(12)
-			_toast_text = "【狂暴免碎开始】趁现在狂点空格 / 狂点【免碎狂砸】！"
+			_toast_text = "【狂暴免碎】限时免碎狂砸！只涨估值、绝不碎裂，快砸！"
 			_toast_t = 2.5
 		"frenzy_end":
 			_toast_text = "狂暴结束啦，碎率恢复正常——看看是收手还是接着战！"
@@ -811,7 +866,7 @@ func _handle_event(ev: Dictionary) -> void:
 			_toast_text = "已装上【%s】！效果永久生效。" % String(ev["name"])
 			_toast_t = 3.0
 		"ticket":
-			_toast_text = "收手满 3 次奖励 +1 张赌具兑换券！左侧赌具箱亮啦。"
+			_toast_text = "收手满 5 次奖励 +1 张赌具兑换券！左侧赌具箱亮啦。"
 			_toast_t = 3.0
 		"treasure_bought":
 			sfx.play_fanfare()
@@ -820,7 +875,7 @@ func _handle_event(ev: Dictionary) -> void:
 			_toast_text = "喜提镇店之宝【%s】！收入囊中，永久增益生效！" % String(ev["name"])
 			_toast_t = 4.0
 		"bailout":
-			_toast_text = "手头紧了？老店借你 500 文东山再起本钱！"
+			_toast_text = "手头紧了？老店借你 300 文本钱东山再起！"
 			_toast_t = 3.0
 		"game_won":
 			_clear_floats()
@@ -991,36 +1046,88 @@ func _step_visuals(dt: float) -> void:
 		item_tex.position = Vector2(640 - 105, 404 - 84)
 		item_tex.modulate = Color(1.0, 1.0, 0.88) if econ.in_frenzy() else Color(1, 1, 1)
 
-		# AI 立绘锤子：支点在锤头底面中心，精确落点不悬空
-		var cur_h := 168.0 if not econ.in_frenzy() else 178.0
+		# 立绘铁锤（已顺时针旋转 180°：顶端是锤面、底端是柄尾）
+		# 旋转支点直接设在“锤面接触点”：锤头精确钉在目标点，手柄自然朝右下/右上方伸展
+		var is_frz: bool = bool(econ.in_frenzy())
+		var cur_h := 192.0 if not is_frz else 198.0
 		var cur_w := cur_h * (425.0 / 1007.0)
 		hammer_tex.size = Vector2(cur_w, cur_h)
 		hammer_tex.scale = Vector2.ONE
-		hammer_tex.pivot_offset = Vector2(cur_w * 0.5003, cur_h)
-		var rest_angle := 0.52
-		var hit_angle := 0.04
-		var rest_head := Vector2(816.0, 446.0)
-		var hit_head := Vector2(640.0, 414.0)
-		var head_pos := rest_head
-		var angle := rest_angle
+		var face_local := Vector2(cur_w * 0.4973, cur_h * 0.025)
+		hammer_tex.pivot_offset = face_local
+
+		var rest_pos := Vector2(752.0, 304.0)
+		var rest_ang := deg_to_rad(-24.0)
+		var wind_pos := Vector2(726.0, 276.0)
+		var wind_ang := deg_to_rad(-8.0)
+		var hit_pos := Vector2(642.0, 390.0)
+		var hit_ang := deg_to_rad(-126.0)
+
+		var target_pos := rest_pos
+		var target_ang := rest_ang
+		var snap := false
 		if float(econ.swing_t) > 0.0:
+			_hammer_hold = 0.0
+			_hammer_rebound = 0.0
 			var frac := clampf(1.0 - float(econ.swing_t) / maxf(0.01, float(econ.swing_total)), 0.0, 1.0)
-			angle = lerpf(rest_angle, hit_angle, frac * frac)
-			head_pos = rest_head.lerp(hit_head, frac * frac)
+			if is_frz:
+				# 狂暴快速连锤：直接简洁的劈落轨迹
+				var e := frac * frac
+				target_pos = rest_pos.lerp(hit_pos, e)
+				target_ang = lerpf(deg_to_rad(-40.0), hit_ang, e)
+				snap = frac > 0.85
+			elif frac < 0.28:
+				# 前 28%：沉稳举锤蓄力
+				var k := 1.0 - pow(1.0 - frac / 0.28, 2.0)
+				target_pos = rest_pos.lerp(wind_pos, k)
+				target_ang = lerpf(rest_ang, wind_ang, k)
+			else:
+				# 后 72%：加速劈下，末段砸中
+				var u := (frac - 0.28) / 0.72
+				var k2 := u * u
+				target_pos = wind_pos.lerp(hit_pos, k2)
+				target_ang = lerpf(wind_ang, hit_ang, k2)
+				snap = frac > 0.96
+		elif _hammer_hold > 0.0:
+			# 命中顿感：锤头压在胚子上停 75ms，力量感
+			_hammer_hold = maxf(0.0, _hammer_hold - dt)
+			target_pos = hit_pos
+			target_ang = hit_ang
+			snap = true
+			if _hammer_hold <= 0.0:
+				_hammer_rebound = 0.24
 		elif _hammer_rebound > 0.0:
 			_hammer_rebound = maxf(0.0, _hammer_rebound - dt)
-			var rp := _hammer_rebound / 0.20
-			angle = lerpf(rest_angle, hit_angle, rp)
-			head_pos = rest_head.lerp(hit_head, rp)
-		hammer_tex.position = head_pos - hammer_tex.pivot_offset
-		hammer_tex.rotation = angle
-		hammer_tex.modulate = Color(1.12, 1.06, 0.85) if econ.in_frenzy() else Color(1, 1, 1)
+			var rp := 1.0 - _hammer_rebound / 0.24
+			var e2 := 1.0 - pow(1.0 - rp, 3.0)
+			target_pos = hit_pos.lerp(rest_pos, e2)
+			target_ang = lerpf(hit_ang, rest_ang, e2)
+		elif float(econ.swing_t) <= 0.0 and not econ.on_table:
+			snap = true
+
+		if snap:
+			_cur_head_pos = target_pos
+			_cur_angle = target_ang
+		else:
+			var smooth := clampf(dt * 28.0, 0.0, 1.0)
+			_cur_head_pos = _cur_head_pos.lerp(target_pos, smooth)
+			_cur_angle = lerpf(_cur_angle, target_ang, smooth)
+
+		hammer_tex.position = _cur_head_pos - face_local
+		hammer_tex.rotation = _cur_angle
+		hammer_tex.modulate = Color(1.12, 1.06, 0.85) if is_frz else Color(1, 1, 1)
 	else:
 		_hammer_rebound = 0.0
-		hammer_tex.size = Vector2(64, 152)
-		hammer_tex.pivot_offset = Vector2(32, 152)
-		hammer_tex.position = Vector2(816, 446) - hammer_tex.pivot_offset
-		hammer_tex.rotation = 0.52
+		_hammer_hold = 0.0
+		var cur_h2 := 192.0
+		var cur_w2 := cur_h2 * (425.0 / 1007.0)
+		hammer_tex.size = Vector2(cur_w2, cur_h2)
+		var face2 := Vector2(cur_w2 * 0.4973, cur_h2 * 0.025)
+		hammer_tex.pivot_offset = face2
+		_cur_head_pos = Vector2(752.0, 304.0)
+		_cur_angle = deg_to_rad(-24.0)
+		hammer_tex.position = _cur_head_pos - face2
+		hammer_tex.rotation = _cur_angle
 	_apply_btn_motion(forge_btn, RECT_FORGE, "forge", "forge")
 	_apply_btn_motion(cash_btn, RECT_CASH, "cash", "cash")
 
@@ -1062,7 +1169,7 @@ func _refresh_ui() -> void:
 		lbl_level_badge.text = "+%d" % int(econ.level)
 		lbl_value.text = "%s 文" % _fmt_int(roundi(_value_shown))
 		var pf := int(econ.profit())
-		lbl_profit.text = "本钱 %d\n%s" % [int(econ.stake), ("+%d" % pf) if pf > 0 else "未涨"]
+		lbl_profit.text = "本钱 %s\n%s" % [_fmt_int(int(econ.stake)), ("+" + _fmt_int(pf)) if pf > 0 else "未涨"]
 		lbl_profit.add_theme_color_override("font_color", GREEN.darkened(0.12) if pf > 0 else INK_SOFT)
 	else:
 		lbl_item_name.text = "空台歇火"
@@ -1084,12 +1191,12 @@ func _refresh_ui() -> void:
 	# 狂暴槽显示
 	frenzy_row.visible = bool(econ.frenzy_unlocked)
 	if econ.in_frenzy():
-		lbl_frenzy_cap.text = "免碎中" if econ.frenzy_t > 0 else "狂暴"
+		lbl_frenzy_cap.text = "免碎狂涨中"
 		lbl_frenzy_cap.add_theme_color_override("font_color", Color(0.95, 0.3, 0.05))
 	else:
-		lbl_frenzy_cap.text = "%d/10" % int(econ.charge)
+		lbl_frenzy_cap.text = "狂暴 %d/%d" % [int(econ.charge), Econ2.FRENZY_NEED]
 		lbl_frenzy_cap.add_theme_color_override("font_color", GOLD_DARK)
-	for i in 10:
+	for i in frenzy_pips.size():
 		var pip: Panel = frenzy_pips[i]
 		var lit: bool = bool(econ.in_frenzy()) or i < int(econ.charge)
 		pip.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.78, 0.18) if lit else Color(0.9, 0.88, 0.82), GOLD if lit else Color(0.82, 0.78, 0.7), 1, 4, false))
@@ -1097,12 +1204,12 @@ func _refresh_ui() -> void:
 	# 大按钮文案与配色状态
 	if econ.in_frenzy():
 		lbl_forge_main.text = "免碎狂砸！"
-		lbl_forge_sub.text = "狂暴剩 %.1f 秒 · 绝不会碎！" % float(econ.frenzy_t)
+		lbl_forge_sub.text = "剩 %.1f 秒 · 只涨估值绝不会碎！" % float(econ.frenzy_t)
 		forge_btn.add_theme_stylebox_override("panel", sb_style(Color(0.98, 0.72, 0.12), Color(0.78, 0.48, 0.04), 2, 20, true, 7))
 	else:
 		lbl_forge_main.text = "再锻一次"
 		if econ.on_table:
-			lbl_forge_sub.text = "升价至 %d · 暴到 %d" % [econ.preview_up_value(), econ.preview_great_value()]
+			lbl_forge_sub.text = "升价至 %s · 暴到 %s" % [_fmt_int(econ.preview_up_value()), _fmt_int(econ.preview_great_value())]
 		else:
 			lbl_forge_sub.text = "新铜坯准备中"
 		forge_btn.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.55, 0.16), Color(0.80, 0.34, 0.04), 2, 20, true, 7))
@@ -1111,8 +1218,7 @@ func _refresh_ui() -> void:
 	if econ.on_table:
 		var pay_est := int(round(float(econ.value) * (1.08 if bool(econ.owned_treasures[0]) else 1.0)))
 		lbl_cash_main.text = "收手拿钱"
-		lbl_cash_sub.text = "落袋 +%d 文（落袋不丢）" % pay_est
-		lbl_cash_sub.text = lbl_cash_sub.text.replace("（落袋不丢）", "")
+		lbl_cash_sub.text = "落袋 +%s 文（清零疲劳）" % _fmt_int(pay_est)
 		cash_btn.add_theme_stylebox_override("panel", sb_style(Color(0.16, 0.75, 0.40), Color(0.06, 0.46, 0.22), 2, 20, true, 7))
 	else:
 		lbl_cash_main.text = "收手拿钱"
@@ -1120,23 +1226,47 @@ func _refresh_ui() -> void:
 		cash_btn.add_theme_stylebox_override("panel", sb_style(Color(0.62, 0.72, 0.65), Color(0.45, 0.56, 0.5), 2, 20, true, 7))
 	lbl_cash_main.modulate.a = 1.0 if econ.can_cash_out() else 0.8
 
-	# 注额控件
-	stake_box.visible = bool(econ.stake_unlocked)
-	if econ.stake_unlocked:
-		lbl_stake.text = "下一炉注：%s" % _fmt_int(econ.stake_amount())
+	# 锤势与胚料档控件
+	stance_box.visible = bool(econ.stance_unlocked) and not econ.offer_open and not win_overlay.visible
+	lbl_stance.text = "锤势：稳锤" if int(econ.stance) == 1 else "锤势：搏锤"
+	if int(econ.stance) == 1:
+		stance_pill.add_theme_stylebox_override("panel", sb_style(Color(0.86, 0.96, 0.94), Color(0.18, 0.58, 0.50), 2, 19, false))
+		lbl_stance.add_theme_color_override("font_color", Color(0.08, 0.45, 0.38))
+	else:
+		stance_pill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.93, 0.80), Color(0.88, 0.56, 0.14), 2, 19, false))
+		lbl_stance.add_theme_color_override("font_color", Color(0.72, 0.36, 0.04))
 
-	# 底部一句话（新手引导 > 临时通知 > 悬停说明 > 平静提示）
+	stake_box.visible = bool(econ.stake_unlocked) and not econ.offer_open and not win_overlay.visible
+	if econ.stake_unlocked:
+		var nt_next := clampi(int(econ.next_tier), 0, 4)
+		lbl_stake.text = "下一炉：%s %s文" % [TIER_SHORT[nt_next], _fmt_int(econ.cost_of(nt_next))]
+		var lock_idx: int = econ.next_locked_tier()
+		if lock_idx < 0:
+			lbl_tier_unlock.text = "好料已全部解锁"
+			tier_unlock_panel.add_theme_stylebox_override("panel", sb_style(Color(0.94, 0.92, 0.87), BORDER_SOFT, 1, 8, false))
+			lbl_tier_unlock.add_theme_color_override("font_color", GREEN.darkened(0.15))
+		else:
+			var fee := int(econ.fee_of(lock_idx))
+			lbl_tier_unlock.text = "解锁%s %s" % [TIER_SHORT[lock_idx], _fmt_int(fee)]
+			var can_fee := int(econ.bank) >= fee
+			tier_unlock_panel.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.82, 0.30) if can_fee else Color(0.95, 0.91, 0.82), GOLD_DARK if can_fee else BORDER_SOFT, 1, 8, false))
+			lbl_tier_unlock.add_theme_color_override("font_color", Color(0.32, 0.18, 0.02) if can_fee else INK_SOFT)
+
+	# 底部一句话；浮层打开时隐藏保持干净
+	lbl_bottom.visible = not (econ.offer_open or help_open or win_overlay.visible)
 	lbl_bottom.text = _bottom_line()
 	var mp := get_viewport().get_mouse_position()
-	# 悬停锤击概率时小提示（仍只一行）
+	# 悬停锤击概率或锤势时小提示（仍只一行）
 	if prob_bar.get_global_rect().grow(14).has_point(mp):
-		lbl_bottom.text = "概率说明：碎=整炉碎掉亏本钱 · 伤=掉1级价值缩水 · 稳=不变 · 升=+1级 · 暴=+2级大暴击"
+		lbl_bottom.text = "碎=整炉碎掉(含疲劳+%d%%) · 伤=掉1级 · 稳=不变 · 升=+1级 · 暴=+2级" % roundi(float(econ.fatigue_pct()))
+	elif RECT_STANCE.has_point(mp):
+		lbl_bottom.text = "搏锤：冲级快、大暴多｜稳锤：碎率打四折、但维持变多。右键/Tab 也能切！"
 
 	# 左栏赌具箱
 	left_panel.visible = bool(econ.tickets_unlocked) and not econ.offer_open
 	if left_panel.visible:
 		lbl_ticket_badge.text = "有 %d 张券！" % int(econ.relic_tickets) if int(econ.relic_tickets) > 0 else "暂无兑换券"
-		lbl_left_hint.text = "点这里三选一\n挑一件强力符牌" if int(econ.relic_tickets) > 0 else "每收手 3 次\n送 1 张兑换券"
+		lbl_left_hint.text = "点这里三选一\n挑一件强力符牌" if int(econ.relic_tickets) > 0 else "每收手 5 次\n送 1 张兑换券"
 		shop_btn_panel.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.9, 0.52) if int(econ.relic_tickets) > 0 else Color(0.95, 0.92, 0.86), GOLD if int(econ.relic_tickets) > 0 else BORDER_SOFT, 2, 16, false))
 		_fill_relic_slots()
 
@@ -1164,7 +1294,7 @@ func _bottom_line() -> String:
 	if bool(econ.tickets_unlocked) and RECT_LEFT_PANEL.has_point(mp):
 		var keys: Array = econ.relics.keys()
 		for i in keys.size():
-			if i < 5 and i < relic_slot_panels.size():
+			if i < 8 and i < relic_slot_panels.size():
 				var r: Rect2 = (relic_slot_panels[i] as Panel).get_global_rect()
 				if r.has_point(mp):
 					return String(Econ2.RELIC_INFO[String(keys[i])]["desc"])
@@ -1180,10 +1310,12 @@ func _bottom_line() -> String:
 			return "自动锻打：小锤替你连砸，到设定等级自动收手（爆裂也按概率承担）。快捷键 T。"
 	# 平静状态下的极简提示
 	if econ.in_frenzy():
-		return "现在绝不会碎！按住空格或狂点橙色按钮，狠狠砸！"
-	if int(econ.prob_percents()[0]) >= 20 and int(econ.profit()) > int(econ.stake) * 2:
-		return "浮盈不小啦，再砸一锤可能就翻倍——或者点绿色按钮落袋为安。"
-	return "小诀窍：等级越高越值钱但碎率也越高；空格=锻造，回车=收手。"
+		return "狂暴免碎中：绝不会碎，每锤都在加估值，狠狠砸！"
+	if int(econ.strikes_in_pot) >= 5 and econ.on_table:
+		return "本炉已锤 %d 次，连锤疲劳让碎率 +%d%%（点绿色收手立即清零）" % [int(econ.strikes_in_pot), roundi(float(econ.fatigue_pct()))]
+	if int(econ.prob_percents()[0]) >= 22 and int(econ.profit()) > int(econ.stake):
+		return "碎率不低了！点绿色【收手拿钱】落袋为安，或者右键切稳锤搏一搏。"
+	return "空格=锻造 · 回车=收手 · 右键/Tab=切锤势｜同一炉锤得越久越容易裂！"
 
 func _fill_relic_slots() -> void:
 	var keys: Array = econ.relics.keys()
@@ -1194,7 +1326,7 @@ func _fill_relic_slots() -> void:
 			var id := String(keys[i])
 			ic.texture = _icon_for_relic(id)
 			ic.modulate = Color(1, 1, 1, 1)
-			lb.text = "%s  ×%d" % [String(Econ2.RELIC_INFO[id]["name"]), int(econ.relics[id])]
+			lb.text = "%s Lv.%d" % [String(Econ2.RELIC_INFO[id]["name"]), int(econ.relics[id])]
 			lb.add_theme_color_override("font_color", INK)
 		else:
 			ic.texture = tex_lock
@@ -1215,7 +1347,7 @@ func _refresh_treasures() -> void:
 	for i in 4:
 		var tp: Panel = treasure_panels[i]
 		var owned: bool = bool(econ.owned_treasures[i])
-		var price := int(Econ2.TREASURES[i]["price"])
+		var price: int = econ.price_of_treasure(i)
 		treasure_name_lbls[i].text = String(Econ2.TREASURES[i]["name"])
 		if owned:
 			treasure_price_lbls[i].text = "✓ 已入阁"
@@ -1267,51 +1399,81 @@ func _run_autotest() -> void:
 	_drain_events()
 	await _wait_frames(3)
 
-	# 1. 新人开局极简性验证：左栏、注额、右栏、狂暴槽全部隐藏，两个大按钮与胚子可见
+	# 1. 新人开局极简性验证：左栏、胚料栏、右栏、狂暴槽全部隐藏，锤势可见
 	_refresh_ui()
-	_scene_check(not left_panel.visible and not right_panel.visible and not stake_box.visible and not frenzy_row.visible, "新人第一屏左侧赌具栏、注额行、珍宝阁、狂暴槽全部隐藏")
-	_scene_check(item_tex.visible and forge_btn.visible and cash_btn.visible, "第一屏中央胚子与两个核心大按钮清晰可见")
+	_scene_check(not left_panel.visible and not right_panel.visible and not stake_box.visible and not frenzy_row.visible and not stance_box.visible, "新人第一屏左侧赌具栏、底部胚料与锤势、珍宝阁、狂暴槽全部隐藏")
+	_scene_check(item_tex.visible and forge_btn.visible and cash_btn.visible, "第一屏只有中央胚子与两个核心大按钮，极简纯净")
 
-	# 2. 通过屏幕坐标点击【再锻一次】与【收手拿钱】（前两级 0% 碎）
+	# 2. 通过屏幕坐标点击【再锻一次】与【收手拿钱】
+	econ.force_queue.append("up")
 	_click_at(RECT_FORGE.get_center())
 	_drain_events()
-	var s_after1 := await _wait_until(func() -> bool: return econ.swing_t <= 0.0, 300)
-	_scene_check(s_after1 and econ.value > econ.stake, "点击橙色锻造按钮后胚子升值")
+	var s_after1 := await _wait_until(func() -> bool: return econ.swing_t <= 0.0 and int(econ.level) >= 1, 300)
+	_scene_check(s_after1 and int(econ.value) > int(econ.stake), "点击橙色锻造按钮后胚子升值")
+
+	# 2b. 首次收手后解锁锤势并测试切换（不改估值）；第 2 次收手才解锁胚料栏
 	_click_at(RECT_CASH.get_center())
 	_drain_events()
 	await _wait_frames(3)
 	_refresh_ui()
-	_scene_check(econ.cashout_count == 1 and econ.stake_unlocked and stake_box.visible, "点击绿色收手按钮落袋成功并自动解锁调注额控件")
+	_scene_check(int(econ.cashout_count) == 1 and bool(econ.stance_unlocked) and stance_box.visible and not stake_box.visible, "首次收手落袋成功并解锁锤势胶囊（胚料栏仍保持隐藏）")
+	var v_before_stance: int = int(econ.value)
+	var st_before: int = int(econ.stance)
+	_click_at(RECT_STANCE.get_center())
+	_drain_events()
+	_scene_check(int(econ.stance) == 1 - st_before and int(econ.value) == v_before_stance, "点击锤势胶囊切换搏锤/稳锤且不改变当前估值")
+	_key_press(KEY_TAB)
+	_drain_events()
+	_scene_check(int(econ.stance) == st_before, "按 Tab 键切回原锤势")
+	econ.swing_t = 0.0
+	_click_at(RECT_CASH.get_center())
+	_drain_events()
+	await _wait_frames(3)
+	_refresh_ui()
+	_scene_check(int(econ.cashout_count) == 2 and bool(econ.stake_unlocked) and stake_box.visible, "第 2 次收手后解锁胚料栏")
+
+	# 2c. 点击胚料解锁按钮：钱够解锁银锭并自动设为下一炉，扣解锁费与胚价规则正确
+	econ.bank = int(econ.fee_of(1)) + 50
+	var b_before: int = int(econ.bank)
+	_click_at(RECT_TIER_UNLOCK.get_center())
+	_drain_events()
+	_scene_check(bool(econ.tier_unlocked[1]) and int(econ.next_tier) == 1 and int(econ.bank) == b_before - int(econ.fee_of(1)), "点击解锁胚料按钮扣解锁费并切到精银锭")
 
 	# 3. 解锁狂暴槽（打到 +5）
-	while econ.max_level_reached < 5:
+	var guard_loop := 0
+	while int(econ.max_level_reached) < 5 and guard_loop < 20:
+		guard_loop += 1
 		econ.force_queue.append("great")
+		econ.tick(0.5)
 		econ.request_strike()
-		econ.tick(0.2)
+		econ.tick(0.4)
 		_drain_events()
 	await _wait_frames(2)
 	_refresh_ui()
-	_scene_check(econ.frenzy_unlocked and frenzy_row.visible, "达到 +5 级后狂暴槽点亮出现")
+	_scene_check(bool(econ.frenzy_unlocked) and frenzy_row.visible, "达到 +5 级后狂暴槽点亮出现")
 
-	# 4. 收手满 3 次解锁赌具箱并真实点击符牌
-	while econ.cashout_count < 3:
+	# 4. 收手满 20 次解锁赌具箱并真实点击符牌
+	while int(econ.cashout_count) < 20:
 		econ.swing_t = 0.0
 		econ.cash_out()
 		_drain_events()
 	await _wait_frames(2)
 	_refresh_ui()
-	_scene_check(econ.tickets_unlocked and left_panel.visible and int(econ.relic_tickets) >= 1, "收手 3 次后左侧赌具箱栏亮起且有兑换券")
+	_scene_check(bool(econ.tickets_unlocked) and left_panel.visible and int(econ.relic_tickets) >= 1, "收手满 20 次后左侧赌具箱栏亮起且赠送兑换券")
 	_click_at(RECT_SHOP.get_center())
 	await _wait_frames(2)
 	_scene_check(econ.offer_open and offer_overlay.visible, "点击赌具箱打开三选一符牌浮层")
 	_click_at((offer_card_rects[0] as Rect2).get_center())
 	await _wait_frames(2)
 	_scene_check(not econ.offer_open and not offer_overlay.visible and econ.relics.size() == 1 and left_panel.visible, "点击第一张符牌装上并回到主界面")
+	_refresh_ui()
+	_scene_check(relic_slot_panels.size() == 8 and str(relic_slot_labels[0].text) != "空符槽" and str(relic_slot_labels[0].text).contains("Lv."), "左栏第一个槽位正确显示已装符牌名与等级")
 
 	# 5. 珍宝阁解锁与购买宝物、开启自动锻打
+	econ.cashout_count = maxi(int(econ.cashout_count), 10)
 	econ.lifetime_earned = 3500
 	econ._check_unlocks()
-	econ.bank = 5000
+	econ.bank = maxi(int(econ.bank), int(econ.price_of_treasure(0)) + 500)
 	_drain_events()
 	await _wait_frames(2)
 	_refresh_ui()
@@ -1332,8 +1494,21 @@ func _run_autotest() -> void:
 	_click_at(help_close_rect.get_center())
 	_scene_check(not help_open and not help_overlay.visible, "点击知道啦关闭说明卡")
 
+	# 6b. 疲劳随锤数累积、开新炉清零；右键切锤势
+	econ.force_queue.clear()
+	var fat_before: float = float(econ.fatigue_pct())
+	econ.force_queue.append("hold")
+	econ.request_strike()
+	econ.tick(0.4)
+	_drain_events()
+	_scene_check(float(econ.fatigue_pct()) > fat_before and int(econ.strikes_in_pot) >= 1, "同一炉每结算一锤连锤疲劳上升")
+	econ.swing_t = 0.0
+	econ.cash_out()
+	_drain_events()
+	_scene_check(int(econ.strikes_in_pot) == 0 and float(econ.fatigue_pct()) == 0.0, "收手开新炉后疲劳清零")
+
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
-	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 14 else 1)
+	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 19 else 1)
 
 # ---------------- 自动截图（6 个代表性时刻） ----------------
 func _save_shot(filename: String) -> void:
@@ -1361,21 +1536,52 @@ func _run_capture() -> void:
 		econ.force_queue.append("up" if i != 3 else "great")
 	for i in 5:
 		econ.request_strike()
-		econ.tick(0.2)
+		econ.tick(0.4)
 		_drain_events()
 	econ.swing_t = 0.0
+	_hammer_hold = 0.0
+	_hammer_rebound = 0.0
 	_item_pop = 1.0
 	_value_shown = float(econ.value)
 	capture_freeze = true
 	await _wait_frames(3)
 	await _save_shot("v2_2_gold_profit.png")
 
+	# 2b. 挥锤弧线与命中瞬间（验证 180° 铁锤砸在胚子顶面的姿态）
+	_clear_floats()
+	capture_freeze = false
+	econ.force_queue.clear()
+	econ.force_queue.append("up")
+	econ.request_strike()
+	for i in 15:
+		econ.tick(0.016)
+		_step_visuals(0.016)
+		_drain_events()
+	capture_freeze = true
+	await _save_shot("v2_2b_swing_mid.png")
+
+	capture_freeze = false
+	var guard_f := 0
+	while guard_f < 120:
+		guard_f += 1
+		econ.tick(0.016)
+		_step_visuals(0.016)
+		_drain_events()
+		if _hammer_hold > 0.0:
+			break
+	_step_fx(0.016)
+	_step_fx(0.016)
+	capture_freeze = true
+	await _save_shot("v2_2c_impact.png")
+
 	# 3. 狂暴免碎爆发时刻
 	_clear_floats()
-	econ.frenzy_t = 2.8
+	econ.frenzy_t = 2.2
 	econ.level = 14
-	econ.value = 58000
-	_value_shown = 58000.0
+	econ.extra_mult = 1.42
+	econ.stake = 3600
+	econ._sync_value()
+	_value_shown = float(econ.value)
 	_item_squash = 0.5
 	_spawn_flying_coins(24)
 	_spawn_stars(32, GOLD)
@@ -1394,13 +1600,17 @@ func _run_capture() -> void:
 	econ.relic_tickets = 2
 	econ.relics = {"guard": 1, "lucky": 2, "great": 1}
 	econ.owned_treasures[0] = true
+	econ.tier_unlocked = [true, true, true, false, false]
+	econ.next_tier = 2
 	econ.auto_unlocked = true
 	econ.bank = 18450
 	_bank_shown = 18450.0
-	econ.stake = 250
+	econ.sel_tier = 2
+	econ.stake = 1500
 	econ.level = 11
-	econ.value = 24680
-	_value_shown = 24680.0
+	econ.strikes_in_pot = 8
+	econ._sync_value()
+	_value_shown = float(econ.value)
 	_item_pop = 1.0
 	_item_squash = 0.0
 	particles.clear()
