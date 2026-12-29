@@ -14,7 +14,7 @@ const INGOT_ART: Array = [
 	["res://art/ing31_m3_lv00.webp", "res://art/ing31_m3_lv01.webp", "res://art/ing31_m3_lv02.webp", "res://art/ing31_m3_lv03.webp", "res://art/ing31_m3_lv04.webp", "res://art/ing31_m3_lv05.webp", "res://art/ing31_m3_lv06.webp", "res://art/ing31_m3_lv07.webp", "res://art/ing31_m3_lv08.webp", "res://art/ing31_m3_lv09.webp", "res://art/ing31_m3_lv10.webp", "res://art/ing31_m3_lv11.webp", "res://art/ing31_m3_lv12.webp", "res://art/ing31_m3_lv13.webp", "res://art/ing31_m3_lv14.webp", "res://art/ing31_m3_lv15.webp", "res://art/ing31_m3_lv16.webp", "res://art/ing31_m3_lv17.webp", "res://art/ing31_m3_lv18.webp", "res://art/ing31_m3_lv19.webp", "res://art/ing31_m3_lv20.webp", "res://art/ing31_m3_lv21.webp", "res://art/ing31_m3_lv22.webp", "res://art/ing31_m3_lv23.webp", "res://art/ing31_m3_lv24.webp", "res://art/ing31_m3_lv25.webp", "res://art/ing31_m3_lv26.webp", "res://art/ing31_m3_lv27.webp", "res://art/ing31_m3_lv28.webp", "res://art/ing31_m3_lv29.webp", "res://art/ing31_m3_lv30.webp"],
 	["res://art/ing31_m4_lv00.webp", "res://art/ing31_m4_lv01.webp", "res://art/ing31_m4_lv02.webp", "res://art/ing31_m4_lv03.webp", "res://art/ing31_m4_lv04.webp", "res://art/ing31_m4_lv05.webp", "res://art/ing31_m4_lv06.webp", "res://art/ing31_m4_lv07.webp", "res://art/ing31_m4_lv08.webp", "res://art/ing31_m4_lv09.webp", "res://art/ing31_m4_lv10.webp", "res://art/ing31_m4_lv11.webp", "res://art/ing31_m4_lv12.webp", "res://art/ing31_m4_lv13.webp", "res://art/ing31_m4_lv14.webp", "res://art/ing31_m4_lv15.webp", "res://art/ing31_m4_lv16.webp", "res://art/ing31_m4_lv17.webp", "res://art/ing31_m4_lv18.webp", "res://art/ing31_m4_lv19.webp", "res://art/ing31_m4_lv20.webp", "res://art/ing31_m4_lv21.webp", "res://art/ing31_m4_lv22.webp", "res://art/ing31_m4_lv23.webp", "res://art/ing31_m4_lv24.webp", "res://art/ing31_m4_lv25.webp", "res://art/ing31_m4_lv26.webp", "res://art/ing31_m4_lv27.webp", "res://art/ing31_m4_lv28.webp", "res://art/ing31_m4_lv29.webp", "res://art/ing31_m4_lv30.webp"],
 ]
-const LEVEL_NAMES: Array = ["粗料原条", "方孔通宝", "切方正坯", "八卦手镜", "八棱晶柱", "鎏金法铃", "束腰飞边", "素面元宝", "玲珑金葫", "如意金杖", "菱纹宝匣", "海棠宝花", "瑞兽貔貅", "三足宝鼎", "摇钱宝树", "仙鹤衔芝", "鎏金方牌", "玲珑宝塔", "兽首衔环", "天子宝剑", "四扉宝尊", "金蟾献宝", "丹凤朝阳", "雷纹方鼎", "浑天星仪", "玄武镇海", "九龙宝座", "莲座宝盏", "蟠龙戏珠", "金帆宝船", "混元镇国天玺"]
+const LEVEL_NAMES: Array = ["粗料原条", "切方正坯", "八棱晶柱", "束腰飞边", "鎏金方牌", "方孔通宝", "素面元宝", "鎏金法铃", "玲珑金葫", "如意金杖", "八卦手镜", "天子宝剑", "菱纹宝匣", "仙鹤衔芝", "海棠宝花", "兽首衔环", "金蟾献宝", "三足宝鼎", "瑞兽貔貅", "四扉宝尊", "摇钱宝树", "玲珑宝塔", "丹凤朝阳", "雷纹方鼎", "浑天星仪", "玄武镇海", "莲座宝盏", "九龙宝座", "蟠龙戏珠", "金帆宝船", "混元镇国天玺"]
 const MAT_PREFIX: Array = ["铜·", "银·", "金·", "赤·", "翠·"]
 const STAGE_MIN_LV := [0, 6, 11, 16, 21, 26]
 const STAGE_NAMES := ["粗坯开炉", "百炼成珍", "灵宝生辉", "匠心传世", "瑞兽祥器", "镇国神工"]
@@ -37,58 +37,58 @@ static func _ingot_label(t_idx: int, lv: int) -> String:
 
 # INGOT_LAYOUT_BEGIN（离线生成：155 项 Vector4(box_w, box_h, pv_x, pv_y)，无底座纯本体可见底落 y=468、主体中心 x=632）
 const INGOT_LAYOUT := [
-	Vector4(159.05, 130.27, 79.72, 129.14), Vector4(131.15, 132.73, 65.57, 131.46), Vector4(150.70, 134.91, 75.35, 133.48), Vector4(119.90, 137.21, 59.95, 135.91), Vector4(156.13, 139.77, 77.88, 138.29),
-	Vector4(81.59, 141.01, 40.79, 139.67), Vector4(141.89, 143.94, 70.94, 142.57), Vector4(195.55, 146.19, 97.54, 144.80), Vector4(77.00, 147.00, 38.50, 145.95), Vector4(148.16, 149.94, 74.08, 148.51),
-	Vector4(162.79, 153.10, 81.40, 151.55), Vector4(161.42, 155.27, 80.71, 153.74), Vector4(146.49, 158.17, 73.43, 156.66), Vector4(146.74, 159.25, 73.37, 157.74), Vector4(152.23, 162.28, 76.12, 159.96),
-	Vector4(85.24, 165.74, 42.62, 162.18), Vector4(167.59, 166.39, 83.60, 164.80), Vector4(75.11, 167.80, 37.55, 166.20), Vector4(230.04, 171.98, 115.02, 169.79), Vector4(173.10, 172.27, 87.17, 171.04),
-	Vector4(122.74, 172.41, 61.37, 172.00), Vector4(200.45, 178.02, 100.22, 176.11), Vector4(176.40, 178.96, 88.84, 178.10), Vector4(163.22, 179.45, 81.61, 179.45), Vector4(119.80, 184.31, 59.90, 182.56),
-	Vector4(190.25, 187.53, 94.90, 184.81), Vector4(134.73, 189.26, 67.37, 187.45), Vector4(192.44, 191.07, 96.22, 189.23), Vector4(165.33, 192.35, 82.66, 190.97), Vector4(183.94, 194.11, 91.74, 192.72),
-	Vector4(183.64, 197.77, 91.82, 195.88), Vector4(140.73, 130.68, 70.37, 129.34), Vector4(135.02, 132.77, 67.51, 131.49), Vector4(150.70, 134.55, 75.35, 133.48), Vector4(120.23, 137.21, 60.11, 135.91),
-	Vector4(144.00, 139.54, 72.00, 138.17), Vector4(93.44, 139.67, 46.72, 139.33), Vector4(133.66, 143.94, 66.83, 142.57), Vector4(199.43, 146.25, 99.95, 144.82), Vector4(81.79, 148.07, 40.72, 146.66),
-	Vector4(148.16, 149.22, 73.90, 147.80), Vector4(171.66, 153.27, 85.83, 151.63), Vector4(154.79, 155.16, 77.21, 153.68), Vector4(152.90, 157.78, 76.45, 155.53), Vector4(153.94, 159.64, 76.97, 158.12),
-	Vector4(162.67, 162.67, 81.14, 160.74), Vector4(72.17, 166.55, 36.09, 164.57), Vector4(170.51, 166.45, 85.25, 164.82), Vector4(83.11, 170.26, 41.55, 168.64), Vector4(199.98, 171.41, 99.99, 169.50),
-	Vector4(177.85, 172.76, 89.35, 171.49), Vector4(123.62, 173.65, 61.81, 173.24), Vector4(188.57, 178.24, 94.28, 176.00), Vector4(179.84, 180.70, 89.92, 178.55), Vector4(158.04, 179.88, 79.24, 179.46),
-	Vector4(142.62, 184.31, 71.31, 182.56), Vector4(188.40, 188.85, 94.65, 186.15), Vector4(124.36, 187.88, 62.18, 186.54), Vector4(196.28, 191.14, 98.14, 189.27), Vector4(157.77, 190.96, 78.89, 190.51),
-	Vector4(191.34, 193.64, 94.52, 192.72), Vector4(168.23, 196.81, 83.88, 196.81), Vector4(149.75, 130.85, 74.87, 129.43), Vector4(139.86, 132.86, 69.93, 131.53), Vector4(148.68, 135.23, 74.34, 133.82),
-	Vector4(122.57, 136.55, 61.29, 135.58), Vector4(139.12, 138.79, 70.06, 137.46), Vector4(90.32, 141.01, 45.16, 140.01), Vector4(121.32, 143.94, 60.49, 142.57), Vector4(178.19, 146.37, 89.31, 145.10),
-	Vector4(90.17, 147.35, 45.08, 146.30), Vector4(158.36, 151.19, 78.80, 149.31), Vector4(160.71, 152.68, 80.36, 151.15), Vector4(161.42, 155.27, 80.71, 153.74), Vector4(157.41, 157.78, 78.70, 155.90),
-	Vector4(149.76, 159.64, 74.69, 158.12), Vector4(161.49, 161.49, 81.71, 159.57), Vector4(111.79, 165.33, 55.90, 161.79), Vector4(169.66, 166.03, 84.83, 164.82), Vector4(86.54, 169.85, 43.27, 168.64),
-	Vector4(198.85, 170.91, 99.42, 169.49), Vector4(169.39, 171.85, 85.10, 170.62), Vector4(138.76, 174.49, 69.38, 173.25), Vector4(196.15, 178.40, 98.08, 176.07), Vector4(179.39, 179.39, 89.91, 178.11),
-	Vector4(171.70, 181.19, 85.85, 179.89), Vector4(143.93, 186.57, 72.19, 183.47), Vector4(183.44, 185.65, 91.72, 183.88), Vector4(131.02, 186.53, 65.51, 186.09), Vector4(194.34, 192.03, 97.17, 190.18),
-	Vector4(142.43, 192.35, 71.44, 190.52), Vector4(198.41, 195.11, 98.97, 193.22), Vector4(150.68, 197.77, 75.34, 196.35), Vector4(141.10, 130.69, 70.55, 129.34), Vector4(129.88, 132.73, 64.94, 131.46),
-	Vector4(149.89, 135.25, 74.94, 133.83), Vector4(121.33, 135.89, 60.67, 134.60), Vector4(136.14, 139.46, 68.07, 138.13), Vector4(82.93, 141.01, 41.46, 140.01), Vector4(132.35, 142.90, 66.18, 141.88),
-	Vector4(213.57, 146.96, 106.79, 145.43), Vector4(80.54, 147.71, 40.09, 146.30), Vector4(156.36, 149.66, 77.62, 148.54), Vector4(154.03, 152.57, 77.02, 151.47), Vector4(172.30, 155.48, 86.15, 153.84),
-	Vector4(151.39, 158.17, 75.51, 156.28), Vector4(149.76, 159.64, 74.69, 158.12), Vector4(155.72, 161.88, 77.86, 159.96), Vector4(83.45, 165.33, 41.73, 162.18), Vector4(170.08, 166.84, 85.04, 164.82),
-	Vector4(77.46, 169.43, 38.73, 167.82), Vector4(243.57, 171.08, 121.79, 169.34), Vector4(169.80, 171.43, 85.10, 170.21), Vector4(134.14, 172.82, 67.28, 172.00), Vector4(204.94, 178.10, 102.47, 176.15),
-	Vector4(173.42, 178.53, 86.71, 177.25), Vector4(167.41, 180.75, 83.71, 180.32), Vector4(147.97, 183.86, 73.98, 182.11), Vector4(186.57, 187.46, 93.06, 184.79), Vector4(141.23, 186.53, 70.62, 186.53),
-	Vector4(197.76, 191.17, 98.64, 189.28), Vector4(150.67, 192.35, 75.34, 190.97), Vector4(190.40, 196.00, 95.20, 194.13), Vector4(152.46, 198.25, 76.23, 196.36), Vector4(134.74, 130.57, 67.37, 129.28),
-	Vector4(127.36, 132.41, 63.68, 131.15), Vector4(138.67, 135.04, 69.34, 133.72), Vector4(112.11, 136.88, 56.06, 135.58), Vector4(137.80, 139.80, 68.90, 138.46), Vector4(86.41, 140.67, 43.21, 139.67),
-	Vector4(141.54, 143.59, 70.94, 142.23), Vector4(226.42, 147.17, 113.21, 145.56), Vector4(72.80, 147.00, 36.57, 146.30), Vector4(158.76, 150.82, 79.19, 149.31), Vector4(156.72, 152.61, 78.17, 151.12),
-	Vector4(159.81, 155.24, 79.90, 153.72), Vector4(151.43, 155.88, 75.90, 154.77), Vector4(151.29, 159.25, 75.46, 157.74), Vector4(160.71, 160.71, 80.36, 159.95), Vector4(96.60, 164.93, 48.30, 162.57),
-	Vector4(173.97, 166.51, 86.98, 164.86), Vector4(76.21, 170.26, 38.11, 168.64), Vector4(222.06, 171.30, 111.29, 169.19), Vector4(176.52, 172.74, 88.68, 171.48), Vector4(149.37, 172.82, 74.68, 172.41),
-	Vector4(196.68, 177.95, 98.57, 176.07), Vector4(172.56, 179.39, 86.28, 177.68), Vector4(162.68, 180.75, 80.91, 179.46), Vector4(158.42, 184.31, 79.43, 182.56), Vector4(188.38, 187.49, 93.97, 184.79),
-	Vector4(130.36, 188.80, 65.18, 187.00), Vector4(204.97, 191.30, 102.48, 189.35), Vector4(147.11, 191.88, 73.33, 190.97), Vector4(193.19, 195.05, 96.60, 193.19), Vector4(173.18, 198.73, 86.59, 198.73),
+	Vector4(139.17, 113.99, 69.75, 112.99), Vector4(131.12, 117.39, 65.56, 116.14), Vector4(135.13, 120.97, 67.40, 119.69), Vector4(122.19, 123.96, 61.10, 122.78), Vector4(128.16, 127.24, 63.93, 126.02),
+	Vector4(128.93, 130.49, 64.47, 129.24), Vector4(178.91, 133.76, 89.24, 132.48), Vector4(78.89, 136.35, 39.44, 135.05), Vector4(72.77, 138.92, 36.38, 137.93), Vector4(141.14, 142.84, 70.57, 141.48),
+	Vector4(128.27, 146.80, 64.14, 145.40), Vector4(150.06, 149.34, 75.57, 148.27), Vector4(163.22, 153.51, 81.61, 151.95), Vector4(81.32, 158.12, 40.66, 154.73), Vector4(166.30, 159.97, 83.15, 158.38),
+	Vector4(219.61, 164.18, 109.80, 162.09), Vector4(187.79, 166.78, 93.90, 164.99), Vector4(155.92, 169.22, 77.96, 167.61), Vector4(160.91, 173.74, 80.66, 172.08), Vector4(123.31, 173.21, 61.66, 172.80),
+	Vector4(168.72, 179.85, 84.36, 177.28), Vector4(81.38, 181.80, 40.69, 180.07), Vector4(182.40, 185.04, 91.86, 184.16), Vector4(169.62, 186.49, 84.81, 186.49), Vector4(125.10, 192.47, 62.55, 190.63),
+	Vector4(199.60, 196.75, 99.56, 193.90), Vector4(200.45, 199.02, 100.22, 197.11), Vector4(144.33, 202.74, 72.17, 200.81), Vector4(175.79, 204.52, 87.90, 203.06), Vector4(196.41, 207.27, 97.96, 205.79),
+	Vector4(196.89, 212.04, 98.45, 210.02), Vector4(123.14, 114.35, 61.57, 113.17), Vector4(131.12, 117.07, 65.56, 116.14), Vector4(124.63, 120.77, 62.32, 119.59), Vector4(115.11, 123.96, 57.55, 122.78),
+	Vector4(130.39, 127.28, 65.19, 126.04), Vector4(132.74, 130.53, 66.37, 129.26), Vector4(182.46, 133.81, 91.45, 132.50), Vector4(90.35, 135.04, 45.18, 134.72), Vector4(77.30, 139.93, 38.48, 138.60),
+	Vector4(141.14, 142.15, 70.40, 140.80), Vector4(128.62, 146.80, 64.31, 145.40), Vector4(154.17, 149.77, 77.45, 148.67), Vector4(172.12, 153.68, 86.06, 152.04), Vector4(68.86, 158.90, 34.43, 157.00),
+	Vector4(159.46, 159.84, 79.54, 158.32), Vector4(190.91, 163.64, 95.45, 161.82), Vector4(176.66, 166.99, 88.33, 164.88), Vector4(163.57, 169.63, 81.79, 168.02), Vector4(167.95, 173.31, 83.97, 170.84),
+	Vector4(124.20, 174.46, 62.10, 174.05), Vector4(180.29, 180.29, 89.93, 178.15), Vector4(90.04, 184.47, 45.02, 182.71), Vector4(185.96, 186.85, 92.98, 184.62), Vector4(164.24, 186.94, 82.34, 186.49),
+	Vector4(148.93, 192.47, 74.47, 190.63), Vector4(197.66, 198.13, 99.30, 195.30), Vector4(204.45, 199.09, 102.22, 197.15), Vector4(133.23, 201.28, 66.61, 199.84), Vector4(167.76, 203.05, 83.88, 202.57),
+	Vector4(204.31, 206.77, 100.92, 205.78), Vector4(180.37, 211.01, 89.93, 211.01), Vector4(131.03, 114.50, 65.52, 113.25), Vector4(129.37, 117.66, 64.68, 116.43), Vector4(120.41, 120.12, 60.63, 118.97),
+	Vector4(104.48, 123.96, 52.09, 122.78), Vector4(129.74, 126.96, 64.87, 126.04), Vector4(137.49, 130.62, 68.75, 129.31), Vector4(163.03, 133.92, 81.71, 132.75), Vector4(87.33, 136.35, 43.66, 135.37),
+	Vector4(85.21, 139.26, 42.61, 138.26), Vector4(150.86, 144.03, 75.07, 142.24), Vector4(131.13, 146.09, 65.57, 145.04), Vector4(146.85, 148.97, 73.78, 147.91), Vector4(161.14, 153.09, 80.57, 151.55),
+	Vector4(106.66, 157.73, 53.33, 154.35), Vector4(166.30, 159.97, 83.15, 158.38), Vector4(189.83, 163.16, 94.92, 161.81), Vector4(183.76, 167.14, 91.88, 164.95), Vector4(159.13, 169.63, 79.36, 168.02),
+	Vector4(172.90, 173.31, 86.45, 171.25), Vector4(139.41, 175.30, 69.70, 174.05), Vector4(178.98, 178.98, 90.56, 176.85), Vector4(93.76, 184.02, 46.88, 182.71), Vector4(185.49, 185.49, 92.97, 184.17),
+	Vector4(178.43, 188.29, 89.21, 186.94), Vector4(150.30, 194.83, 75.38, 191.58), Vector4(192.46, 194.78, 96.23, 192.93), Vector4(202.43, 200.02, 101.21, 198.09), Vector4(140.35, 199.83, 70.18, 199.35),
+	Vector4(151.44, 204.52, 75.97, 202.57), Vector4(211.86, 208.33, 105.68, 206.31), Vector4(161.55, 212.04, 80.78, 210.52), Vector4(123.46, 114.35, 61.73, 113.18), Vector4(130.42, 117.68, 65.21, 116.44),
+	Vector4(117.83, 120.70, 58.91, 119.55), Vector4(113.98, 123.07, 56.99, 122.19), Vector4(130.06, 127.59, 65.03, 126.04), Vector4(127.69, 130.49, 63.84, 129.24), Vector4(195.40, 134.46, 97.70, 133.06),
+	Vector4(80.19, 136.35, 40.09, 135.37), Vector4(76.11, 139.59, 37.89, 138.26), Vector4(148.96, 142.57, 73.95, 141.51), Vector4(129.81, 145.38, 64.90, 144.00), Vector4(147.20, 148.62, 73.78, 147.55),
+	Vector4(154.44, 152.97, 77.22, 151.87), Vector4(79.62, 157.73, 39.81, 154.73), Vector4(177.51, 160.18, 88.75, 158.49), Vector4(232.53, 163.32, 116.26, 161.66), Vector4(192.00, 166.86, 96.00, 165.03),
+	Vector4(159.13, 169.63, 79.36, 168.02), Vector4(166.29, 173.74, 82.94, 171.67), Vector4(134.77, 173.63, 67.59, 172.80), Vector4(172.58, 179.42, 86.29, 177.28), Vector4(83.92, 183.57, 41.96, 181.82),
+	Vector4(179.32, 184.60, 89.66, 183.28), Vector4(173.97, 187.84, 86.99, 187.39), Vector4(154.51, 192.00, 77.26, 190.17), Vector4(195.75, 196.68, 97.64, 193.87), Vector4(205.99, 199.12, 102.75, 197.16),
+	Vector4(151.30, 199.83, 75.65, 199.83), Vector4(160.21, 204.52, 80.10, 203.06), Vector4(203.31, 209.28, 101.65, 207.29), Vector4(163.46, 212.55, 81.73, 210.53), Vector4(117.89, 114.25, 58.95, 113.12),
+	Vector4(120.66, 117.50, 60.33, 116.35), Vector4(119.26, 120.99, 59.63, 119.84), Vector4(121.89, 123.66, 61.09, 122.48), Vector4(133.04, 127.33, 66.52, 126.07), Vector4(125.21, 130.17, 62.61, 128.93),
+	Vector4(207.16, 134.65, 103.58, 133.17), Vector4(83.55, 136.02, 41.78, 135.05), Vector4(68.80, 138.92, 34.57, 138.26), Vector4(151.24, 143.68, 75.44, 142.24), Vector4(119.94, 146.44, 59.97, 145.05),
+	Vector4(153.03, 149.75, 76.88, 148.66), Vector4(157.13, 153.02, 78.38, 151.52), Vector4(92.16, 157.35, 46.08, 155.10), Vector4(164.64, 159.94, 82.32, 158.37), Vector4(211.99, 163.53, 106.25, 161.51),
+	Vector4(184.26, 166.71, 92.35, 164.95), Vector4(160.76, 169.22, 80.18, 167.61), Vector4(166.34, 171.23, 83.37, 170.01), Vector4(150.06, 173.63, 75.03, 173.21), Vector4(178.12, 178.12, 89.06, 177.27),
+	Vector4(82.57, 184.47, 41.29, 182.71), Vector4(178.43, 185.49, 89.21, 183.72), Vector4(169.05, 187.84, 84.08, 186.49), Vector4(165.43, 192.47, 82.94, 190.63), Vector4(197.65, 196.71, 98.59, 193.88),
+	Vector4(213.50, 199.27, 106.75, 197.23), Vector4(139.65, 202.25, 69.83, 200.33), Vector4(156.42, 204.03, 77.97, 203.06), Vector4(206.29, 208.27, 103.14, 206.29), Vector4(185.68, 213.07, 92.84, 213.07),
 ]
 # INGOT_LAYOUT_END
 
 # INGOT_BODY_W_BEGIN（离线生成：155 项每件立绘主体可见宽度 px，用于贴合投影）
 const INGOT_BODY_W := [
-	157.16, 128.62, 148.55, 117.28, 153.53, 78.90, 139.14, 192.29, 74.20, 145.30,
-	159.69, 158.35, 143.86, 144.47, 149.14, 82.08, 164.80, 71.91, 225.66, 168.56,
-	119.46, 196.63, 174.27, 159.80, 116.29, 187.08, 131.13, 188.77, 161.66, 179.78,
-	179.87, 138.05, 132.45, 149.26, 117.61, 141.26, 90.78, 130.92, 196.11, 79.32,
-	144.96, 168.39, 152.20, 150.64, 150.90, 159.96, 69.00, 167.26, 79.86, 196.17,
-	173.61, 119.49, 184.98, 177.26, 155.04, 138.23, 185.70, 120.78, 192.54, 154.14,
-	185.35, 164.01, 146.90, 137.19, 145.85, 119.97, 137.46, 87.63, 118.92, 176.07,
-	87.36, 156.09, 158.42, 158.35, 154.40, 147.10, 158.03, 108.65, 167.24, 83.31,
-	195.06, 165.30, 135.44, 192.41, 177.25, 168.25, 138.15, 180.79, 127.46, 190.64,
-	139.22, 195.11, 146.91, 138.41, 127.36, 147.03, 118.75, 133.48, 80.24, 129.63,
-	209.51, 77.37, 154.50, 151.10, 169.02, 148.75, 147.10, 152.63, 80.30, 166.84,
-	74.23, 238.93, 166.13, 130.44, 201.04, 170.02, 163.97, 144.46, 183.45, 137.68,
-	194.46, 147.01, 186.67, 148.69, 132.17, 124.84, 136.03, 109.51, 135.14, 83.73,
-	139.15, 224.26, 70.35, 156.12, 154.10, 156.77, 148.83, 148.64, 158.42, 93.46,
-	170.66, 72.97, 218.36, 172.32, 146.08, 193.40, 169.14, 159.23, 152.71, 185.24,
-	126.76, 201.06, 143.91, 189.48, 169.40,
+	137.51, 129.25, 132.88, 119.83, 126.02, 126.45, 175.93, 76.29, 70.12, 138.42,
+	125.48, 146.13, 160.12, 78.31, 163.14, 215.42, 184.21, 153.51, 158.02, 120.01,
+	165.29, 77.91, 180.20, 166.06, 121.44, 196.28, 196.63, 140.47, 171.90, 191.97,
+	192.85, 120.80, 129.87, 122.26, 112.75, 127.90, 130.21, 179.42, 87.78, 74.96,
+	138.09, 125.83, 150.50, 168.84, 65.83, 156.80, 187.27, 173.29, 160.34, 165.47,
+	120.05, 177.29, 86.53, 183.29, 161.12, 144.35, 194.83, 200.55, 129.39, 163.89,
+	197.91, 175.85, 128.53, 126.90, 118.97, 102.42, 127.89, 134.87, 161.09, 84.73,
+	82.56, 148.70, 128.35, 143.30, 158.84, 103.65, 163.14, 186.21, 180.26, 156.30,
+	169.60, 136.07, 175.15, 90.26, 183.28, 174.84, 144.27, 189.68, 198.57, 136.55,
+	148.03, 208.33, 157.51, 121.11, 127.93, 115.53, 111.64, 127.59, 125.20, 191.68,
+	77.59, 73.12, 147.18, 127.04, 144.02, 151.50, 76.61, 174.13, 228.10, 188.34,
+	156.30, 163.40, 131.05, 169.17, 80.42, 175.81, 170.39, 150.86, 192.47, 202.56,
+	147.49, 156.31, 199.32, 159.42, 115.65, 118.36, 116.96, 119.83, 130.50, 122.73,
+	205.18, 80.96, 66.48, 148.72, 117.15, 149.39, 154.52, 89.16, 161.50, 208.45,
+	181.19, 157.94, 163.48, 146.76, 175.58, 79.06, 174.89, 165.47, 159.47, 194.35,
+	209.43, 135.80, 153.02, 202.32, 181.62,
 ]
 # INGOT_BODY_W_END
 
@@ -195,7 +195,8 @@ const TREASURE_SHORT_PERKS := ["赏钱+6%·自动", "铜渣回收+6%", "大暴+2
 const CRAFT_ORDER := ["start", "value", "fatigue", "salvage"]
 
 # 顶部按钮
-const RECT_SOUND := Rect2(930, 22, 88, 42)
+const RECT_TUJIAN := Rect2(830, 22, 88, 42)
+const RECT_SOUND := Rect2(926, 22, 88, 42)
 const RECT_CRAFT := Rect2(1024, 22, 88, 42)
 const RECT_HELP := Rect2(1122, 22, 104, 42)
 
@@ -210,6 +211,8 @@ const HELP_CLOSE_L := Vector2(290, 474)
 const HELP_CLOSE_R := Rect2(540, 558, 200, 52)
 
 const MAT_PANEL_R := Rect2(170, 64, 940, 592)
+const TUJIAN_PANEL_R := Rect2(100, 42, 1080, 636)
+const TUJIAN_CLOSE_LOCAL_R := Rect2(928, 14, 124, 38)
 const MAT_CLOSE_R := Rect2(970, 80, 116, 36)
 const MAT_ROW_Y0 := 158.0
 const MAT_ROW_STEP := 94.0
@@ -395,6 +398,32 @@ var capture_freeze := false
 var autotest_mode := false
 var help_panel_node: Panel = null
 var help_open := false
+var tujian_open := false
+var tujian_tier := 0
+var tujian_masks := [0, 0, 0, 0, 0]
+var tujian_claimed := [false, false, false, false, false]
+var tujian_all_claimed := false
+var tujian_overlay: Control = null
+var tujian_panel_node: Panel = null
+var tujian_btn_panel: Panel = null
+var tujian_lbl_btn: Label = null
+var tujian_lbl_total: Label = null
+var tujian_lbl_sub: Label = null
+var tujian_lbl_hint: Label = null
+var tujian_tab_panels: Array = []
+var tujian_tab_lbls: Array = []
+var tujian_tab_rects: Array = []
+var tujian_card_panels: Array = []
+var tujian_card_icons: Array = []
+var tujian_card_nm_lbls: Array = []
+var tujian_card_ck_lbls: Array = []
+var tujian_card_rects: Array = []
+var tujian_reward_lbls: Array = []
+var _tujian_dirty_ui := true
+var _tujian_banner := ""
+var aura_layer: Node2D = null
+var _aura_t := 0.0
+var _mote_spawn_t := 0.0
 var _sc_pass := 0
 var _sc_fail: Array = []
 
@@ -482,6 +511,13 @@ class FxCanvas extends Node2D:
 				var col: Color = p.get("col", Color(1.0, 0.8, 0.2, 1.0))
 				col.a = a
 				draw_rect(Rect2(pos - Vector2(s2, s2 * 0.6), Vector2(s2 * 2.0, s2 * 1.2)), col, true)
+			elif String(p["kind"]) == "mote":
+				var mr := float(p.get("size", 3.0))
+				var mc: Color = p.get("col", Color(1.0, 0.88, 0.4, 1.0))
+				mc.a = a * 0.25
+				draw_circle(pos, mr * 2.6, mc)
+				mc.a = a * 0.92
+				draw_circle(pos, mr, mc)
 			else:
 				var r := float(p.get("size", 8.0))
 				var c: Color = p.get("col", Color(1.0, 0.88, 0.3, 1.0))
@@ -492,6 +528,77 @@ class FxCanvas extends Node2D:
 					var ang := float(k) * PI / 4.0
 					pts.append(pos + Vector2(cos(ang), sin(ang)) * rr)
 				draw_colored_polygon(pts, c)
+
+class AuraCanvas extends Node2D:
+	var aura_t := 0.0
+	var lv := 0
+	var center := Vector2(632.0, 382.0)
+	var ground_y := 468.0
+	var body_w := 140.0
+	var tint := Color(1.0, 0.82, 0.28)
+	var boost_t := 0.0
+
+	func _draw() -> void:
+		if lv <= 0 and boost_t <= 0.01:
+			return
+		if lv >= 2:
+			var rings := 1 + (1 if lv >= 8 else 0) + (1 if lv >= 16 else 0)
+			var base_r := minf(112.0, body_w * 0.48 + float(lv) * 0.85)
+			for r_i in rings:
+				var rr := base_r + float(r_i) * 12.0
+				var dir := 1.0 if r_i % 2 == 0 else -1.0
+				var rot := aura_t * (0.65 + float(r_i) * 0.22) * dir
+				var alpha := clampf((0.20 + 0.12 * float(lv) / 30.0) * (1.0 - float(r_i) * 0.16) + boost_t * 0.2, 0.0, 0.8)
+				draw_set_transform(Vector2(632.0, ground_y + 3.0), 0.0, Vector2(1.0, 0.24))
+				for seg in 6:
+					var a0 := rot + float(seg) * TAU / 6.0
+					draw_arc(Vector2.ZERO, rr, a0, a0 + 0.66, 14, Color(tint.r, tint.g, tint.b, alpha), 2.2 + float(lv) / 22.0, true)
+				draw_arc(Vector2.ZERO, rr * 0.85, 0.0, TAU, 48, Color(tint.r, tint.g, tint.b, alpha * 0.4), 1.4, true)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if lv >= 6:
+			var pulse := 0.88 + 0.12 * sin(aura_t * 2.2)
+			var halo_r := (54.0 + float(lv) * 2.5) * pulse
+			for g in 6:
+				var gr := halo_r * (1.0 - float(g) * 0.13)
+				var ga := 0.032 + float(lv) / 30.0 * 0.026
+				draw_circle(center, gr, Color(tint.r, tint.g, tint.b, ga))
+		if lv >= 12:
+			var ring_r := clampf(body_w * 0.52 + 16.0, 62.0, 126.0) + float(lv - 12) * 0.8
+			var a_h := clampf(0.30 + float(lv - 12) * 0.014 + boost_t * 0.2, 0.0, 0.78)
+			for seg in 8:
+				var a0 := aura_t * 0.55 + float(seg) * TAU / 8.0
+				draw_arc(center, ring_r, a0, a0 + 0.48, 12, Color(1.0, 0.86, 0.38, a_h), 2.8, true)
+			draw_arc(center, ring_r - 6.0, 0.0, TAU, 56, Color(1.0, 0.88, 0.45, a_h * 0.32), 1.5, true)
+			if lv >= 20:
+				for seg in 6:
+					var b0 := -aura_t * 0.75 + float(seg) * TAU / 6.0
+					draw_arc(center, ring_r + 14.0, b0, b0 + 0.56, 12, Color(tint.r, tint.g, tint.b, a_h * 0.85), 2.2, true)
+				for k in 12:
+					var ang := aura_t * 0.6 + float(k) * TAU / 12.0
+					var bp := center + Vector2(cos(ang), sin(ang)) * (ring_r + 14.0)
+					draw_circle(bp, 3.6, Color(1.0, 0.92, 0.55, 0.78))
+			if lv >= 26:
+				var rays := 16 if lv < 30 else 28
+				var spd := 0.22 if lv < 30 else 0.34
+				for k in rays:
+					var ra := aura_t * spd + float(k) * TAU / float(rays)
+					var flick := 0.65 + 0.35 * sin(aura_t * 3.0 + float(k) * 1.7)
+					var r_in := ring_r * 0.50
+					var r_out := ring_r * (1.40 + 0.18 * flick)
+					var half_w := 0.044 if k % 2 == 0 else 0.026
+					var p0 := center + Vector2(cos(ra - half_w), sin(ra - half_w)) * r_in
+					var p1 := center + Vector2(cos(ra), sin(ra)) * r_out
+					var p2 := center + Vector2(cos(ra + half_w), sin(ra + half_w)) * r_in
+					var col_r := Color(1.0, 0.85, 0.34, clampf(0.24 * flick + boost_t * 0.12, 0.0, 0.52))
+					draw_colored_polygon(PackedVector2Array([p0, p1, p2]), col_r)
+			if lv >= 30:
+				for k in 4:
+					var sa := aura_t * 0.5 + float(k) * PI * 0.5 + PI * 0.25
+					var sp := center + Vector2(cos(sa), sin(sa)) * (ring_r + 30.0)
+					var sz := 11.0 + 4.0 * sin(aura_t * 4.0 + float(k))
+					draw_line(sp - Vector2(sz, 0), sp + Vector2(sz, 0), Color(1.0, 0.96, 0.7, 0.88), 2.6, true)
+					draw_line(sp - Vector2(0, sz), sp + Vector2(0, sz), Color(1.0, 0.96, 0.7, 0.88), 2.6, true)
+					draw_circle(sp, 3.2, Color(1.0, 1.0, 0.92, 0.96))
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -508,6 +615,7 @@ func _ready() -> void:
 	_bank_shown = float(econ.bank)
 
 	_build_scene()
+	_tujian_load()
 
 	var args := OS.get_cmdline_user_args()
 	if "--capture" in args:
@@ -516,6 +624,9 @@ func _ready() -> void:
 	elif "--autotest" in args:
 		autotest_mode = true
 		call_deferred("_run_autotest")
+	elif "--photo31" in args:
+		capture_mode = true
+		call_deferred("_run_photo31")
 
 func _load_textures() -> void:
 	for row in INGOT_ART:
@@ -640,7 +751,9 @@ func _build_scene() -> void:
 		top_goal_icons.append(ic)
 	lbl_top_goal.visible = false
 
-	# 右上按钮：音效（930）、秘技（1024，解锁后出现）、玩法说明（1122）
+	# 右上按钮：百炼图鉴（830）、音效（926）、秘技（1024，解锁后出现）、玩法说明（1122）
+	tujian_btn_panel = add_panel(self, RECT_TUJIAN, Color(1.0, 0.95, 0.78), GOLD_BORDER, 12)
+	tujian_lbl_btn = add_lbl(tujian_btn_panel, Vector2.ZERO, tujian_btn_panel.size, "图鉴 P", 15, Color(0.62, 0.36, 0.04), true)
 	var sb_btn = add_panel(self, RECT_SOUND, PAPER, BORDER_SOFT, 12)
 	lbl_sound = add_lbl(sb_btn, Vector2.ZERO, sb_btn.size, "音效：开", 15, INK, true)
 	craft_btn_panel = add_panel(self, RECT_CRAFT, Color(1.0, 0.94, 0.76), GOLD_BORDER, 12)
@@ -715,6 +828,10 @@ func _build_scene() -> void:
 	)
 
 	# 胚子精灵（点它也能锤！）；每级独立完整立绘直接替换本体，orn_pool 保持隐藏不再叠加
+	# 宝物背后的灵气法阵/神光环层（在本体之下渲染，不遮挡立绘细节）
+	aura_layer = AuraCanvas.new()
+	add_child(aura_layer)
+
 	item_tex = add_tex(self, Vector2(640 - 104.3, 452 - 166.0), Vector2(210, 168), tex_ingots[0][0])
 	item_tex.material = item_mat
 	item_tex.pivot_offset = Vector2(104.3, 166.0)
@@ -925,7 +1042,7 @@ func _build_overlays() -> void:
 		rl.custom_minimum_size = Vector2.ZERO
 		rl.size = Vector2(708, 48)
 		help_rule_lbls.append(rl)
-	var foot_tip := add_lbl(hp, Vector2(16, 430), Vector2(748, 26), "快捷键：空格锻造 · S/回车收手 · Tab 锤势 · B 注额 · M 材料 · G 秘技 · T 自动", 13, INK_SOFT)
+	var foot_tip := add_lbl(hp, Vector2(16, 430), Vector2(748, 26), "快捷键：空格锻造 · S/回车收手 · Tab 锤势 · B 注额 · M 材料 · G 秘技 · P 图鉴", 13, INK_SOFT)
 	foot_tip.size = Vector2(748, 26)
 	var hcl_pos := HELP_CLOSE_R.position - HELP_PANEL_R.position
 	var hb2 := add_panel(hp, Rect2(hcl_pos.x, hcl_pos.y, HELP_CLOSE_R.size.x, HELP_CLOSE_R.size.y), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 14, false)
@@ -1022,6 +1139,7 @@ func _build_overlays() -> void:
 	add_lbl(wb1, Vector2.ZERO, wb1.size, "继续无尽赚钱", 22, Color(1, 1, 1), true)
 	var wb2 := add_panel(win_overlay, win_restart_rect, Color(1.0, 0.72, 0.2), GOLD_DARK, 16, false)
 	add_lbl(wb2, Vector2.ZERO, wb2.size, "再开一局", 22, Color(0.25, 0.15, 0.02), true)
+	_build_tujian_overlay()
 
 # ---------------- 输入入口（真实鼠标点击与测试共用同一函数） ----------------
 func _click_at(p: Vector2) -> void:
@@ -1036,6 +1154,9 @@ func _click_at(p: Vector2) -> void:
 		if HELP_CLOSE_R.has_point(p) or not HELP_PANEL_R.has_point(p):
 			help_open = false
 			help_overlay.visible = false
+		return
+	if tujian_open:
+		_click_tujian(p)
 		return
 	if mat_open:
 		if mat_close_panel.get_global_rect().has_point(p) or not MAT_PANEL_R.has_point(p):
@@ -1092,6 +1213,8 @@ func _click_at(p: Vector2) -> void:
 	elif RECT_HELP.has_point(p):
 		help_open = true
 		help_overlay.visible = true
+	elif RECT_TUJIAN.has_point(p):
+		_set_tujian(true)
 	elif RECT_CRAFT.has_point(p) and bool(econ.craft_unlocked):
 		craft_open = true
 		craft_overlay.visible = true
@@ -1146,6 +1269,7 @@ func _restart_run() -> void:
 	help_open = false; help_overlay.visible = false
 	mat_open = false; mat_overlay.visible = false
 	craft_open = false; craft_overlay.visible = false
+	tujian_open = false; tujian_overlay.visible = false
 	econ = Econ3.new(0)
 	_value_shown = float(econ.value)
 	_bank_shown = float(econ.bank)
@@ -1164,6 +1288,8 @@ func _key_press(key: int) -> void:
 			mat_open = false; mat_overlay.visible = false
 		elif craft_open:
 			craft_open = false; craft_overlay.visible = false
+		elif tujian_open:
+			_set_tujian(false)
 		elif econ.offer_open:
 			econ.close_relic_shop(true)
 			_sync_offer_overlay()
@@ -1189,6 +1315,19 @@ func _key_press(key: int) -> void:
 			var idx := int(key - KEY_1)
 			econ.buy_craft(String(CRAFT_ORDER[idx]))
 			_drain_events()
+		return
+	if tujian_open:
+		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_P]:
+			_set_tujian(false)
+		elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
+			tujian_tier = int(key - KEY_1)
+			_tujian_dirty_ui = true
+		elif key == KEY_LEFT:
+			tujian_tier = (tujian_tier + 4) % 5
+			_tujian_dirty_ui = true
+		elif key == KEY_RIGHT:
+			tujian_tier = (tujian_tier + 1) % 5
+			_tujian_dirty_ui = true
 		return
 	if key == KEY_H:
 		help_open = true
@@ -1225,6 +1364,8 @@ func _key_press(key: int) -> void:
 			econ.set_bet_mode((int(econ.bet_mode) + 1) % 3)
 		KEY_T:
 			econ.toggle_auto()
+		KEY_P:
+			_set_tujian(true)
 	_drain_events()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1233,7 +1374,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			_click_at(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			if not help_open and not mat_open and not craft_open and not econ.offer_open and not win_overlay.visible:
+			if not _modal_any_open():
 				econ.toggle_stance()
 				_press_feedback("stance")
 				_drain_events()
@@ -1273,13 +1414,19 @@ func _handle_event(ev: Dictionary) -> void:
 			match outc:
 				"up":
 					sfx.play_tier_strike(t_idx, "up")
-					_spawn_sparks(12, fx["star"], fx["star2"])
-					_spawn_stars(5, fx["star"])
+					var lvu := clampi(int(econ.level), 0, 30)
+					_spawn_sparks(12 + int(lvu * 0.45), fx["star"], fx["star2"])
+					_spawn_stars(5 + int(lvu / 6), fx["star"])
+					if lvu >= 15 and lvu % 5 == 0:
+						_stage_ring_t = 0.52
 					_spawn_float(Vector2(640, 300), "升 1 级 · 值 %s" % _fmt_money(val), fx["label"], 25)
 				"great":
 					sfx.play_tier_strike(t_idx, "great")
-					_spawn_sparks(26, fx["star"], fx["star2"])
-					_spawn_stars(14, fx["star"])
+					var lvg := clampi(int(econ.level), 0, 30)
+					_spawn_sparks(26 + int(lvg * 0.55), fx["star"], fx["star2"])
+					_spawn_stars(14 + int(lvg / 4), fx["star"])
+					if lvg >= 10:
+						_stage_ring_t = maxf(_stage_ring_t, 0.46)
 					_spawn_float(Vector2(640, 300), "大暴击 +2！值 %s" % _fmt_money(val), fx["label"], 27)
 					_shake = 8.0
 				"hold":
@@ -1416,7 +1563,7 @@ func _sync_offer_overlay() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	var modal_pause: bool = help_open or mat_open or craft_open
+	var modal_pause: bool = help_open or mat_open or craft_open or tujian_open
 	if not capture_freeze and not modal_pause:
 		econ.tick(delta)
 		_drain_events()
@@ -1489,11 +1636,21 @@ func _step_fx(dt: float) -> void:
 			if float(p["age"]) >= float(p["life"]):
 				particles.remove_at(i)
 				continue
-			var v: Vector2 = p["vel"]
-			v.y += 620.0 * dt
-			p["vel"] = v
-			p["pos"] = (p["pos"] as Vector2) + v * dt
-			p["alpha"] = 1.0 - float(p["age"]) / float(p["life"])
+			if String(p["kind"]) == "mote":
+				p["age"] = float(p["age"]) + dt
+				if float(p["age"]) >= float(p["life"]):
+					particles.remove_at(i)
+					continue
+				var mv: Vector2 = p["vel"]
+				var sway := sin(float(p["age"]) * 4.5 + float(i)) * 14.0
+				p["pos"] = (p["pos"] as Vector2) + Vector2(mv.x + sway, mv.y) * dt
+				p["alpha"] = clampf(1.0 - float(p["age"]) / float(p["life"]), 0.0, 1.0)
+			else:
+				var v: Vector2 = p["vel"]
+				v.y += 620.0 * dt
+				p["vel"] = v
+				p["pos"] = (p["pos"] as Vector2) + v * dt
+				p["alpha"] = 1.0 - float(p["age"]) / float(p["life"])
 	fx_layer.set("particles", particles)
 	fx_layer.queue_redraw()
 
@@ -1558,6 +1715,7 @@ func _step_visuals(dt: float) -> void:
 	if econ.on_table:
 		var t_idx: int = clampi(int(econ.sel_tier), 0, 4)
 		var lv_now: int = clampi(int(econ.level), 0, 30)
+		_tujian_record(t_idx, lv_now)
 		var st_now: int = _stage_for_level(lv_now)
 		if t_idx != _last_tier or lv_now != _last_indep_lv:
 			if st_now != _last_form_stage and _last_form_stage >= 0 and st_now > _last_form_stage and t_idx == _last_tier:
@@ -1597,14 +1755,34 @@ func _step_visuals(dt: float) -> void:
 		_stage_ring_t = maxf(0.0, _stage_ring_t - dt)
 		_orbit_t += dt
 		_royal_time += dt
-		_royal_flow_val = move_toward(_royal_flow_val, (1.0 if st_now == 4 else 0.0), dt * 2.5)
+		var flow_target := clampf((float(lv_now) - 17.0) / 13.0, 0.0, 1.0)
+		_royal_flow_val = move_toward(_royal_flow_val, flow_target, dt * 1.8)
+		_aura_t += dt
+		if aura_layer != null:
+			aura_layer.set("aura_t", _aura_t)
+			aura_layer.set("lv", lv_now)
+			aura_layer.set("body_w", float(INGOT_BODY_W[clampi(t_idx * 31 + lv_now, 0, 154)]))
+			var h_est := 112.0 + float(lv_now) * (208.0 - 112.0) / 30.0
+			aura_layer.set("center", Vector2(INGOT_CX, INGOT_GROUND_Y - h_est * 0.52))
+			aura_layer.set("tint", (TIER_FX[t_idx]["star2"] as Color).lerp(GOLD, 0.35))
+			aura_layer.set("boost_t", clampf(_polish_sweep_t / 0.40, 0.0, 1.0))
+			aura_layer.visible = body_vis and not _modal_any_open()
+			if aura_layer.visible:
+				aura_layer.queue_redraw()
+		if lv_now >= 8 and body_vis and not _modal_any_open() and particles.size() < 200:
+			_mote_spawn_t += dt * ((float(lv_now) - 7.0) * 0.55)
+			while _mote_spawn_t >= 1.0:
+				_mote_spawn_t -= 1.0
+				_spawn_mote(t_idx)
+		else:
+			_mote_spawn_t = minf(_mote_spawn_t, 1.0)
 		if item_mat != null:
 			item_mat.set_shader_parameter("u_time", _royal_time)
 			item_mat.set_shader_parameter("u_royal_flow", _royal_flow_val)
 			var tex_obj: Texture2D = item_tex.texture
 			if tex_obj != null and tex_obj.get_width() > 0:
 				item_mat.set_shader_parameter("u_texel_size", Vector2(1.0 / float(tex_obj.get_width()), 1.0 / float(tex_obj.get_height())))
-			item_mat.set_shader_parameter("u_glow_strength", clampf(float(lv_now) / 11.0, 0.0, 1.0) * 0.85)
+			item_mat.set_shader_parameter("u_glow_strength", clampf(float(lv_now) / 14.0, 0.0, 1.0) * (0.40 + 0.75 * float(lv_now) / 30.0))
 			item_mat.set_shader_parameter("u_glow_radius", 2.0 + minf(float(lv_now), 30.0) * 0.20)
 			item_mat.set_shader_parameter("u_glow_color", (TIER_FX[t_idx]["star"] as Color).lerp(Color(1.0, 0.82, 0.3), 0.45))
 			item_mat.set_shader_parameter("u_warmth", clampf(float(lv_now) * 0.05, 0.0, 1.0))
@@ -1613,6 +1791,15 @@ func _step_visuals(dt: float) -> void:
 				var prog := clampf(1.0 - _polish_sweep_t / 0.36, 0.0, 1.0)
 				item_mat.set_shader_parameter("u_sweep_pos", lerpf(-0.2, 1.75, prog))
 				item_mat.set_shader_parameter("u_sweep_alpha", sin(PI * prog) * 0.95)
+			elif lv_now >= 14:
+				# lv14+ 自动周期鎏金流光扫过宝身，等级越高扫得越亮
+				var cyc := fmod(_royal_time * 0.30, 1.0)
+				if cyc < 0.34:
+					var aprog := cyc / 0.34
+					item_mat.set_shader_parameter("u_sweep_pos", lerpf(-0.2, 1.75, aprog))
+					item_mat.set_shader_parameter("u_sweep_alpha", sin(PI * aprog) * (0.30 + 0.38 * float(lv_now - 14) / 16.0))
+				else:
+					item_mat.set_shader_parameter("u_sweep_alpha", 0.0)
 			else:
 				item_mat.set_shader_parameter("u_sweep_alpha", 0.0)
 		fx_layer.set("orbit_count", mini(8, lv_now / 4))
@@ -1693,6 +1880,8 @@ func _step_visuals(dt: float) -> void:
 		_prev_frame_level = 0
 		if shadow_layer != null:
 			shadow_layer.visible = false
+		if aura_layer != null:
+			aura_layer.visible = false
 		_polish_sweep_t = 0.0
 		_stage_ring_t = 0.0
 		_royal_flow_val = 0.0
@@ -1715,7 +1904,7 @@ func _step_visuals(dt: float) -> void:
 
 
 func _modal_any_open() -> bool:
-	return help_open or mat_open or craft_open or bool(econ.offer_open) or bool(win_overlay.visible)
+	return help_open or mat_open or craft_open or tujian_open or bool(econ.offer_open) or bool(win_overlay.visible)
 
 
 func _body_rect_local(t_idx: int, st: int) -> Rect2:
@@ -1788,6 +1977,10 @@ func _refresh_ui() -> void:
 
 	lbl_sound.text = "音效：关" if sfx.muted else "音效：开"
 	craft_btn_panel.visible = bool(econ.craft_unlocked) and not _modal_any_open()
+	if tujian_btn_panel != null:
+		tujian_btn_panel.visible = not _modal_any_open()
+		tujian_lbl_btn.text = "宗师图鉴" if tujian_all_claimed else "图鉴 P"
+		_apply_btn_motion(tujian_btn_panel, RECT_TUJIAN, "tujian", "top")
 
 	# 决策板
 	if econ.on_table:
@@ -1918,6 +2111,7 @@ func _refresh_ui() -> void:
 	offer_overlay.visible = bool(econ.offer_open)
 	_sync_offer_overlay()
 	_sync_modal_labels()
+	_sync_tujian()
 
 
 func _sync_modal_labels() -> void:
@@ -2012,6 +2206,8 @@ func _bottom_line() -> String:
 				return String(Econ3.TREASURES[i + off]["name"]) + "：" + String(Econ3.TREASURES[i + off]["perk"])
 		if econ.auto_unlocked and (RECT_AUTO_SWITCH.has_point(mp) or RECT_AUTO_TARGET.has_point(mp)):
 			return "自动锻打：小锤替你连砸，到设定等级或高碎率自动收手（快捷键 T）。"
+	if RECT_TUJIAN.has_point(mp):
+		return "百炼图鉴（P）：5 卷 x 31 件宝物收集册，点亮自动存档，集齐一卷领文钱豪赏！"
 	if bool(econ.craft_unlocked) and RECT_CRAFT.has_point(mp):
 		return "工坊秘技（G）：永久升级抢火、降碎、控温、回炉四大手艺。"
 	if econ.in_frenzy():
@@ -2405,8 +2601,81 @@ func _run_autotest() -> void:
 	_drain_events()
 	_scene_check(int(econ.level) > lv_sp, "按空格键触发锻造升级")
 
+	# 12. 百炼图鉴（收集/剪影/卷签/豪赏不重复发）与分级特效递进
+	_set_tujian(false)
+	tujian_masks = [0, 0, 0, 0, 0]
+	tujian_claimed = [false, false, false, false, false]
+	tujian_all_claimed = false
+	_refresh_ui()
+	_scene_check(tujian_btn_panel.visible and not RECT_TUJIAN.intersects(RECT_SOUND) and not RECT_TUJIAN.intersects(RECT_CRAFT) and not RECT_TUJIAN.intersects(RECT_HELP) and not RECT_TUJIAN.intersects(Rect2(496, 36, 266, 44)), "图鉴顶栏按钮常驻显示且与音效/秘技/说明/顶部目标图标互不重叠")
+	_key_press(KEY_P)
+	_scene_check(tujian_open and tujian_overlay.visible, "按 P 键打开百炼图鉴弹窗")
+	_key_press(KEY_5)
+	_scene_check(tujian_tier == 4, "图鉴内按数字键 5 切到翡翠卷")
+	_key_press(KEY_RIGHT)
+	_scene_check(tujian_tier == 0, "图鉴内按右方向键循环切回第 1 卷")
+	_check_labels_inside([tujian_lbl_total, tujian_lbl_hint, tujian_lbl_sub], tujian_panel_node, "图鉴总数/副标题/底部提示标签均在面板内部")
+	_scene_check(TUJIAN_PANEL_R.encloses((tujian_card_panels[30] as Panel).get_global_rect()) and TUJIAN_PANEL_R.encloses((tujian_tab_panels[4] as Panel).get_global_rect()), "图鉴第31张卡与第5卷签均完整落在面板内")
+	_key_press(KEY_ESCAPE)
+	_scene_check(not tujian_open and not tujian_overlay.visible, "Esc 关闭图鉴弹窗")
+
+	# 点亮与剪影显示精确对应
+	tujian_tier = 0
+	_set_tujian(true)
+	tujian_tier = 0
+	tujian_masks[0] = 0
+	_tujian_dirty_ui = true
+	_tujian_record(0, 5)
+	_tujian_dirty_ui = true
+	_sync_tujian()
+	_scene_check(String((tujian_card_nm_lbls[5] as Label).text) == String(LEVEL_NAMES[5]) and (tujian_card_icons[5] as TextureRect).modulate.r > 0.99 and String((tujian_card_nm_lbls[4] as Label).text) == "？？？" and (tujian_card_icons[4] as TextureRect).modulate.r < 0.3, "已点亮的等级显示立绘原名，未点亮的等级只显示暗影剪影与问号")
+
+	# 集齐一卷豪赏只发一次
+	tujian_masks[0] = (1 << 31) - 1 - (1 << 30)
+	tujian_claimed[0] = false
+	econ.bank = 123456.0
+	var tj_bank0 := float(econ.bank)
+	_tujian_record(0, 30)
+	var tj_bank1 := float(econ.bank)
+	_tujian_record(0, 30)
+	_scene_check(bool(tujian_claimed[0]) and tj_bank1 - tj_bank0 >= 5999.0 and absf(float(econ.bank) - tj_bank1) < 0.01, "集齐单卷自动发放一次性文钱豪赏且不重复发放")
+	_set_tujian(false)
+
+	# 台面上真实锻造等级自动点亮
+	tujian_masks = [0, 0, 0, 0, 0]
+	_ensure_test_pot()
+	econ.sel_tier = 0
+	econ.level = 3
+	econ._sync_value()
+	_step_visuals(0.016)
+	_scene_check((int(tujian_masks[0]) & (1 << 3)) != 0 and (int(tujian_masks[0]) & (1 << 2)) == 0, "台面上器物所在等级自动点亮对应图鉴位、未到过等级不点亮")
+
+	# 分级特效随等级加强：lv30 流光与光环强于 lv2
+	econ.level = 2
+	econ._sync_value()
+	_royal_flow_val = 0.0
+	for _i in 6:
+		_step_visuals(0.1)
+	var tj_flow_low := _royal_flow_val
+	econ.level = 30
+	econ._sync_value()
+	for _i in 10:
+		_step_visuals(0.1)
+	_scene_check(tj_flow_low < 0.01 and _royal_flow_val > 0.95 and int(aura_layer.get("lv")) == 30, "满级流金光纹与背部天光层激活且远强于低等级")
+
+	# 高等级大暴击触发冲击环与更多火星
+	econ.level = 20
+	econ._sync_value()
+	econ.swing_t = 0.0
+	_stage_ring_t = 0.0
+	econ.force_queue.append("great")
+	econ.request_strike()
+	econ.tick(0.5)
+	_drain_events()
+	_scene_check(_stage_ring_t > 0.0, "高等级大暴击触发扩散冲击环特效")
+
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
-	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 44 else 1)
+	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 60 else 1)
 
 
 func _save_shot(filename: String) -> void:
@@ -2585,5 +2854,392 @@ func _run_capture() -> void:
 	await _wait_frames(3)
 	await _save_shot("v5_12_game_won.png")
 
+	# 11. 百炼图鉴弹窗（部分点亮 + 剪影对比 + 卷签 + 豪赏卡）
+	win_overlay.visible = false
+	tujian_masks = [(1 << 13) - 1, (1 << 7) - 1, (1 << 21) - 1, (1 << 4) - 1, 1]
+	tujian_claimed = [false, false, false, false, false]
+	_set_tujian(true)
+	tujian_tier = 2
+	_tujian_dirty_ui = true
+	await _wait_frames(3)
+	await _save_shot("v5_13_tujian_modal.png")
+	_set_tujian(false)
+
+	# 12. 高等级华丽特效实拍：lv28 星珠神环流光 与 lv30 至尊天耀
+	capture_freeze = true
+	econ.sel_tier = 4
+	econ.on_table = true
+	econ.stake = float(econ.raw_stake_for(4))
+	econ.level = 28
+	econ._sync_value()
+	_value_shown = float(econ.value)
+	_last_tier = -1
+	_last_indep_lv = -1
+	_last_form_stage = _stage_for_level(28)
+	_royal_flow_val = clampf((28.0 - 17.0) / 13.0, 0.0, 1.0)
+	_item_pop = 1.0
+	_item_squash = 0.0
+	_aura_t = 1.85
+	_toast_t = 0.0
+	particles.clear()
+	_seed_capture_motes(4, 22)
+	await _wait_frames(3)
+	_item_pop = 1.0
+	await _save_shot("v5_14_vfx_plus28.png")
+
+	econ.level = 30
+	econ._sync_value()
+	_value_shown = float(econ.value)
+	_royal_flow_val = 1.0
+	_aura_t = 2.35
+	particles.clear()
+	_seed_capture_motes(4, 30)
+	await _wait_frames(3)
+	_item_pop = 1.0
+	if item_mat != null:
+		item_mat.set_shader_parameter("u_royal_flow", 1.0)
+	await _save_shot("v5_15_vfx_plus30_royal.png")
+
 	print("CAPTURE2_DONE")
 	get_tree().quit(0)
+
+
+# ---------------- 31 件宝物统一条件实拍（用于检验低→高递进） ----------------
+func _run_photo31() -> void:
+	econ = Econ3.new(20261229)
+	_clear_floats()
+	econ.drain_events()
+	capture_freeze = true
+	help_open = false
+	mat_open = false
+	craft_open = false
+	win_shown = false
+	win_overlay.visible = false
+	econ.stance_unlocked = false
+	econ.stake_unlocked = false
+	econ.refine_unlocked = false
+	econ.craft_unlocked = false
+	econ.frenzy_unlocked = false
+	econ.tickets_unlocked = false
+	econ.treasure_unlocked = false
+	econ.auto_unlocked = false
+	econ.cashout_count = 0
+	econ.tier_unlocked = [true, true, true, true, false]
+	econ.tier_rank = [0, 0, 0, 0, 0]
+	econ.sel_tier = 2
+	econ.next_tier = 2
+	econ.start_pot()
+	econ.on_table = true
+	var dir_p := ProjectSettings.globalize_path("res://artifacts_v2/photo31")
+	DirAccess.make_dir_recursive_absolute(dir_p)
+	await _wait_frames(3)
+	for lv in range(31):
+		econ.sel_tier = 2
+		econ.stake = float(econ.raw_stake_for(2))
+		econ.level = lv
+		econ.extra_mult = 1.0
+		econ.strikes_in_pot = 0
+		econ.swing_t = 0.0
+		econ._sync_value()
+		_value_shown = float(econ.value)
+		_bank_shown = float(econ.bank)
+		_item_squash = 0.0
+		_hammer_hold = 0.0
+		_hammer_rebound = 0.0
+		_hit_flash_t = 0.0
+		_polish_sweep_t = 0.0
+		_stage_ring_t = 0.0
+		_royal_flow_val = 0.0
+		_toast_t = 0.0
+		_toast_text = ""
+		particles.clear()
+		_last_tier = -1
+		_last_indep_lv = -1
+		_last_form_stage = _stage_for_level(lv)
+		_cur_head_pos = Vector2(858.0, 286.0)
+		_cur_angle = deg_to_rad(-26.0)
+		await _wait_frames(3)
+		_item_pop = 1.0
+		await _wait_frames(2)
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		var crop := img.get_region(Rect2i(286, 88, 708, 420))
+		var path := dir_p + ("/m2_lv%02d.png" % lv)
+		crop.save_png(path)
+		print("PHOTO31_SAVED lv=%d label=%s" % [lv, _ingot_label(2, lv)])
+	print("PHOTO31_DONE")
+	get_tree().quit(0)
+
+
+# ---------------- 分级特效粒子与百炼图鉴 ----------------
+func _spawn_mote(t_idx: int) -> void:
+	var col: Color = ((TIER_FX[clampi(t_idx, 0, 4)]["star2"] as Color).lerp(GOLD, 0.35))
+	particles.append({
+		"kind": "mote",
+		"pos": Vector2(INGOT_CX + randf_range(-85.0, 85.0), INGOT_GROUND_Y - randf_range(4.0, 50.0)),
+		"vel": Vector2(randf_range(-10.0, 10.0), randf_range(-58.0, -28.0)),
+		"age": 0.0,
+		"life": randf_range(1.5, 2.7),
+		"col": col,
+		"size": randf_range(2.2, 3.8),
+		"alpha": 1.0,
+	})
+
+
+func _seed_capture_motes(t_idx: int, n: int) -> void:
+	for i in n:
+		_spawn_mote(t_idx)
+		particles[particles.size() - 1]["pos"] = Vector2(INGOT_CX + randf_range(-120.0, 120.0), INGOT_GROUND_Y - randf_range(30.0, 185.0))
+		particles[particles.size() - 1]["alpha"] = randf_range(0.55, 0.95)
+
+
+func _tujian_is_test_env() -> bool:
+	var ua := OS.get_cmdline_user_args()
+	return ("--autotest" in ua) or ("--capture" in ua) or ("--photo31" in ua)
+
+
+func _tujian_save() -> void:
+	if _tujian_is_test_env():
+		return
+	var cfg := ConfigFile.new()
+	for t in 5:
+		cfg.set_value("tujian", "m%d" % t, int(tujian_masks[t]))
+		cfg.set_value("tujian", "c%d" % t, bool(tujian_claimed[t]))
+	cfg.set_value("tujian", "all_bonus", bool(tujian_all_claimed))
+	cfg.save("user://gunlu_tujian.cfg")
+
+
+func _tujian_load() -> void:
+	if _tujian_is_test_env():
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load("user://gunlu_tujian.cfg") != OK:
+		return
+	for t in 5:
+		tujian_masks[t] = maxi(0, int(cfg.get_value("tujian", "m%d" % t, 0))) & ((1 << 31) - 1)
+		tujian_claimed[t] = bool(cfg.get_value("tujian", "c%d" % t, false))
+	tujian_all_claimed = bool(cfg.get_value("tujian", "all_bonus", false))
+
+
+func _tujian_vol_bonus(t: int) -> float:
+	return float(Econ3.TIER_COST[clampi(t, 0, 4)]) * 120.0
+
+
+func _tujian_mask_count(mask: int) -> int:
+	var m := int(mask)
+	var c := 0
+	for i in 31:
+		if (m & (1 << i)) != 0:
+			c += 1
+	return c
+
+
+func _tujian_total_count() -> int:
+	var s := 0
+	for t in 5:
+		s += _tujian_mask_count(int(tujian_masks[t]))
+	return s
+
+
+func _tujian_all_volumes_done() -> bool:
+	for t in 5:
+		if _tujian_mask_count(int(tujian_masks[t])) < 31:
+			return false
+	return true
+
+
+func _tujian_record(t_idx: int, lv: int) -> void:
+	var t := clampi(t_idx, 0, 4)
+	var l := clampi(lv, 0, 30)
+	var bit := 1 << l
+	if (int(tujian_masks[t]) & bit) != 0:
+		return
+	tujian_masks[t] = int(tujian_masks[t]) | bit
+	_tujian_dirty_ui = true
+	var need_save := true
+	# 单卷集齐豪赏：该料中注胚价 x120 文（纯一次性钱袋奖励，不改动任何概率与曲线）
+	if _tujian_mask_count(int(tujian_masks[t])) >= 31 and not bool(tujian_claimed[t]):
+		tujian_claimed[t] = true
+		var bonus := _tujian_vol_bonus(t)
+		econ.bank = minf(Econ3.MAX_CAP, float(econ.bank) + bonus)
+		sfx.play_fanfare()
+		_spawn_stars(40, GOLD)
+		_stage_ring_t = 0.52
+		_tujian_banner = "恭贺集齐【%s卷】！集齐豪赏 +%s 文已落袋！" % [String(Econ3.TIER_NAMES[t]), _fmt_money(bonus)]
+		_toast_text = _tujian_banner
+		_toast_t = 4.5
+	# 全 5 卷 155 件大圆满宗师赏（一次性）
+	if not tujian_all_claimed and _tujian_all_volumes_done():
+		tujian_all_claimed = true
+		var grand := float(Econ3.TIER_COST[4]) * 600.0
+		econ.bank = minf(Econ3.MAX_CAP, float(econ.bank) + grand)
+		sfx.play_fanfare()
+		sfx.play_cash()
+		_spawn_stars(80, GOLD)
+		_stage_ring_t = 0.52
+		_tujian_banner = "万世宗师！全 155 件宝物大圆满，宗师豪赏 +%s 文！" % _fmt_money(grand)
+		_toast_text = _tujian_banner
+		_toast_t = 6.0
+	if need_save:
+		_tujian_save()
+
+
+func _set_tujian(open_now: bool) -> void:
+	if open_now:
+		if bool(econ.offer_open) or bool(win_overlay.visible):
+			return
+		help_open = false
+		help_overlay.visible = false
+		mat_open = false
+		mat_overlay.visible = false
+		craft_open = false
+		craft_overlay.visible = false
+		tujian_tier = clampi(int(econ.sel_tier), 0, 4)
+		tujian_open = true
+		tujian_overlay.visible = true
+		_tujian_dirty_ui = true
+		_press_feedback("tujian")
+	else:
+		tujian_open = false
+		if tujian_overlay != null:
+			tujian_overlay.visible = false
+
+
+func _click_tujian(p: Vector2) -> void:
+	var close_global := Rect2(TUJIAN_PANEL_R.position + TUJIAN_CLOSE_LOCAL_R.position, TUJIAN_CLOSE_LOCAL_R.size)
+	if not TUJIAN_PANEL_R.has_point(p) or close_global.has_point(p):
+		_set_tujian(false)
+		return
+	for t in 5:
+		if t < tujian_tab_rects.size() and (tujian_tab_rects[t] as Rect2).has_point(p):
+			tujian_tier = t
+			_tujian_dirty_ui = true
+			_tujian_banner = ""
+			_press_feedback("tujian_tab")
+			return
+
+
+func _build_tujian_overlay() -> void:
+	tujian_overlay = Control.new()
+	tujian_overlay.position = Vector2.ZERO
+	tujian_overlay.size = Vector2(1280, 720)
+	tujian_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tujian_overlay.visible = false
+	add_child(tujian_overlay)
+	var tv := ColorRect.new()
+	tv.position = Vector2.ZERO
+	tv.size = Vector2(1280, 720)
+	tv.color = Color(0.05, 0.17, 0.13, 0.58)
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tujian_overlay.add_child(tv)
+
+	var tp := add_panel(tujian_overlay, TUJIAN_PANEL_R, PAPER, GOLD_BORDER, 26)
+	tujian_panel_node = tp
+	add_lbl(tp, Vector2(28, 12), Vector2(420, 38), "百 炼 图 鉴", 28, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	tujian_lbl_sub = add_lbl(tp, Vector2(28, 48), Vector2(820, 22), "", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+	tujian_lbl_total = add_lbl(tp, Vector2(760, 14), Vector2(156, 34), "已点亮 0/155", 15, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	var tcb := add_panel(tp, TUJIAN_CLOSE_LOCAL_R, Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 12, false)
+	add_lbl(tcb, Vector2.ZERO, tcb.size, "关闭 Esc", 14, Color(1, 1, 1), true)
+
+	tujian_tab_panels.clear()
+	tujian_tab_lbls.clear()
+	tujian_tab_rects.clear()
+	for t in 5:
+		var tpos := Vector2(34 + t * 205, 80)
+		var tsz := Vector2(193, 40)
+		var tabp := add_panel(tp, Rect2(tpos, tsz), PAPER_WARM, BORDER_SOFT, 12, false)
+		var tl := add_lbl(tabp, Vector2.ZERO, tsz, "", 15, INK, true)
+		tujian_tab_panels.append(tabp)
+		tujian_tab_lbls.append(tl)
+		tujian_tab_rects.append(Rect2(TUJIAN_PANEL_R.position + tpos, tsz))
+
+	tujian_card_panels.clear()
+	tujian_card_icons.clear()
+	tujian_card_nm_lbls.clear()
+	tujian_card_ck_lbls.clear()
+	tujian_card_rects.clear()
+	tujian_reward_lbls.clear()
+
+	for i in 32:
+		var col := i % 8
+		var row := int(i / 8)
+		var cpos := Vector2(34 + col * 128, 130 + row * 110)
+		var csz := Vector2(118, 104)
+		if i < 31:
+			var cp := add_panel(tp, Rect2(cpos, csz), PAPER_WARM, BORDER_SOFT, 12, false)
+			tujian_card_panels.append(cp)
+			var lvl := add_lbl(cp, Vector2(6, 3), Vector2(42, 20), "+%d" % i, 12, INK_SOFT, true, HORIZONTAL_ALIGNMENT_LEFT)
+			var ckl := add_lbl(cp, Vector2(94, 3), Vector2(20, 20), "", 12, GREEN, true)
+			var ic := add_tex(cp, Vector2(9, 20), Vector2(100, 58), tex_ingots[0][i])
+			var nm := add_lbl(cp, Vector2(2, 80), Vector2(114, 22), "", 12, INK, true)
+			lvl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tujian_card_nm_lbls.append(nm)
+			tujian_card_ck_lbls.append(ckl)
+			tujian_card_icons.append(ic)
+			tujian_card_rects.append(Rect2(TUJIAN_PANEL_R.position + cpos, csz))
+		else:
+			# 第 32 格：本卷集齐豪赏说明卡
+			var rp := add_panel(tp, Rect2(cpos, csz), Color(1.0, 0.93, 0.70), GOLD_BORDER, 12, false)
+			add_tex(rp, Vector2(41, 3), Vector2(36, 32), tex_icons["star_badge"])
+			var r1 := add_lbl(rp, Vector2(2, 35), Vector2(114, 20), "本卷豪赏", 12, GOLD_DARK, true)
+			var r2 := add_lbl(rp, Vector2(2, 55), Vector2(114, 20), "", 12, INK, true)
+			var r3 := add_lbl(rp, Vector2(2, 76), Vector2(114, 22), "", 11, INK_SOFT, false)
+			tujian_reward_lbls.append(r1)
+			tujian_reward_lbls.append(r2)
+			tujian_reward_lbls.append(r3)
+
+	tujian_lbl_hint = add_lbl(tp, Vector2(32, 572), Vector2(1016, 30), "", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+func _sync_tujian() -> void:
+	if tujian_overlay == null:
+		return
+	tujian_overlay.visible = tujian_open
+	if not tujian_open:
+		return
+
+	if _tujian_dirty_ui:
+		tujian_lbl_total.text = "已点亮 %d/155" % _tujian_total_count()
+		var sub_default := "打出来过的器物自动点亮立绘并永久记录 · 未点亮的只留剪影 · 集齐一卷豪赏胚价 x120 文"
+		tujian_lbl_sub.text = _tujian_banner if _tujian_banner != "" else sub_default
+		tujian_lbl_sub.add_theme_color_override("font_color", GREEN.darkened(0.15) if _tujian_banner != "" else INK_SOFT)
+		for t in 5:
+			var cnt := _tujian_mask_count(int(tujian_masks[t]))
+			(tujian_tab_lbls[t] as Label).text = "%s %d/31" % [String(Econ3.TIER_NAMES[t]), cnt]
+			var sel := (t == tujian_tier)
+			(tujian_tab_panels[t] as Panel).add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.91, 0.64) if sel else PAPER_WARM, TIER_FX[t]["ring"] if sel else (GOLD_BORDER if cnt >= 31 else BORDER_SOFT), 3 if sel else 2, 12, false))
+
+		var cur_t := clampi(tujian_tier, 0, 4)
+		var mask := int(tujian_masks[cur_t])
+		for i in 31:
+			var seen := (mask & (1 << i)) != 0
+			var ic: TextureRect = tujian_card_icons[i]
+			ic.texture = tex_ingots[cur_t][i]
+			ic.modulate = Color(1, 1, 1, 1) if seen else Color(0.15, 0.20, 0.18, 0.82)
+			(tujian_card_nm_lbls[i] as Label).text = String(LEVEL_NAMES[i]) if seen else "？？？"
+			(tujian_card_nm_lbls[i] as Label).add_theme_color_override("font_color", INK if seen else INK_SOFT)
+			(tujian_card_ck_lbls[i] as Label).text = "✓" if seen else ""
+			(tujian_card_panels[i] as Panel).add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.965, 0.88) if seen else Color(0.91, 0.90, 0.86), TIER_FX[cur_t]["ring"] if seen else BORDER_SOFT, 2 if seen else 1, 12, false))
+
+		var vol_full := _tujian_mask_count(mask) >= 31
+		(tujian_reward_lbls[1] as Label).text = "+%s 文" % _fmt_money(_tujian_vol_bonus(cur_t))
+		_fit_font(tujian_reward_lbls[1], "+%s 文" % _fmt_money(_tujian_vol_bonus(cur_t)), 12, 10)
+		(tujian_reward_lbls[2] as Label).text = "已达成领取 ✓" if bool(tujian_claimed[cur_t]) else ("全点亮即发！" if not vol_full else "已达成 ✓")
+		(tujian_reward_lbls[2] as Label).add_theme_color_override("font_color", GREEN.darkened(0.15) if bool(tujian_claimed[cur_t]) else INK_SOFT)
+		_tujian_dirty_ui = false
+
+	# 悬浮卡片提示（实时更新，不开弹窗也能当通关收集清单看）
+	var mp := get_viewport().get_mouse_position()
+	var hint_txt := "打出来过的宝物自动点亮入册并永久保存 · 点卷签或按 1~5 换卷（←/→ 也可） · Esc / P 关闭"
+	var cur_t := clampi(tujian_tier, 0, 4)
+	for i in 31:
+		if i < tujian_card_rects.size() and (tujian_card_rects[i] as Rect2).has_point(mp):
+			var seen := (int(tujian_masks[cur_t]) & (1 << i)) != 0
+			if seen:
+				hint_txt = "+%d %s 已点亮收录 ✓（%s）" % [i, _ingot_label(cur_t, i), String(Econ3.TIER_NAMES[cur_t])]
+			else:
+				hint_txt = "未点亮目标：用【%s】锻造至 +%d 即可点亮「%s」（%s）" % [String(Econ3.TIER_NAMES[cur_t]), i, String(LEVEL_NAMES[i]), _fmt_money(float(Econ3.TIER_COST[cur_t]) * 120.0) + " 集齐豪赏等你拿"]
+			break
+	if tujian_lbl_hint.text != hint_txt:
+		tujian_lbl_hint.text = hint_txt
+
