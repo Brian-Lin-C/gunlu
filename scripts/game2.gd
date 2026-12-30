@@ -208,16 +208,17 @@ const RECT_CRAFT := Rect2(1024, 22, 88, 42)
 const RECT_HELP := Rect2(1122, 22, 104, 42)
 
 # 底部胶囊（锤势 / 注额 / 材料库）
-const RECT_STANCE := Rect2(292, 604, 182, 38)
-const RECT_STAKE_PILL := Rect2(482, 604, 262, 38)
-const RECT_MAT := Rect2(752, 604, 236, 38)
+const RECT_STANCE := Rect2(292, 644, 182, 38)
+const RECT_STAKE_PILL := Rect2(482, 644, 262, 38)
+const RECT_MAT := Rect2(752, 644, 236, 38)
+const BOTTOM_PILL_R := Rect2(286, 600, 708, 36)  # 提示牌上移到大按钮正下方（与功能小胶囊对调，离开窗口底边）
 
 # 弹窗面板全局矩形与按钮矩形（全部在面板内，子 Label 用面板内局部坐标）
 const HELP_PANEL_R := Rect2(250, 84, 780, 552)
 const HELP_CLOSE_L := Vector2(290, 474)
 const HELP_CLOSE_R := Rect2(540, 558, 200, 52)
 const HELP_REPLAY_TUT_R := Rect2(292, 558, 210, 44)
-const TUT_PANEL_R := Rect2(286, 646, 708, 64)
+const TUT_PANEL_R := Rect2(286, 600, 708, 74)  # 引导提示卡与日常提示牌左上角对齐（y=600，避免位置跳动，引导时下方胶囊隐藏）
 
 const MAT_PANEL_R := Rect2(170, 44, 940, 650)
 const MAT_TRIAL_LOCAL_R := Rect2(24, 564, 892, 70)  # 材料库底部「小注试新料」横条（5 行材料底 552，下留 16px 底边距）
@@ -792,10 +793,10 @@ func _build_scene() -> void:
 	header_center_box.size = Vector2(560, 70)
 	header_center_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(header_center_box)
-	lbl_title = add_lbl(header_center_box, Vector2(0, 0), Vector2(560, 38), "滚  炉", 30, Color(1.0, 0.86, 0.48), true)
+	lbl_title = add_lbl(header_center_box, Vector2(0, 0), Vector2(560, 38), "千锤一注", 30, Color(1.0, 0.86, 0.48), true)
 	lbl_title.add_theme_color_override("font_outline_color", Color(0.18, 0.12, 0.04, 0.85))
 	lbl_title.add_theme_constant_override("outline_size", 6)
-	lbl_subtitle = add_lbl(header_center_box, Vector2(0, 39), Vector2(560, 24), "趁热打铁 · 见好就收", 14, Color(0.97, 0.94, 0.84), true)
+	lbl_subtitle = add_lbl(header_center_box, Vector2(0, 39), Vector2(560, 24), "千锤百炼 · 见好就收", 14, Color(0.97, 0.94, 0.84), true)
 	lbl_subtitle.add_theme_color_override("font_outline_color", Color(0.06, 0.24, 0.15, 0.8))
 	lbl_subtitle.add_theme_constant_override("outline_size", 4)
 	lbl_top_goal = add_lbl(header_center_box, Vector2(0, 2), Vector2(560, 26), "集齐上卷四宝，金铺小成", 15, Color(0.99, 0.95, 0.85), true)
@@ -955,10 +956,10 @@ func _build_scene() -> void:
 	stake_box.visible = false
 
 	# 底部一句话铭牌
-	bottom_pill = add_panel(self, Rect2(286, 650, 708, 34), Color(1.0, 0.97, 0.90, 0.97), GOLD_BORDER, 17, false)
-	lbl_bottom = add_lbl(bottom_pill, Vector2(8, 0), Vector2(692, 34), "", 15, Color(0.36, 0.23, 0.10), true)
+	bottom_pill = add_panel(self, BOTTOM_PILL_R, Color(1.0, 0.97, 0.90, 0.97), GOLD_BORDER, 17, false)
+	lbl_bottom = add_lbl(bottom_pill, Vector2(8, 0), Vector2(692, 36), "", 15, Color(0.36, 0.23, 0.10), true)
 	lbl_bottom.add_theme_constant_override("outline_size", 0)
-	frenzy_bar_bg = add_panel(bottom_pill, Rect2(10, 26, 688, 6), Color(0.88, 0.74, 0.58), Color(0.80, 0.55, 0.32), 3, false)
+	frenzy_bar_bg = add_panel(bottom_pill, Rect2(10, 28, 688, 6), Color(0.88, 0.74, 0.58), Color(0.80, 0.55, 0.32), 3, false)
 	frenzy_bar_fill = add_panel(frenzy_bar_bg, Rect2(0, 0, 688, 6), Color(1.0, 0.40, 0.06), Color(1.0, 0.40, 0.06), 3, false)
 	frenzy_bar_bg.visible = false
 
@@ -1049,14 +1050,14 @@ func _build_scene() -> void:
 	tut_card.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.95, 0.78), GOLD_DARK, 2, 16, true))
 	tut_card.visible = false
 	add_child(tut_card)
-	tut_text = add_lbl(tut_card, Vector2(14, 4), Vector2(528, 56), "", 14, Color(0.24, 0.16, 0.06), true, HORIZONTAL_ALIGNMENT_LEFT)
+	tut_text = add_lbl(tut_card, Vector2(14, 7), Vector2(528, 60), "", 14, Color(0.24, 0.16, 0.06), true, HORIZONTAL_ALIGNMENT_LEFT)
 	tut_text.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	tut_next_btn = add_panel(tut_card, Rect2(556, 32, 138, 26), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 10, false)
+	tut_next_btn = add_panel(tut_card, Rect2(556, 36, 138, 28), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 10, false)
 	add_lbl(tut_next_btn, Vector2.ZERO, tut_next_btn.size, "", 13, Color(1, 1, 1), true)
 	(tut_next_btn.get_child(0) as Label).text = "下一步"
 	# 给下一步按钮存 Label 引用方便改文案
 	tut_next_btn.set_meta("lbl", tut_next_btn.get_child(0))
-	tut_skip_btn = add_panel(tut_card, Rect2(628, 6, 68, 24), Color(0.94, 0.90, 0.80), BORDER_SOFT, 8, false)
+	tut_skip_btn = add_panel(tut_card, Rect2(628, 8, 68, 24), Color(0.94, 0.90, 0.80), BORDER_SOFT, 8, false)
 	add_lbl(tut_skip_btn, Vector2.ZERO, tut_skip_btn.size, "跳过", 12, INK_SOFT, true)
 
 	_build_overlays()
@@ -2266,7 +2267,7 @@ func _refresh_ui() -> void:
 		var is_frz_now: bool = econ.in_frenzy()
 		frenzy_bar_bg.visible = is_frz_now and bottom_pill.visible
 		if is_frz_now:
-			lbl_bottom.position = Vector2(8, -2)
+			lbl_bottom.position = Vector2(8, -1)
 			lbl_bottom.size = Vector2(692, 28)
 			lbl_bottom.add_theme_font_size_override("font_size", 16)
 			lbl_bottom.add_theme_color_override("font_color", Color(0.78, 0.16, 0.02))
@@ -2279,7 +2280,7 @@ func _refresh_ui() -> void:
 			bottom_pill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.87, 0.56), border_c, 2, 17, false))
 		else:
 			lbl_bottom.position = Vector2(8, 0)
-			lbl_bottom.size = Vector2(692, 34)
+			lbl_bottom.size = Vector2(692, 36)
 			lbl_bottom.add_theme_font_size_override("font_size", 15)
 			lbl_bottom.add_theme_color_override("font_color", Color(0.36, 0.23, 0.10))
 			bottom_pill.add_theme_stylebox_override("panel", _sb("bottom_norm", Color(1.0, 0.97, 0.90, 0.97), GOLD_BORDER, 2, 17, false))
@@ -2659,6 +2660,13 @@ func _run_autotest() -> void:
 	# 1. 新手第一屏极简纯净
 	_refresh_ui()
 	_scene_check(not left_panel.visible and not right_panel.visible and not stake_box.visible and not frenzy_row.visible and not stance_box.visible and not craft_btn_panel.visible, "第一屏左侧赌具、底部注额/材料、珍宝阁、狂暴与秘技按钮全部隐藏")
+	_scene_check(String(lbl_title.text).replace(" ", "") == "千锤一注" and String(lbl_subtitle.text).contains("见好就收"), "顶栏游戏主标题已更名为千锤一注且副标题保留见好就收")
+	var layout_swap_ok: bool = BOTTOM_PILL_R.position.y < RECT_STANCE.position.y and BOTTOM_PILL_R.position.y > RECT_FORGE.end.y
+	layout_swap_ok = layout_swap_ok and not BOTTOM_PILL_R.intersects(RECT_FORGE) and not BOTTOM_PILL_R.intersects(RECT_CASH)
+	layout_swap_ok = layout_swap_ok and not BOTTOM_PILL_R.intersects(RECT_STANCE) and not BOTTOM_PILL_R.intersects(RECT_STAKE_PILL) and not BOTTOM_PILL_R.intersects(RECT_MAT)
+	layout_swap_ok = layout_swap_ok and not TUT_PANEL_R.intersects(RECT_FORGE.grow(6.0)) and not TUT_PANEL_R.intersects(RECT_CASH.grow(6.0))
+	layout_swap_ok = layout_swap_ok and TUT_PANEL_R.end.y < 700.0 and not TUT_PANEL_R.intersects(RECT_FULLSCREEN)
+	_scene_check(layout_swap_ok and bottom_pill.position == BOTTOM_PILL_R.position, "提示牌上移到大按钮正下方并与最底排小胶囊对调，所有矩形互不重叠不贴底边")
 	_scene_check(item_tex.visible and forge_btn.visible and cash_btn.visible, "第一屏仅中央器型与两个核心大按钮可见")
 
 	# 1b. 未解锁功能快捷键/右键防绕过（留存体验包修复项）
@@ -2865,7 +2873,7 @@ func _run_autotest() -> void:
 			if h_fnt.get_multiline_string_size(hl.text, HORIZONTAL_ALIGNMENT_LEFT, hl.size.x, int(hl.get_theme_font_size("font_size"))).y > hl.size.y + 2.0:
 				help_h_ok = false
 	var t5_s := _tut_step_text(4)
-	if h_fnt == null or h_fnt.get_multiline_string_size(t5_s, HORIZONTAL_ALIGNMENT_LEFT, 528.0, 14).y > 56.0:
+	if h_fnt == null or h_fnt.get_multiline_string_size(t5_s, HORIZONTAL_ALIGNMENT_LEFT, 528.0, 14).y > 60.0:
 		help_h_ok = false
 	_scene_check(help_h_ok, "玩法说明 6 条规则与新第5步引导文案换行高度均在框内不重叠错位")
 	_click_at(HELP_CLOSE_R.get_center())
@@ -3202,7 +3210,7 @@ func _run_autotest() -> void:
 	_tut_finish()
 	_refresh_ui()
 	var tj_fs0 := _fs_toggles
-	var fs_vis_ok: bool = fs_btn_panel.visible and not RECT_FULLSCREEN.intersects(RECT_LEFT_PANEL) and not RECT_FULLSCREEN.intersects(TUT_PANEL_R) and not RECT_FULLSCREEN.intersects(Rect2(286, 650, 708, 34))
+	var fs_vis_ok: bool = fs_btn_panel.visible and not RECT_FULLSCREEN.intersects(RECT_LEFT_PANEL) and not RECT_FULLSCREEN.intersects(TUT_PANEL_R) and not RECT_FULLSCREEN.intersects(BOTTOM_PILL_R) and not RECT_FULLSCREEN.intersects(RECT_STANCE)
 	_click_at(RECT_FULLSCREEN.get_center())
 	_scene_check(fs_vis_ok and _fs_toggles == tj_fs0 + 1 and lbl_fs_btn != null, "左下全屏按钮不与左栏或底牌重叠且点击正确触发全屏路由")
 
@@ -4089,7 +4097,7 @@ func _tut_advance() -> void:
 func _tut_step_text(st: int) -> String:
 	match st:
 		0:
-			return "【1/5 锤一锤】欢迎来到滚炉！点橙色【再锻一次】（或按空格）锤它一锤。"
+			return "【1/5 锤一锤】欢迎来到千锤一注！点橙色【再锻一次】（或按空格）锤它一锤。"
 		1:
 			return "【2/5 落袋为安】涨啦！牌上是当前估值，没收手前碎掉只捡铜渣。点绿色【收手拿钱】或按 S 收钱！"
 		2:

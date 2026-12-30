@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """在 Godot Web 导出后修补 build/web/index.html 并准备 CDN 加速资源：
 
-1) 标题统一为《滚炉 · 金铺大亨》；
+1) 标题统一为《千锤一注》；
 2) mainPack 注入 ?v=<tag> 缓存戳，并给 fileSizes 补齐带 ?v= 的精确字节键（进度条拿得到总字节）；
 3) 在 build/web/web_assets/ 下生成带本构建唯一 tag 的文件名副本：
    - pack_<tag>.pck（原始资源包副本，<20MB 可直接走 jsDelivr）
@@ -231,7 +231,7 @@ MOBILE_BODY = r"""<!-- gunlu-mobile-body-begin -->
   <div class="rt-card">
     <div class="rt-phone-wrap"><div class="rt-phone"></div></div>
     <div class="rt-title">请旋转手机 · 横屏游玩</div>
-    <div class="rt-sub">《滚炉》为横屏打磨，横过来画面更大、按钮更好点！<br>将手机横过来即可自动进入游戏。</div>
+    <div class="rt-sub">《千锤一注》为横屏打磨，横过来画面更大、按钮更好点！<br>将手机横过来即可自动进入游戏。</div>
     <div id="rt-dismiss">先竖屏看看</div>
     <div class="rt-hint">小贴士：横屏后点左下角「全屏」体验更佳</div>
   </div>
@@ -278,7 +278,7 @@ def main():
     print(f"CDN assets written: {dst_pck} ({pck_sz}), {dst_wasm_gz} ({len(gz_bytes)})")
 
     s = open(html_p, encoding="utf-8").read()
-    s = re.sub(r"<title>.*?</title>", "<title>滚炉 · 金铺大亨</title>", s, flags=re.S)
+    s = re.sub(r"<title>.*?</title>", "<title>千锤一注</title>", s, flags=re.S)
     s = re.sub(r"<script id=\"gunlu-fast-cdn\">.*?</script>\s*", "", s, flags=re.S)
 
     # 幂等清理旧的 mainPack / fileSizes 注入行
