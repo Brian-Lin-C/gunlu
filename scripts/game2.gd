@@ -94,7 +94,7 @@ const INGOT_BODY_W := [
 
 const HAMMER_SKIN_ART := ["res://art/hammer_v4.png", "res://art/hammer_skin_1.webp", "res://art/hammer_skin_2.webp", "res://art/hammer_skin_3.webp", "res://art/hammer_skin_4.webp", "res://art/hammer_skin_5.webp"]
 const HAMMER_SKIN_NAMES := ["原配·工匠雕花锤", "赤铜百炼锤", "寒霜白银锤", "鎏金宝石战锤", "赤玉龙晶锤", "混元九天龙皇锤"]
-const HAMMER_SKIN_REQ := [0, 15, 35, 65, 100, 155]
+const HAMMER_SKIN_REQ := [0, 8, 12, 20, 35, 65]  # 典藏锤纯外观门槛（前 10 分钟实测点亮曲线校准：首把 8 件必达）
 const HAMMER_SKIN_TAGS := ["原配", "精良 · 铜韵", "稀有 · 寒霜", "史诗 · 鎏金", "传说 · 赤玉", "神话 · 九龙"]
 const HAMMER_SKIN_DESC := ["金铺老师傅起家的老伙计", "百炼赤铜缠铜丝，温厚红韵", "冰蓝寒晶镶银骨，霜花凝光", "纯金重锤嵌双宝，帝王贵气", "赤玉龙晶为锤心，凤羽金辉", "金龙盘翠聚星核，万锤之尊"]
 const FRZ_TICK_AT := [1.2, 0.95, 0.70, 0.50, 0.32, 0.18]
@@ -219,7 +219,8 @@ const HELP_CLOSE_R := Rect2(540, 558, 200, 52)
 const HELP_REPLAY_TUT_R := Rect2(292, 558, 210, 44)
 const TUT_PANEL_R := Rect2(286, 646, 708, 64)
 
-const MAT_PANEL_R := Rect2(170, 64, 940, 592)
+const MAT_PANEL_R := Rect2(170, 44, 940, 650)
+const MAT_TRIAL_LOCAL_R := Rect2(24, 564, 892, 70)  # 材料库底部「小注试新料」横条（5 行材料底 552，下留 16px 底边距）
 const TUJIAN_PANEL_R := Rect2(100, 42, 1080, 636)
 const TUJIAN_CLOSE_LOCAL_R := Rect2(928, 14, 124, 38)
 const MAT_CLOSE_R := Rect2(970, 80, 116, 36)
@@ -354,6 +355,11 @@ var mat_refine_panels: Array = []
 var mat_refine_lbls: Array = []
 var mat_open := false
 var mat_close_panel: Panel = null
+var mat_trial_panel: Panel = null
+var mat_trial_btn: Panel = null
+var mat_trial_lbl_t: Label = null
+var mat_trial_lbl_d: Label = null
+var mat_trial_lbl_btn: Label = null
 
 var craft_overlay: Control = null
 var craft_panel: Panel = null
@@ -1111,8 +1117,8 @@ func _build_overlays() -> void:
 		"1. 空格（或橙钮）锤它冲级；回车 / S（或绿钮）收手落袋。",
 		"2. 没落的估值爆了只捡回铜渣；收手立刻清零炉温疲劳。",
 		"3. Tab / 右键切锤势：搏锤冲得快，稳锤更抗碎。",
-		"4. B 切注额大小；M 开材料库换好料、升品翻倍胚价。",
-		"5. G 开工坊秘技永久强化；攒狂暴触发免碎狂涨。",
+		"4. B 切注额大小；M 开材料库换好料（可用小注试新料稳试）。",
+		"5. G 升秘技；狂暴一炉一次免碎，收手留8格火候、爆炉清0。",
 		"6. 珍宝阁上下卷共 8 件：集上卷小成，请齐下卷大通关！",
 	]
 	help_rule_lbls.clear()
@@ -1161,6 +1167,15 @@ func _build_overlays() -> void:
 		mat_name_lbls.append(nl); mat_info_lbls.append(il)
 		mat_use_panels.append(ub); mat_use_lbls.append(ul)
 		mat_refine_panels.append(rb); mat_refine_lbls.append(rl2)
+
+	# 材料库底部「小注试新料」横条：一键解锁/切换下一档并自动配小注 ×0.5 降低试错成本
+	mat_trial_panel = add_panel(mat_panel, MAT_TRIAL_LOCAL_R, Color(1.0, 0.95, 0.80), GOLD_BORDER, 14, false)
+	var mt_badge := add_panel(mat_trial_panel, Rect2(14, 15, 40, 40), Color(1.0, 0.86, 0.45), GOLD_DARK, 20, false)
+	add_lbl(mt_badge, Vector2.ZERO, mt_badge.size, "小", 18, Color(0.45, 0.24, 0.02), true)
+	mat_trial_lbl_t = add_lbl(mat_trial_panel, Vector2(66, 8), Vector2(506, 28), "小注试新料", 16, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	mat_trial_lbl_d = add_lbl(mat_trial_panel, Vector2(66, 36), Vector2(506, 26), "", 12, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+	mat_trial_btn = add_panel(mat_trial_panel, Rect2(584, 13, 288, 44), Color(1.0, 0.80, 0.28), GOLD_DARK, 11, false)
+	mat_trial_lbl_btn = add_lbl(mat_trial_btn, Vector2(6, 0), Vector2(276, 44), "试锻", 14, Color(0.25, 0.15, 0.02), true)
 
 	# 4) 工坊秘技弹窗（4 项永久秘技）
 	craft_overlay = Control.new()
@@ -1268,6 +1283,9 @@ func _click_at(p: Vector2) -> void:
 				_press_feedback("mat_refine")
 				_drain_events()
 				return
+		if mat_trial_btn != null and (mat_trial_btn as Panel).get_global_rect().has_point(p):
+			_press_mat_trial()
+			return
 		return
 	if craft_open:
 		if craft_close_panel.get_global_rect().has_point(p) or not CRAFT_PANEL_R.has_point(p):
@@ -1458,7 +1476,8 @@ func _key_press(key: int) -> void:
 		KEY_ENTER, KEY_KP_ENTER, KEY_C, KEY_S:
 			_press_cashout()
 		KEY_TAB, KEY_Q:
-			econ.toggle_stance()
+			if bool(econ.stance_unlocked):
+				econ.toggle_stance()
 		KEY_B:
 			if bool(econ.stake_unlocked):
 				econ.cycle_bet_mode()
@@ -1474,9 +1493,11 @@ func _key_press(key: int) -> void:
 				_toast_text = "收手满 8 次或解锁精银料后，解锁【工坊秘技】（快捷键 G）。"
 				_toast_t = 3.0
 		KEY_LEFT:
-			econ.set_bet_mode((int(econ.bet_mode) + 2) % 3)
+			if bool(econ.stake_unlocked):
+				econ.set_bet_mode((int(econ.bet_mode) + 2) % 3)
 		KEY_RIGHT:
-			econ.set_bet_mode((int(econ.bet_mode) + 1) % 3)
+			if bool(econ.stake_unlocked):
+				econ.set_bet_mode((int(econ.bet_mode) + 1) % 3)
 		KEY_T:
 			econ.toggle_auto()
 		KEY_P:
@@ -1489,7 +1510,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			_click_at(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			if not _modal_any_open():
+			if not _modal_any_open() and bool(econ.stance_unlocked):
 				econ.toggle_stance()
 				_press_feedback("stance")
 				_drain_events()
@@ -2122,6 +2143,10 @@ func _refresh_ui() -> void:
 
 	_set_lbl(lbl_sound, "音效：关" if sfx.muted else "音效：开")
 	craft_btn_panel.visible = bool(econ.craft_unlocked) and not _modal_any_open()
+	if craft_btn_panel.visible:
+		var can_craft_any := _can_afford_craft_any()
+		craft_btn_panel.add_theme_stylebox_override("panel", _sb("craft_btn_hi", Color(1.0, 0.84, 0.34), GOLD_DARK, 2, 12, false) if can_craft_any else _sb("craft_btn_dim", PAPER, BORDER_SOFT, 2, 12, false))
+		lbl_craft_btn.add_theme_color_override("font_color", Color(0.62, 0.33, 0.02) if can_craft_any else INK_SOFT)
 	if tujian_btn_panel != null:
 		tujian_btn_panel.visible = not _modal_any_open()
 		_set_lbl(tujian_lbl_btn, "宗师图鉴" if tujian_all_claimed else "图鉴 P")
@@ -2229,6 +2254,10 @@ func _refresh_ui() -> void:
 		var nt_next := clampi(int(econ.next_tier), 0, 4)
 		_fit_font(lbl_stake, "%s · 胚%s" % [String(BET_SHORT[clampi(int(econ.bet_mode), 0, 2)]), _fmt_money(econ.raw_stake_for(nt_next))], 14, 11)
 		_fit_font(lbl_mat_entry, "%s·%s" % [String(Econ3.TIER_NAMES[nt_next]), String(econ.fmt_rank_title(nt_next))], 14, 11)
+		if _can_afford_next_tier_trial():
+			mat_entry_panel.add_theme_stylebox_override("panel", _sb("mat_ent_hi", Color(1.0, 0.88, 0.50), GOLD_DARK, 2, 19, false))
+		else:
+			mat_entry_panel.add_theme_stylebox_override("panel", _sb("mat_ent_norm", Color(1.0, 0.95, 0.82), GOLD_BORDER, 2, 19, false))
 
 	# 底部铭牌
 	bottom_pill.visible = not _modal_any_open()
@@ -2262,7 +2291,7 @@ func _refresh_ui() -> void:
 	elif stake_box.visible and RECT_STAKE_PILL.has_point(mp):
 		lbl_bottom.text = "注额档（按 B 或点击切换）：小注稳、中注均衡、大注刺激——当前下炉胚价 %s 文" % _fmt_money(econ.raw_stake_for(int(econ.next_tier)))
 	elif stake_box.visible and RECT_MAT.has_point(mp):
-		lbl_bottom.text = "材料库（按 M）：解锁好料、切换用料、花秘法费精炼升品翻倍胚价！"
+		lbl_bottom.text = "材料库（按 M）：解锁好料换卷集图鉴，底部「小注试新料」可自动配小注稳试"
 
 	# 左栏
 	left_panel.visible = bool(econ.tickets_unlocked) and not _modal_any_open()
@@ -2340,6 +2369,30 @@ func _sync_modal_labels() -> void:
 				rb.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.82, 0.32) if can_r else Color(0.93, 0.90, 0.84), GOLD_DARK if can_r else BORDER_SOFT, 1, 11, false))
 				rl.add_theme_color_override("font_color", Color(0.28, 0.16, 0.02) if can_r else INK_SOFT)
 
+		# 底部「小注试新料」横条状态刷新（文字统一用 _fit_font 自适应宽度，杜绝溢出）
+		if mat_trial_panel != null:
+			var ti := _mat_trial_info()
+			var t_name := String(ti.get("name", ""))
+			if String(ti["reason"]) == "top":
+				_set_lbl(mat_trial_lbl_t, "小注试新料 · 当前已是最高档材料")
+				_set_lbl(mat_trial_lbl_d, "已选翡翠料顶档；点底部注额胶囊或按 B 切小注（胚价 ×0.5）更稳")
+				_fit_font(mat_trial_lbl_btn, "已至最高档", 14, 11)
+				mat_trial_btn.add_theme_stylebox_override("panel", _sb("mt_btn_off", Color(0.92, 0.90, 0.84), BORDER_SOFT, 2, 11, false))
+				mat_trial_lbl_btn.add_theme_color_override("font_color", INK_SOFT)
+			elif not bool(ti["ok"]):
+				var lack := maxf(0.0, float(ti["fee"]) - float(econ.bank))
+				_set_lbl(mat_trial_lbl_t, "小注试新料：解锁下一档【%s】" % t_name)
+				_set_lbl(mat_trial_lbl_d, "解锁费 %s 文（还差 %s）｜新料小注胚价仅 %s 文" % [_fmt_money(float(ti["fee"])), _fmt_money(lack), _fmt_money(float(ti["small_stake"]))])
+				_fit_font(mat_trial_lbl_btn, "解锁费还差 %s" % _fmt_money(lack), 14, 10)
+				mat_trial_btn.add_theme_stylebox_override("panel", _sb("mt_btn_lack", Color(0.93, 0.90, 0.82), BORDER_SOFT, 2, 11, false))
+				mat_trial_lbl_btn.add_theme_color_override("font_color", INK_SOFT)
+			else:
+				_set_lbl(mat_trial_lbl_t, ("小注试新料：解锁并试锻【%s】" % t_name) if bool(ti["locked"]) else ("小注试新料：换用【%s】小注稳锻" % t_name))
+				_set_lbl(mat_trial_lbl_d, "小注胚价仅 %s 文（中注一半）稳着试；钱厚了按 B 可升中注" % _fmt_money(float(ti["small_stake"])))
+				_fit_font(mat_trial_lbl_btn, ("解锁（%s）并小注试锻" % _fmt_money(float(ti["fee"]))) if bool(ti["locked"]) else ("切到【%s】小注试锻" % t_name), 14, 10)
+				mat_trial_btn.add_theme_stylebox_override("panel", _sb("mt_btn_hi", Color(1.0, 0.80, 0.28), GOLD_DARK, 2, 11, false))
+				mat_trial_lbl_btn.add_theme_color_override("font_color", Color(0.25, 0.15, 0.02))
+
 	craft_overlay.visible = craft_open
 	if craft_open:
 		for i in 4:
@@ -2390,6 +2443,12 @@ func _bottom_line() -> String:
 		return "百炼图鉴（P）：5 卷 x 31 件宝物收集册，点亮自动存档，集齐一卷领文钱豪赏！"
 	if bool(econ.craft_unlocked) and RECT_CRAFT.has_point(mp):
 		return "工坊秘技（G）：永久升级抢火、降碎、控温、回炉四大手艺。"
+	if bool(econ.tickets_unlocked) and left_panel.visible and int(econ.relic_tickets) > 0:
+		return "有 %d 张兑换券未使用！点左侧发光的「赌具箱」三选一强化符牌" % int(econ.relic_tickets)
+	if _can_afford_next_tier_trial():
+		return "可试新料啦！点右下材料名或按 M，用底部「小注试新料」稳试更高档（胚价减半）"
+	if _can_afford_craft_any():
+		return "秘技可以升级啦！点右上金色「秘技 G」永久强化降碎手艺"
 	if econ.in_frenzy():
 		return "狂暴免碎中：绝不会碎，每锤都在加估值，狠狠砸！"
 	if int(econ.strikes_in_pot) >= 5 and econ.on_table:
@@ -2397,6 +2456,78 @@ func _bottom_line() -> String:
 	if int(econ.prob_percents()[0]) >= 22 and float(econ.profit()) > 0.0:
 		return "碎率不低了！按回车/S 收手落袋为安，或者右键切稳锤。"
 	return "空格=锻造 · 回车/S=收手 · Tab=锤势 · B=注额 · M=材料库 · G=秘技"
+
+func _can_afford_craft_any() -> bool:
+	if not bool(econ.craft_unlocked):
+		return false
+	for k in CRAFT_ORDER:
+		var key := String(k)
+		if int(econ.craft[key]) < int(Econ3.CRAFT_INFO[key]["max"]) and float(econ.bank) >= float(econ.craft_fee(key)):
+			return true
+	return false
+
+
+func _can_afford_next_tier_trial() -> bool:
+	if not bool(econ.stake_unlocked):
+		return false
+	var nl := int(econ.next_locked_tier())
+	if nl < 1 or nl >= 5 or not bool(econ.tier_unlocked[nl - 1]):
+		return false
+	var fee := float(econ.fee_of(nl))
+	var small_s := float(econ.raw_stake_for(nl, 0))
+	return float(econ.bank) >= fee + small_s
+
+
+# 「小注试新料」统一目标与状态计算（UI 文案与实际点击执行共用同一逻辑，杜绝显示与实际不一致）
+func _mat_trial_info() -> Dictionary:
+	var cur_nt := clampi(int(econ.next_tier), 0, 4)
+	var target_t := -1
+	var nxt_locked := int(econ.next_locked_tier())
+	for t in range(cur_nt + 1, 5):
+		if bool(econ.tier_unlocked[t]) or t == nxt_locked:
+			target_t = t
+			break
+	if target_t < 0:
+		return {"ok": false, "target": cur_nt, "locked": false, "fee": 0.0, "small_stake": float(econ.raw_stake_for(cur_nt, 0)), "reason": "top", "name": String(Econ3.TIER_NAMES[cur_nt])}
+	var locked := not bool(econ.tier_unlocked[target_t])
+	var fee := float(econ.fee_of(target_t))
+	var small_s := float(econ.raw_stake_for(target_t, 0))
+	var ok := true
+	var reason := ""
+	if locked and (target_t != nxt_locked or float(econ.bank) < fee):
+		ok = false
+		reason = "fee"
+	return {"ok": ok, "target": target_t, "locked": locked, "fee": fee, "small_stake": small_s, "reason": reason, "name": String(Econ3.TIER_NAMES[target_t])}
+
+
+func _press_mat_trial() -> bool:
+	_press_feedback("mat_trial")
+	var info := _mat_trial_info()
+	if not bool(info["ok"]):
+		if String(info["reason"]) != "top":
+			_toast_text = "小注试新料：解锁费还差 %s 文，先在当前料上稳几炉吧！" % _fmt_money(maxf(0.0, float(info["fee"]) - float(econ.bank)))
+			_toast_t = 3.5
+		return false
+	var target_t := int(info["target"])
+	var was_locked := bool(info["locked"])
+	var r: Dictionary = econ.select_tier(target_t)
+	if not bool(r.get("ok", false)):
+		_drain_events()
+		return false
+	econ.set_bet_mode(0)
+	mat_open = false
+	mat_overlay.visible = false
+	_drain_events()
+	# 在事件 drain 之后写入提示，避免被 tier_unlocked 事件 toast 覆盖
+	_toast_text = "下炉起用【%s】小注试锻（胚 %s 文）！钱厚了按 B 升中注" % [String(Econ3.TIER_NAMES[target_t]), _fmt_money(float(econ.raw_stake_for(target_t, 0)))]
+	_toast_t = 4.5
+	if was_locked:
+		sfx.play_fanfare()
+	else:
+		sfx.play_cash()
+	_refresh_ui()
+	return true
+
 
 func _fill_relic_slots() -> void:
 	var keys: Array = econ.relics.keys()
@@ -2530,6 +2661,23 @@ func _run_autotest() -> void:
 	_scene_check(not left_panel.visible and not right_panel.visible and not stake_box.visible and not frenzy_row.visible and not stance_box.visible and not craft_btn_panel.visible, "第一屏左侧赌具、底部注额/材料、珍宝阁、狂暴与秘技按钮全部隐藏")
 	_scene_check(item_tex.visible and forge_btn.visible and cash_btn.visible, "第一屏仅中央器型与两个核心大按钮可见")
 
+	# 1b. 未解锁功能快捷键/右键防绕过（留存体验包修复项）
+	tut_active = false
+	econ.stance_unlocked = false
+	econ.stake_unlocked = false
+	econ.stance = 0
+	econ.set_bet_mode(1)
+	_key_press(KEY_TAB)
+	_key_press(KEY_Q)
+	_key_press(KEY_LEFT)
+	_key_press(KEY_RIGHT)
+	var rmb_ev := InputEventMouseButton.new()
+	rmb_ev.button_index = MOUSE_BUTTON_RIGHT
+	rmb_ev.pressed = true
+	rmb_ev.position = Vector2(640, 300)
+	_unhandled_input(rmb_ev)
+	_scene_check(int(econ.stance) == 0 and int(econ.bet_mode) == 1, "未解锁锤势/注额时按 Tab/Q/右键/左右键不会绕过解锁限制")
+
 	# 2. 真实点击锻造与收手
 	econ.force_queue.append("up")
 	_click_at(RECT_FORGE.get_center())
@@ -2591,6 +2739,42 @@ func _run_autotest() -> void:
 	_refresh_ui()
 	_key_press(KEY_ESCAPE)
 	_scene_check(not mat_open and not mat_overlay.visible, "按 Esc 关闭材料库弹窗")
+
+	# 4b. 「小注试新料」横条：排版不重叠不溢出、点击一键解锁并切小注、差钱正确拒绝
+	econ.select_tier(1)
+	econ.set_bet_mode(1)
+	econ.bank = 30000.0
+	_key_press(KEY_M)
+	_drain_events()
+	_refresh_ui()
+	var mt_in_ok := true
+	var mt_r := mat_trial_panel.get_global_rect()
+	if not mat_panel.get_global_rect().encloses(mt_r):
+		mt_in_ok = false
+	for row_p in mat_row_panels:
+		if (row_p as Panel).get_global_rect().intersects(mt_r):
+			mt_in_ok = false
+	for ml in [mat_trial_lbl_t, mat_trial_lbl_d, mat_trial_lbl_btn]:
+		if not mt_r.encloses((ml as Label).get_global_rect()) or not _text_fits(ml as Label):
+			mt_in_ok = false
+	_scene_check(mt_in_ok and _can_afford_next_tier_trial(), "材料库「小注试新料」横条与行卡零重叠、文字不溢出且可试态正确")
+	_click_at(mat_trial_btn.get_global_rect().get_center())
+	await _wait_frames(2)
+	_scene_check(bool(econ.tier_unlocked[2]) and int(econ.next_tier) == 2 and int(econ.bet_mode) == 0 and not mat_open and String(_toast_text).contains("小注试锻"), "点击小注试新料成功解锁大金、设为下炉用料、自动切小注并给出明确提示")
+	# 差钱置灰拒绝测试
+	econ.bank = 100.0
+	econ.select_tier(2)
+	_key_press(KEY_M)
+	_drain_events()
+	_refresh_ui()
+	_click_at(mat_trial_btn.get_global_rect().get_center())
+	await _wait_frames(2)
+	_scene_check(not bool(econ.tier_unlocked[3]) and int(econ.next_tier) == 2 and String(_toast_text).contains("解锁费还差"), "钱袋不足时小注试新料不扣费不解锁并提示差额")
+	_key_press(KEY_ESCAPE)
+	econ.select_tier(0)
+	econ.set_bet_mode(1)
+	econ.bank = 5000.0
+	_refresh_ui()
 
 	# 5. 狂暴解锁与符牌三选一
 	econ.max_level_reached = maxi(int(econ.max_level_reached), 5)
@@ -2655,12 +2839,35 @@ func _run_autotest() -> void:
 	_key_press(KEY_ESCAPE)
 	_scene_check(not craft_open and not craft_overlay.visible, "Esc 关闭秘技弹窗")
 
+	# 7b. 秘技按钮去掉假亮：只有存在买得起的秘技时才亮金框
+	econ.bank = 10.0
+	_refresh_ui()
+	var c_style_lo := craft_btn_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var c_lo_ok := (not _can_afford_craft_any()) and c_style_lo != null and c_style_lo.bg_color == PAPER
+	econ.bank = float(econ.craft_fee("value")) + 100.0
+	_refresh_ui()
+	var c_style_hi := craft_btn_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	_scene_check(c_lo_ok and _can_afford_craft_any() and c_style_hi != null and c_style_hi.bg_color != PAPER, "秘技按钮仅在买得起时亮金底高亮，买不起恢复普通纸色")
+	econ.bank = 1.0e8
+	_refresh_ui()
+
 	# 8. 玩法说明弹窗文字对齐与关闭
 	_click_at(RECT_HELP.get_center())
 	_drain_events()
 	_scene_check(help_open and help_overlay.visible, "点击玩法说明打开说明卡")
 	_check_labels_inside(help_rule_lbls, help_panel_node, "玩法说明 6 条规则 Label 均在说明面板矩形内部")
 	_scene_check(help_rule_lbls.size() == 6 and HELP_PANEL_R.encloses((help_rule_lbls[5] as Label).get_global_rect()), "第 6 条规则不超出说明面板下沿")
+	var h_fnt: Font = (help_rule_lbls[0] as Label).get_theme_font("font")
+	var help_h_ok := h_fnt != null
+	if h_fnt != null:
+		for hrl in help_rule_lbls:
+			var hl := hrl as Label
+			if h_fnt.get_multiline_string_size(hl.text, HORIZONTAL_ALIGNMENT_LEFT, hl.size.x, int(hl.get_theme_font_size("font_size"))).y > hl.size.y + 2.0:
+				help_h_ok = false
+	var t5_s := _tut_step_text(4)
+	if h_fnt == null or h_fnt.get_multiline_string_size(t5_s, HORIZONTAL_ALIGNMENT_LEFT, 528.0, 14).y > 56.0:
+		help_h_ok = false
+	_scene_check(help_h_ok, "玩法说明 6 条规则与新第5步引导文案换行高度均在框内不重叠错位")
 	_click_at(HELP_CLOSE_R.get_center())
 	_scene_check(not help_open and not help_overlay.visible, "点击知道啦关闭说明弹窗")
 
@@ -2937,18 +3144,33 @@ func _run_autotest() -> void:
 	_tujian_dirty_ui = true
 	_sync_tujian()
 	_scene_check(not _hammer_skin_unlocked(1) and not _equip_hammer(5) and hammer_eq == 0 and String((_wh_btn_lbls[5] as Label).text) == "未解锁", "未达点亮数时典藏锤锁定、调用装备接口被拒绝且显示未解锁")
-	# 第15件点亮时跨越 15 门槛自动解锁并换上赤铜百炼锤
-	tujian_masks[0] = (1 << 14) - 1
-	_tujian_record(0, 14)
-	_refresh_ui()
-	_scene_check(hammer_eq == 1 and hammer_tex.texture == tex_hammers[1] and String((_wh_btn_lbls[1] as Label).text) == "✓ 当前装备中", "图鉴累计点亮满15件瞬间自动解锁并装备赤铜百炼锤、锤柜按钮显示当前装备中")
-	# 累计 35 件解锁寒霜白银锤并可手动换回旧锤
-	tujian_masks[1] = (1 << 20) - 1  # 粗铜15 + 精银20 = 35
-	_tujian_record(1, 20)  # 已含则不重复计，下面直接点亮未点格
-	tujian_masks[1] = (1 << 20) - 1
+	# 门槛 [0, 8, 12, 20, 35, 65]：第 8 件点亮时跨越 8 门槛自动解锁并换上赤铜百炼锤
+	tujian_masks[0] = (1 << 7) - 1  # 粗铜 0..6 共 7 件（还未到 8 件）
 	_sync_hammer_skin()
-	_scene_check(_hammer_skin_unlocked(2) and _equip_hammer(2) and hammer_eq == 2 and hammer_tex.texture == tex_hammers[2], "图鉴累计35件解锁寒霜白银锤且可点击手动装备")
+	_scene_check(not _hammer_skin_unlocked(1), "点亮 7 件时尚未解锁赤铜百炼锤（门槛精确为 8 件）")
+	_tujian_record(0, 7)  # 第 8 件
+	_refresh_ui()
+	_scene_check(hammer_eq == 1 and hammer_tex.texture == tex_hammers[1] and String((_wh_btn_lbls[1] as Label).text) == "✓ 当前装备中", "图鉴累计点亮满8件瞬间自动解锁并装备赤铜百炼锤、锤柜按钮显示当前装备中")
+	# 累计 12 件（粗铜 8 + 精银 4）自动解锁寒霜白银锤，并可手动换回初始锤
+	for lv_b in 3:
+		_tujian_record(1, lv_b)
+	_scene_check(hammer_eq == 1 and _tujian_total_count() == 11, "累计 11 件时仍装备赤铜百炼锤（未误跨 12 件门槛）")
+	_tujian_record(1, 3)  # 第 12 件
+	_scene_check(hammer_eq == 2 and _hammer_skin_unlocked(2) and hammer_tex.texture == tex_hammers[2], "图鉴累计12件自动解锁并换上寒霜白银锤")
 	_scene_check(_equip_hammer(0) and hammer_eq == 0 and hammer_tex.texture == tex_hammers[0], "已解锁外观可随时换回初始工匠雕花锤且锤子贴图同步更新")
+	# 高阶三档门槛校验：20 件鎏金宝石战锤、35 件赤玉龙晶锤、65 件混元九天龙皇锤
+	# 当前已点亮：粗铜 8 + 精银 4 = 12 件
+	tujian_masks[2] = 0xFF  # 大金卷点亮 8 件 → 累计 12 + 8 = 20 件
+	tujian_masks[3] = 0xFF  # 赤金卷点亮 8 件 → 累计 20 + 8 = 28 件（够 20 档、不够 35 档）
+	_sync_hammer_skin()
+	_scene_check(_tujian_total_count() == 28 and _hammer_skin_unlocked(3) and not _hammer_skin_unlocked(4) and _equip_hammer(3), "累计 28 件解锁 20 件档鎏金宝石战锤，但未达 35 件赤玉龙晶锤仍锁定")
+	tujian_masks[1] = (1 << 11) - 1  # 精银从 4 补到 11 件（+7）→ 累计 28 + 7 = 35 件整
+	_sync_hammer_skin()
+	_scene_check(_tujian_total_count() == 35 and _hammer_skin_unlocked(4) and not _hammer_skin_unlocked(5), "累计恰好 35 件解锁赤玉龙晶锤，而 65 件档混元九天龙皇锤仍锁定")
+	tujian_masks[0] = (1 << 31) - 1  # 粗铜补满 31 件（+23）→ 累计 35 + 23 = 58 件（仍 <65）
+	tujian_masks[4] = (1 << 7) - 1  # 翡翠卷点亮 7 件 → 累计 58 + 7 = 65 件整
+	_sync_hammer_skin()
+	_scene_check(_tujian_total_count() == 65 and _hammer_skin_unlocked(5) and _equip_hammer(5), "累计恰好 65 件解锁并可装备终极外观锤混元九天龙皇锤")
 	_key_press(KEY_TAB)
 	_refresh_ui()
 	_scene_check(tujian_view == 0 and (tujian_card_panels[0] as Panel).visible, "锤柜内按 Tab 键切回宝物图鉴并恢复宝物卡片显示")
@@ -3875,7 +4097,7 @@ func _tut_step_text(st: int) -> String:
 		3:
 			return "【4/5 亲手试一炉】现在自己试！锤几锤看碎率变化，觉得赚够了就按 S 或点绿钮收手落袋。"
 		4:
-			return "【5/5 上手啦】顶栏图鉴 P 收集宝物，收手满2次解锁材料库，后面还有秘技与8珍宝。随时 H 重看说明！"
+			return "【5/5 上手啦】图鉴 P 集宝物换典藏锤（点亮8件得首把新锤）！满2次 M 换料、满6次精炼，H 看说明。"
 	return ""
 
 
@@ -3992,6 +4214,18 @@ func _push_web_telemetry() -> void:
 		"hammer_eq": int(hammer_eq),
 		"help_open": bool(help_open),
 		"mat_open": bool(mat_open),
+		"craft_open": bool(craft_open),
+		"bet_mode": int(econ.bet_mode),
+		"next_tier": int(econ.next_tier),
+		"tier1_unlocked": bool(econ.tier_unlocked[1]),
+		"auto_target": int(econ.auto_target),
+		"stance": int(econ.stance),
+		"stance_unlocked": bool(econ.stance_unlocked),
+		"stake_unlocked": bool(econ.stake_unlocked),
+		"charge": int(econ.charge),
+		"can_trial": _can_afford_next_tier_trial(),
+		"can_craft": _can_afford_craft_any(),
+		"toast": String(_toast_text),
 		"fs_toggles": int(_fs_toggles),
 		"tex_cached": _count_cached_tex(),
 	}

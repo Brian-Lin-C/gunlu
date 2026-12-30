@@ -228,7 +228,7 @@ var game_won := false
 
 var auto_unlocked := false
 var auto_on := false
-var auto_target := 5
+var auto_target := 3
 var auto_cd := 0.0
 const AUTO_INTERVAL := 0.62
 
@@ -658,7 +658,7 @@ func start_pot() -> bool:
 	pending_outcome = ""
 	on_table = true
 	if not in_frenzy():
-		charge = mini(charge, 4)
+		charge = mini(charge, 8)  # 收手保火候：新炉最多继承 8 格火候（爆炉由 _handle_break 清 0，收手更划算）
 		frenzy_used = false
 	max_level_reached = maxi(max_level_reached, level)
 	best_level = maxi(best_level, level)
@@ -965,7 +965,7 @@ func _check_unlocks() -> void:
 	if not frenzy_unlocked and max_level_reached >= 5:
 		frenzy_unlocked = true
 		charge = maxi(charge, 4)
-		events.append({"type": "unlock", "key": "frenzy", "text": "解锁【狂暴槽】！升+1、暴+3，攒满触发限时免碎狂涨（收手留 4 格火候）。"})
+		events.append({"type": "unlock", "key": "frenzy", "text": "解锁【狂暴槽】！升+1、暴+3 攒满免碎；一炉一次，收手留8格、爆炉清0。"})
 	if not tickets_unlocked and cashout_count >= 20:
 		tickets_unlocked = true
 		relic_tickets += 2
