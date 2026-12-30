@@ -26,14 +26,14 @@ const BET_RATIOS := BET_MULTS       # 兼容旧引用
 const RANK_TITLES := ["凡品", "良品", "精品", "极品", "灵品", "玄品", "妙品", "宝品", "法品", "名器", "王品", "皇品", "帝品", "尊品", "圣品", "神品", "仙品", "道品", "灵宝", "玄宝", "天宝", "神器", "仙器", "道器", "至尊", "无双", "混沌", "鸿蒙", "太初", "无极", "混元"]
 
 const TREASURES := [
-	{"name": "金算盘", "price": 9200, "perk": "收手额外 +6% 赏钱，附赠自动锻打", "art": "res://art/treasure_1.png"},
-	{"name": "金貔貅", "price": 410000, "perk": "碎裂铜渣回收比例 +6%", "art": "res://art/treasure_2.png"},
-	{"name": "珊瑚树", "price": 330000000, "perk": "大暴率 +2.5%（优先转化掉级）", "art": "res://art/treasure_3.png"},
-	{"name": "传国金玺", "price": 420000000000, "perk": "金铺小成开下卷，收手赏钱 +8%", "art": "res://art/treasure_4.png"},
-	{"name": "九龙金鼎", "price": 12000000000000, "perk": "基础碎率再降 8%（相对削减）", "art": "res://art/treasure_5.png"},
-	{"name": "聚宝神盆", "price": 64000000000000, "perk": "收手额外赏钱再 +20%", "art": "res://art/treasure_6.png"},
-	{"name": "乾坤金匣", "price": 230000000000000, "perk": "狂暴只需 9 格充能，狂暴大暴更猛，疲劳增速降低", "art": "res://art/treasure_7.png"},
-	{"name": "混元紫金阙", "price": 980000000000000, "perk": "登临御用金铺通关！前 12 锤额外抢火加成", "art": "res://art/treasure_8.png"},
+	{"name": "金算盘", "price": 5800, "perk": "收手额外 +6% 赏钱，附赠自动锻打", "art": "res://art/treasure_1.png"},
+	{"name": "金貔貅", "price": 35000, "perk": "碎裂铜渣回收比例 +6%", "art": "res://art/treasure_2.png"},
+	{"name": "珊瑚树", "price": 800000, "perk": "大暴率 +2.5%（优先转化掉级）", "art": "res://art/treasure_3.png"},
+	{"name": "传国金玺", "price": 30000000, "perk": "金铺小成开下卷，收手赏钱 +8%", "art": "res://art/treasure_4.png"},
+	{"name": "九龙金鼎", "price": 6000000000, "perk": "基础碎率再降 8%（相对削减）", "art": "res://art/treasure_5.png"},
+	{"name": "聚宝神盆", "price": 100000000000, "perk": "收手额外赏钱再 +20%", "art": "res://art/treasure_6.png"},
+	{"name": "乾坤金匣", "price": 1500000000000, "perk": "狂暴只需 9 格充能，狂暴大暴更猛，疲劳增速降低", "art": "res://art/treasure_7.png"},
+	{"name": "混元紫金阙", "price": 60000000000000, "perk": "登临御用金铺通关！前 12 锤额外抢火加成", "art": "res://art/treasure_8.png"},
 ]
 
 const CRAFT_INFO := {

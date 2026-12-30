@@ -272,6 +272,7 @@ var lbl_bank_cap: Label = null
 var header_center_box: Control = null
 var lbl_title: Label = null
 var lbl_subtitle: Label = null
+var title_deco_box: Control = null
 var top_goal_icons: Array = []
 var lbl_top_goal: Label = null
 var lbl_sound: Label = null
@@ -715,9 +716,10 @@ func sb_style(bg: Color, border: Color, bw := 2, radius := 16, shadow := true, l
 	sb.border_width_right = bw
 	sb.border_width_bottom = maxi(bw, lip)
 	sb.set_corner_radius_all(radius)
+	sb.corner_detail = 16
 	if shadow:
-		sb.shadow_color = Color(0.03, 0.14, 0.09, 0.16)
-		sb.shadow_size = 10
+		sb.shadow_color = Color(0.02, 0.11, 0.07, 0.22)
+		sb.shadow_size = 12
 		sb.shadow_offset = Vector2(0, 4)
 	return sb
 
@@ -778,8 +780,8 @@ func add_tex(parent: Node, pos: Vector2, sz: Vector2, tex: Texture2D) -> Texture
 	return t
 
 func _build_scene() -> void:
-	# 背景绒布桌面
-	add_tex(self, Vector2.ZERO, Vector2(1280, 720), load("res://art/bg_workshop.jpg"))
+	# 背景：墨玉丝绒 + 暖金舞台聚光桌面（原 bg_workshop.jpg 保留未删）
+	add_tex(self, Vector2.ZERO, Vector2(1280, 720), load("res://art/bg_stage_lux.webp"))
 
 	# 顶部钱袋卡片（奶油白底金边）
 	bank_card = add_panel(self, Rect2(50, 14, 264, 62), PAPER, GOLD_BORDER, 16)
@@ -799,6 +801,21 @@ func _build_scene() -> void:
 	lbl_subtitle = add_lbl(header_center_box, Vector2(0, 39), Vector2(560, 24), "千锤百炼 · 见好就收", 14, Color(0.97, 0.94, 0.84), true)
 	lbl_subtitle.add_theme_color_override("font_outline_color", Color(0.06, 0.24, 0.15, 0.8))
 	lbl_subtitle.add_theme_constant_override("outline_size", 4)
+	# 匾额两侧细金饰线与金点（纯装饰，随主标题显隐）
+	title_deco_box = Control.new()
+	title_deco_box.position = Vector2.ZERO
+	title_deco_box.size = Vector2(560, 70)
+	title_deco_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header_center_box.add_child(title_deco_box)
+	header_center_box.move_child(title_deco_box, 0)
+	add_hl(title_deco_box, Rect2(82, 19, 104, 2), Color(0.90, 0.76, 0.40, 0.72), 1)
+	add_hl(title_deco_box, Rect2(374, 19, 104, 2), Color(0.90, 0.76, 0.40, 0.72), 1)
+	var dot_l := add_panel(title_deco_box, Rect2(188, 15, 9, 9), Color(0.95, 0.80, 0.42, 0.85), Color(0, 0, 0, 0), 4, false)
+	dot_l.pivot_offset = Vector2(4.5, 4.5)
+	dot_l.rotation = PI * 0.25
+	var dot_r := add_panel(title_deco_box, Rect2(363, 15, 9, 9), Color(0.95, 0.80, 0.42, 0.85), Color(0, 0, 0, 0), 4, false)
+	dot_r.pivot_offset = Vector2(4.5, 4.5)
+	dot_r.rotation = PI * 0.25
 	lbl_top_goal = add_lbl(header_center_box, Vector2(0, 2), Vector2(560, 26), "集齐上卷四宝，金铺小成", 15, Color(0.99, 0.95, 0.85), true)
 	lbl_top_goal.add_theme_color_override("font_outline_color", Color(0.06, 0.24, 0.15, 0.85))
 	lbl_top_goal.add_theme_constant_override("outline_size", 4)
@@ -832,7 +849,10 @@ func _build_scene() -> void:
 	badge_bg.add_theme_stylebox_override("panel", sb_style(Color(0.98, 0.86, 0.54), GOLD_DARK, 1, 14, false))
 	board_panel.add_child(badge_bg)
 	lbl_level_badge = add_lbl(badge_bg, Vector2.ZERO, badge_bg.size, "+0", 18, Color(0.35, 0.2, 0.04), true)
-	lbl_val_cap = add_lbl(board_panel, Vector2(276, 10), Vector2(170, 26), "凡品料", 13, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	# 品阶小印章底衬（中式品鉴小钤印感）
+	var cap_seal := add_panel(board_panel, Rect2(274, 9, 112, 28), Color(0.97, 0.90, 0.70), Color(0.86, 0.70, 0.36), 8, false)
+	cap_seal.add_theme_stylebox_override("panel", sb_style(Color(0.97, 0.90, 0.70), Color(0.86, 0.70, 0.36), 1, 8, false))
+	lbl_val_cap = add_lbl(board_panel, Vector2(276, 10), Vector2(108, 26), "凡品料", 13, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_CENTER)
 
 	frenzy_row = Control.new()
 	frenzy_row.position = Vector2(516, 8)
@@ -860,11 +880,13 @@ func _build_scene() -> void:
 	prob_bar.position = Vector2(22, 100)
 	prob_bar.size = Vector2(644, 11)
 	prob_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prob_bar.set("cols", [RED, ORANGE, GREY, GREEN, PINK])
+	# 高级国风配色：朱砂 / 琥珀 / 青石灰 / 翡翠 / 紫晶（替代原亮粉红，更沉稳贵气）
+	var prob_bar_cols := [Color(0.82, 0.23, 0.25), Color(0.89, 0.48, 0.15), Color(0.58, 0.61, 0.56), Color(0.20, 0.65, 0.41), Color(0.56, 0.34, 0.74)]
+	prob_bar.set("cols", prob_bar_cols)
 	board_panel.add_child(prob_bar)
 	prob_labels.clear()
 	var short_names := ["碎", "伤", "维持", "升", "暴"]
-	var pcols := [RED, ORANGE, GREY.darkened(0.12), GREEN.darkened(0.08), PINK]
+	var pcols := [Color(0.74, 0.16, 0.18), Color(0.76, 0.38, 0.08), Color(0.40, 0.43, 0.39), Color(0.12, 0.52, 0.30), Color(0.47, 0.24, 0.64)]
 	for i in 5:
 		var lx := 18.0 + i * 132.0
 		prob_labels.append(add_lbl(board_panel, Vector2(lx, 111), Vector2(126, 26), "%s 0%%" % short_names[i], 14, pcols[i], true))
@@ -907,19 +929,21 @@ func _build_scene() -> void:
 	hammer_tex.stretch_mode = TextureRect.STRETCH_SCALE
 
 	# 两个核心大按钮
-	forge_btn = add_panel(self, RECT_FORGE, Color(1.0, 0.55, 0.16), Color(0.83, 0.37, 0.05), 20, true)
-	forge_btn.add_theme_stylebox_override("panel", _sb("forge_norm", Color(1.0, 0.55, 0.16), Color(0.80, 0.34, 0.04), 2, 20, true, 7))
-	add_hl(forge_btn, Rect2(18, 7, 304, 13), Color(1, 1, 1, 0.20), 7)
+	forge_btn = add_panel(self, RECT_FORGE, Color(0.97, 0.53, 0.14), Color(0.70, 0.30, 0.04), 20, true)
+	forge_btn.add_theme_stylebox_override("panel", _sb("forge_lux", Color(0.97, 0.53, 0.14), Color(0.72, 0.31, 0.04), 2, 20, true, 7))
+	add_hl(forge_btn, Rect2(22, 4, 296, 14), Color(1, 0.96, 0.84, 0.13), 7)
+	add_hl(forge_btn, Rect2(34, 5, 272, 6), Color(1, 0.98, 0.90, 0.16), 3)
 	lbl_forge_main = add_lbl(forge_btn, Vector2(0, 8), Vector2(340, 38), "再锻一次", 28, Color(1, 1, 1), true)
-	lbl_forge_main.add_theme_color_override("font_outline_color", Color(0.55, 0.22, 0.02, 0.8))
+	lbl_forge_main.add_theme_color_override("font_outline_color", Color(0.48, 0.19, 0.02, 0.85))
 	lbl_forge_main.add_theme_constant_override("outline_size", 4)
-	lbl_forge_sub = add_lbl(forge_btn, Vector2(0, 46), Vector2(340, 26), "成功可涨到 60 文", 14, Color(1.0, 0.97, 0.86), true)
-	var key_cap1 := add_panel(forge_btn, Rect2(268, 11, 56, 23), Color(1, 1, 1, 0.90), Color(0.85, 0.55, 0.20), 7, false)
-	add_lbl(key_cap1, Vector2.ZERO, key_cap1.size, "空格", 13, Color(0.64, 0.28, 0.04), true)
+	lbl_forge_sub = add_lbl(forge_btn, Vector2(0, 46), Vector2(340, 26), "成功可涨到 60 文", 14, Color(1.0, 0.96, 0.82), true)
+	var key_cap1 := add_panel(forge_btn, Rect2(268, 11, 56, 23), Color(1, 0.97, 0.88, 0.92), Color(0.82, 0.50, 0.16), 7, false)
+	add_lbl(key_cap1, Vector2.ZERO, key_cap1.size, "空格", 13, Color(0.58, 0.25, 0.03), true)
 
-	cash_btn = add_panel(self, RECT_CASH, Color(0.16, 0.75, 0.40), Color(0.08, 0.48, 0.24), 20, true)
-	cash_btn.add_theme_stylebox_override("panel", _sb("cash_norm", Color(0.16, 0.75, 0.40), Color(0.06, 0.46, 0.22), 2, 20, true, 7))
-	add_hl(cash_btn, Rect2(18, 7, 304, 13), Color(1, 1, 1, 0.20), 7)
+	cash_btn = add_panel(self, RECT_CASH, Color(0.13, 0.67, 0.37), Color(0.05, 0.36, 0.18), 20, true)
+	cash_btn.add_theme_stylebox_override("panel", _sb("cash_lux", Color(0.13, 0.67, 0.37), Color(0.05, 0.38, 0.19), 2, 20, true, 7))
+	add_hl(cash_btn, Rect2(22, 4, 296, 14), Color(0.88, 1.0, 0.90, 0.13), 7)
+	add_hl(cash_btn, Rect2(34, 5, 272, 6), Color(0.92, 1.0, 0.94, 0.16), 3)
 	lbl_cash_main = add_lbl(cash_btn, Vector2(0, 8), Vector2(340, 38), "收手拿钱", 28, Color(1, 1, 1), true)
 	lbl_cash_main.add_theme_color_override("font_outline_color", Color(0.03, 0.3, 0.13, 0.85))
 	lbl_cash_main.add_theme_constant_override("outline_size", 4)
@@ -1120,7 +1144,7 @@ func _build_overlays() -> void:
 		"3. Tab / 右键切锤势：搏锤冲得快，稳锤更抗碎。",
 		"4. B 切注额大小；M 开材料库换好料（可用小注试新料稳试）。",
 		"5. G 升秘技；狂暴一炉一次免碎，收手留8格火候、爆炉清0。",
-		"6. 珍宝阁上下卷共 8 件：集上卷小成，请齐下卷大通关！",
+		"6. 集齐8宝大通关！诀窍：M精炼升品翻倍胚价滚大钱，留够本钱再请宝。",
 	]
 	help_rule_lbls.clear()
 	for i in rules.size():
@@ -2139,6 +2163,8 @@ func _refresh_ui() -> void:
 		lbl_title.visible = true
 		lbl_subtitle.visible = true
 		lbl_top_goal.visible = false
+	if title_deco_box != null:
+		title_deco_box.visible = lbl_title.visible
 		for i in 4:
 			top_goal_icons[i].visible = false
 
@@ -2225,7 +2251,7 @@ func _refresh_ui() -> void:
 			_fit_font(lbl_forge_sub, "升价至 %s · 暴到 %s" % [_fmt_money(float(econ.preview_up_value())), _fmt_money(float(econ.preview_great_value()))], 14, 11)
 		else:
 			_set_lbl(lbl_forge_sub, "新铜料准备中")
-		forge_btn.add_theme_stylebox_override("panel", _sb("forge_norm", Color(1.0, 0.55, 0.16), Color(0.80, 0.34, 0.04), 2, 20, true, 7))
+		forge_btn.add_theme_stylebox_override("panel", _sb("forge_lux", Color(0.97, 0.53, 0.14), Color(0.72, 0.31, 0.04), 2, 20, true, 7))
 	lbl_forge_main.modulate.a = 1.0 if econ.can_strike() else 0.75
 
 	if econ.on_table:
@@ -2233,7 +2259,7 @@ func _refresh_ui() -> void:
 		var pay_est := float(econ.value) * (1.0 + bonus_rate)
 		_set_lbl(lbl_cash_main, "收手拿钱")
 		_fit_font(lbl_cash_sub, "落袋 +%s（清零疲劳）" % _fmt_money(pay_est), 14, 11)
-		cash_btn.add_theme_stylebox_override("panel", _sb("cash_norm", Color(0.16, 0.75, 0.40), Color(0.06, 0.46, 0.22), 2, 20, true, 7))
+		cash_btn.add_theme_stylebox_override("panel", _sb("cash_lux", Color(0.13, 0.67, 0.37), Color(0.05, 0.38, 0.19), 2, 20, true, 7))
 	else:
 		_set_lbl(lbl_cash_main, "收手拿钱")
 		_set_lbl(lbl_cash_sub, "新炉上桌后即可收")
