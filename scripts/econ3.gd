@@ -27,24 +27,25 @@ const RANK_TITLES := ["凡品", "良品", "精品", "极品", "灵品", "玄品"
 
 const TREASURES := [
 	{"name": "金算盘", "price": 5800, "perk": "收手额外 +6% 赏钱，附赠自动锻打", "art": "res://art/treasure_1.png"},
-	{"name": "金貔貅", "price": 35000, "perk": "碎裂铜渣回收比例 +6%", "art": "res://art/treasure_2.png"},
-	{"name": "珊瑚树", "price": 800000, "perk": "大暴率 +2.5%（优先转化掉级）", "art": "res://art/treasure_3.png"},
-	{"name": "传国金玺", "price": 30000000, "perk": "金铺小成开下卷，收手赏钱 +8%", "art": "res://art/treasure_4.png"},
-	{"name": "九龙金鼎", "price": 6000000000, "perk": "基础碎率再降 8%（相对削减）", "art": "res://art/treasure_5.png"},
-	{"name": "聚宝神盆", "price": 100000000000, "perk": "收手额外赏钱再 +20%", "art": "res://art/treasure_6.png"},
-	{"name": "乾坤金匣", "price": 1500000000000, "perk": "狂暴只需 9 格充能，狂暴大暴更猛，疲劳增速降低", "art": "res://art/treasure_7.png"},
-	{"name": "混元紫金阙", "price": 60000000000000, "perk": "登临御用金铺通关！前 12 锤额外抢火加成", "art": "res://art/treasure_8.png"},
+	{"name": "金貔貅", "price": 100000, "perk": "碎裂铜渣回收比例 +6%", "art": "res://art/treasure_2.png"},
+	{"name": "珊瑚树", "price": 3200000, "perk": "大暴率 +2.5%（优先转化掉级）", "art": "res://art/treasure_3.png"},
+	{"name": "传国金玺", "price": 180000000, "perk": "金铺小成开下卷，收手赏钱 +8%", "art": "res://art/treasure_4.png"},
+	{"name": "九龙金鼎", "price": 3000000000000, "perk": "基础碎率再降 8%（相对削减）", "art": "res://art/treasure_5.png"},
+	{"name": "聚宝神盆", "price": 80000000000000, "perk": "收手额外赏钱再 +20%", "art": "res://art/treasure_6.png"},
+	{"name": "乾坤金匣", "price": 3000000000000000, "perk": "狂暴只需 9 格充能，连锤疲劳增速降低", "art": "res://art/treasure_7.png"},
+	{"name": "混元紫金阙", "price": 25000000000000000, "perk": "登临御用金铺通关！前 12 锤额外抢火加成", "art": "res://art/treasure_8.png"},
 ]
 
 const CRAFT_INFO := {
-	"start": {"name": "秘制抢火", "desc": "新炉前 10 锤每级降碎 3%、升率 +10%（上限 5 级）", "max": 5, "base_fee": 4000.0, "grow": 6.0},
-	"value": {"name": "淬火锋锐", "desc": "碎率相对降低每级 2.5%（上限 20 级）", "max": 20, "base_fee": 3500.0, "grow": 2.35},
-	"fatigue": {"name": "炉温精控", "desc": "连锤疲劳增速每级 -7%（上限 12 级）", "max": 12, "base_fee": 6000.0, "grow": 2.8},
-	"salvage": {"name": "碎铜回炉", "desc": "爆炉铜渣回收比例每级 +2.5%（上限 10 级）", "max": 10, "base_fee": 5000.0, "grow": 2.6},
+	"start": {"name": "秘制抢火", "desc": "新炉前 10 锤内：每级「升」率 +10%、「碎」率少 3 个百分点", "max": 5, "base_fee": 4000.0, "grow": 6.0},
+	"value": {"name": "淬火锋锐", "desc": "锤子更稳：碎率每级相对降低 2.5%（乘算减碎）", "max": 20, "base_fee": 3500.0, "grow": 2.35},
+	"fatigue": {"name": "炉温精控", "desc": "连锤同一炉时碎率涨得更慢：每级减缓 7%", "max": 12, "base_fee": 6000.0, "grow": 2.8},
+	"salvage": {"name": "碎铜回炉", "desc": "碎掉时多退本钱：回收比例每级 +2.5%（基础 20%）", "max": 10, "base_fee": 5000.0, "grow": 2.6},
+	"frz_ext": {"name": "狂暴延烧", "desc": "狂暴免碎时间每级延长 +0.4 秒（进阶狂暴时长）", "max": 8, "base_fee": 12000.0, "grow": 2.9},
 }
 
 const SWING_TIME := 0.30
-const SWING_TIME_FRENZY := 0.13
+const SWING_TIME_FRENZY := 0.28
 const RESTART_TIME := 0.60
 const MAX_LEVEL := 30
 const MAX_CAP := 1.0e30          # 金额全局硬上限（double 安全区，远超正常通关体量）
@@ -101,14 +102,14 @@ const DEF_PROBS := [
 
 const RELIC_POOL := ["lucky", "guard", "great", "simmer", "salvage", "rage", "frenzy", "interest"]
 const RELIC_INFO := {
-	"lucky": {"name": "金手指", "desc": "碎率降低 5%，转为升率", "icon": "star_badge"},
-	"guard": {"name": "软垫铁砧", "desc": "6% 的碎裂被垫成维持", "icon": "shield"},
-	"great": {"name": "四叶草", "desc": "大暴率 +1.8%（转化掉级）", "icon": "clover"},
-	"simmer": {"name": "文火慢炖", "desc": "维持时估值 +2%，充能+1", "icon": "copper"},
-	"salvage": {"name": "碎铜回炉", "desc": "爆炉铜渣多回收 2.5% 胚价", "icon": "coin"},
-	"rage": {"name": "愈挫愈勇", "desc": "爆后下炉 4 锤碎率减半", "icon": "flame"},
-	"frenzy": {"name": "长明引线", "desc": "狂暴免碎时间 +0.4 秒", "icon": "flame"},
-	"interest": {"name": "本钱生息", "desc": "收手按胚价 +6% 生息", "icon": "coin"},
+	"lucky": {"name": "金手指", "tag": "少碎加升级", "desc": "碎率打 95 折（如 20%→19%），\n少碎的转成「升」", "icon": "star_badge"},
+	"guard": {"name": "软垫铁砧", "tag": "把碎变成稳", "desc": "当前碎率的 5%/级 变成「稳」\n（既不升级也不掉级）", "icon": "shield"},
+	"great": {"name": "四叶草", "tag": "大暴更多", "desc": "「暴」率每级 +1.8%，\n由「伤」和「稳」转化过来", "icon": "clover"},
+	"simmer": {"name": "文火慢炖", "tag": "稳也涨钱", "desc": "锤出「稳」时估值也 +2%/级，\n并给狂暴充能 +1 格", "icon": "copper"},
+	"salvage": {"name": "碎铜回炉", "tag": "碎了少亏", "desc": "碎掉时多退本钱：\n回收比例 +2.5%/级（基础 20%）", "icon": "coin"},
+	"rage": {"name": "愈挫愈勇", "tag": "碎后更抗碎", "desc": "每次碎掉后下炉有保护：\n前 4 锤/级 碎率少 45%", "icon": "flame"},
+	"frenzy": {"name": "狂暴沙漏", "tag": "加狂暴时间", "desc": "狂暴免碎时间\n每级延长 +0.5 秒", "icon": "flame"},
+	"interest": {"name": "本钱生息", "tag": "收手多给钱", "desc": "收手时多给一笔利息：\n本炉本钱 × 6%/级（有上限）", "icon": "coin"},
 }
 
 static func fmt_money(v: float) -> String:
@@ -198,7 +199,7 @@ var restart_cd := 0.0
 var rage_hits := 0
 var rage_pending := 0
 
-var craft := {"start": 0, "value": 0, "fatigue": 0, "salvage": 0}
+var craft := {"start": 0, "value": 0, "fatigue": 0, "salvage": 0, "frz_ext": 0}
 
 var relics: Dictionary = {}
 var tickets := 0
@@ -417,7 +418,8 @@ func salvage_ratio() -> float:
 	return break_ratio()
 
 func frenzy_duration() -> float:
-	return cfg_frz_dur + 0.4 * float(relic("frenzy"))
+	# 狂暴时长进阶：基础 2.6 秒 + 狂暴沙漏符牌(+0.5秒/级) + 工坊秘技「狂暴延烧」(+0.4秒/级)
+	return cfg_frz_dur + 0.5 * float(relic("frenzy")) + 0.4 * float(craft.get("frz_ext", 0))
 
 func floor_value() -> float:
 	if not on_table:
@@ -454,11 +456,20 @@ func fatigue_pct() -> float:
 		return 0.0
 	return minf(cfg_fatigue_cap, effective_fatigue() * float(strikes_in_pot))
 
-func weights_dict() -> Dictionary:
+func weights_dict(ignore_frenzy: bool = false) -> Dictionary:
 	# 严格概率守恒 + 乘性相对减碎：减碎以乘性作用于 br 并将削减量等额补给 up/ho，总和恒为 100
-	if in_frenzy():
-		var gs := minf(45.0, 22.0 + 5.0 * float(relic("frenzy")) + (12.0 if bool(owned_treasures[6]) else 0.0))
-		return {"break": 0.0, "down": 0.0, "hold": 0.0, "up": 100.0 - gs, "great": gs}
+	if in_frenzy() and not ignore_frenzy:
+		# 狂暴只让「碎」为 0：其余 伤/稳/升/暴 保持彼此原有比例、等比归一放大到 100（显示多少实际就是多少）
+		var wn: Dictionary = weights_dict(true)
+		var dn_f: float = maxf(0.0, float(wn.get("down", 0.0)))
+		var ho_f: float = maxf(0.0, float(wn.get("hold", 0.0)))
+		var up_f: float = maxf(0.0, float(wn.get("up", 0.0)))
+		var gr_f: float = maxf(0.0, float(wn.get("great", 0.0)))
+		var sum_rest: float = dn_f + ho_f + up_f + gr_f
+		if sum_rest <= 0.0001:
+			return {"break": 0.0, "down": 0.0, "hold": 0.0, "up": 100.0, "great": 0.0}
+		var scale: float = 100.0 / sum_rest
+		return {"break": 0.0, "down": dn_f * scale, "hold": ho_f * scale, "up": up_f * scale, "great": gr_f * scale}
 	var base: Array = probs_table[clampi(level, 0, probs_table.size() - 1)].duplicate()
 	var br := float(base[0])
 	var dn := float(base[1])
@@ -857,13 +868,9 @@ func tick(dt: float) -> void:
 
 func _resolve(outc: String) -> void:
 	strikes += 1
-	if in_frenzy():
-		var w := weights_dict()
-		var is_gr := (outc == "great") or (outc != "up" and rng.randf() * 100.0 < float(w["great"]))
-		extra_mult = minf(EXTRA_MULT_CAP, extra_mult + (cfg_frz_gr if is_gr else cfg_frz_up))
-		_sync_value()
-		events.append({"type": "result", "outcome": "frenzy_great" if is_gr else "frenzy_up", "level": level, "value": value})
-		return
+	# 狂暴铁律：只免「碎」（碎率=0），其余升降稳暴全部按正常规则真实结算（真实升器型等级、换立绘、按 M 表涨估值）
+	if in_frenzy() and outc == "break":
+		outc = "hold"
 
 	strikes_in_pot += 1
 
@@ -952,13 +959,13 @@ func _check_unlocks() -> void:
 		events.append({"type": "unlock", "key": "stance", "text": "解锁【锤势切换】！点左下胶囊或右键/Tab：搏锤冲级快，稳锤更抗碎。"})
 	if not stake_unlocked and cashout_count >= 2:
 		stake_unlocked = true
-		events.append({"type": "unlock", "key": "stake", "text": "解锁【注额与胚料】！下方切换小/中/大注，点材料名解锁更高档材料。"})
+		events.append({"type": "unlock", "key": "stake", "text": "解锁【每炉本钱档】！按 B 或点下方胶囊切小/中/大注：押的本钱越多估值涨越猛，但碎了亏的本钱也越多。"})
 	if not refine_unlocked and cashout_count >= 6:
 		refine_unlocked = true
 		events.append({"type": "unlock", "key": "refine", "text": "解锁【材料精炼】！点下方材料名打开材料库，升品可让胚价翻倍、品质提升。"})
 	if not craft_unlocked and (cashout_count >= 8 or bool(tier_unlocked[1])):
 		craft_unlocked = true
-		events.append({"type": "unlock", "key": "craft", "text": "解锁右上【工坊秘技】！永久升级抢火、锋锐、炉温与回炉回收。"})
+		events.append({"type": "unlock", "key": "craft", "text": "解锁右上【工坊秘技】！花文钱永久升级减碎、连锤保护、回收本钱与「狂暴延烧」（加狂暴秒数）。"})
 	if not treasure_unlocked and cashout_count >= 10:
 		treasure_unlocked = true
 		events.append({"type": "unlock", "key": "treasure", "text": "右侧【珍宝阁】开张！请回镇店之宝提升金铺实力。"})
