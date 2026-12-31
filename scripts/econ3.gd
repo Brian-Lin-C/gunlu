@@ -19,8 +19,9 @@ const RANK_STAKE_GROW := 2.0     # 每品胚价 x2（15 品满阶 = x32768）
 const RANK_QUALITY_PER_LV := 0.5 # 每品基础碎率 -0.5%（满 15 品 -7.5%，从 br 扣给 up，受总保底约束）
 const RANK_GREAT_PER_LV := 0.3   # 每品大暴率 +0.3%（满 15 品 +4.5%，只从 hold 扣）
 
-const BET_MULTS := [0.5, 1.0, 2.5]  # 注额档：小注 x0.5 / 中注 x1 / 大注 x2.5
-const BET_NAMES := ["小注 ×0.5", "中注 ×1", "大注 ×2.5"]
+# 已移除「注额杠杆」：每炉本钱只由材料底价 × 2^品阶 决定（保留旧接口常量兼容，三档均固定为标准 1.0）
+const BET_MULTS := [1.0, 1.0, 1.0]
+const BET_NAMES := ["标准本钱", "标准本钱", "标准本钱"]
 const BET_RATIOS := BET_MULTS       # 兼容旧引用
 
 const RANK_TITLES := ["凡品", "良品", "精品", "极品", "灵品", "玄品", "妙品", "宝品", "法品", "名器", "王品", "皇品", "帝品", "尊品", "圣品", "神品", "仙品", "道品", "灵宝", "玄宝", "天宝", "神器", "仙器", "道器", "至尊", "无双", "混沌", "鸿蒙", "太初", "无极", "混元"]
@@ -30,10 +31,10 @@ const TREASURES := [
 	{"name": "金貔貅", "price": 100000, "perk": "碎裂铜渣回收比例 +6%", "art": "res://art/treasure_2.png"},
 	{"name": "珊瑚树", "price": 3200000, "perk": "大暴率 +2.5%（优先转化掉级）", "art": "res://art/treasure_3.png"},
 	{"name": "传国金玺", "price": 180000000, "perk": "金铺小成开下卷，收手赏钱 +8%", "art": "res://art/treasure_4.png"},
-	{"name": "九龙金鼎", "price": 3000000000000, "perk": "基础碎率再降 8%（相对削减）", "art": "res://art/treasure_5.png"},
-	{"name": "聚宝神盆", "price": 80000000000000, "perk": "收手额外赏钱再 +20%", "art": "res://art/treasure_6.png"},
-	{"name": "乾坤金匣", "price": 3000000000000000, "perk": "狂暴只需 9 格充能，连锤疲劳增速降低", "art": "res://art/treasure_7.png"},
-	{"name": "混元紫金阙", "price": 25000000000000000, "perk": "登临御用金铺通关！前 12 锤额外抢火加成", "art": "res://art/treasure_8.png"},
+	{"name": "九龙金鼎", "price": 1500000000000, "perk": "基础碎率再降 8%（相对削减）", "art": "res://art/treasure_5.png"},
+	{"name": "聚宝神盆", "price": 8000000000000, "perk": "收手额外赏钱再 +20%", "art": "res://art/treasure_6.png"},
+	{"name": "乾坤金匣", "price": 100000000000000, "perk": "狂暴只需 9 格充能，连锤疲劳增速降低", "art": "res://art/treasure_7.png"},
+	{"name": "混元紫金阙", "price": 3000000000000000, "perk": "登临御用金铺通关！前 12 锤额外抢火加成", "art": "res://art/treasure_8.png"},
 ]
 
 const CRAFT_INFO := {
@@ -959,7 +960,7 @@ func _check_unlocks() -> void:
 		events.append({"type": "unlock", "key": "stance", "text": "解锁【锤势切换】！点左下胶囊或右键/Tab：搏锤冲级快，稳锤更抗碎。"})
 	if not stake_unlocked and cashout_count >= 2:
 		stake_unlocked = true
-		events.append({"type": "unlock", "key": "stake", "text": "解锁【每炉本钱档】！按 B 或点下方胶囊切小/中/大注：押的本钱越多估值涨越猛，但碎了亏的本钱也越多。"})
+		events.append({"type": "unlock", "key": "stake", "text": "解锁【材料库换料】！点底部材料胶囊或按 M：好料每炉本钱更高、估值冲得更猛，想省本钱就切回低档料。"})
 	if not refine_unlocked and cashout_count >= 6:
 		refine_unlocked = true
 		events.append({"type": "unlock", "key": "refine", "text": "解锁【材料精炼】！点下方材料名打开材料库，升品可让胚价翻倍、品质提升。"})

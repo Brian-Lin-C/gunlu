@@ -312,9 +312,9 @@ const RECT_CRAFT := Rect2(1024, 22, 88, 42)
 const RECT_HELP := Rect2(1122, 22, 104, 42)
 
 # 底部胶囊（锤势 / 注额 / 材料库）
-const RECT_STANCE := Rect2(292, 644, 182, 38)
-const RECT_STAKE_PILL := Rect2(482, 644, 262, 38)
-const RECT_MAT := Rect2(752, 644, 236, 38)
+const RECT_STANCE := Rect2(410, 644, 216, 38)
+const RECT_STAKE_PILL := Rect2(482, 644, 262, 38)  # 注额胶囊已移除（常量仅保留兼容，面板永不显示）
+const RECT_MAT := Rect2(654, 644, 216, 38)
 const BOTTOM_PILL_R := Rect2(286, 600, 708, 36)  # 提示牌上移到大按钮正下方（与功能小胶囊对调，离开窗口底边）
 
 # 弹窗面板全局矩形与按钮矩形（全部在面板内，子 Label 用面板内局部坐标）
@@ -1096,23 +1096,23 @@ func _build_scene() -> void:
 	stance_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stance_box)
 	stance_pill = add_panel(stance_box, RECT_STANCE, Color(1.0, 0.93, 0.80), Color(0.88, 0.56, 0.14), 19, false)
-	lbl_stance = add_lbl(stance_pill, Vector2(0, 0), Vector2(150, 38), "锤势：搏锤", 16, Color(0.72, 0.36, 0.04), true)
+	lbl_stance = add_lbl(stance_pill, Vector2(6, 0), Vector2(166, 38), "锤势：搏锤", 16, Color(0.72, 0.36, 0.04), true)
 	var stance_cap := add_panel(stance_pill, Rect2(RECT_STANCE.size.x - 40, 7, 32, 24), Color(1, 1, 1, 0.85), BORDER_SOFT, 7, false)
 	add_lbl(stance_cap, Vector2.ZERO, stance_cap.size, "Tab", 11, INK_SOFT, true)
 
-	# 底部注额胶囊（点击或 B 键切小/中/大注）与材料库入口（点击或 M 键）
+	# 底部仅保留「材料库入口」胶囊（注额杠杆已移除：调节本钱直接换材料档，最直观）
 	stake_box = Control.new()
 	stake_box.position = Vector2.ZERO
 	stake_box.size = Vector2(1280, 720)
 	stake_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stake_box)
-	bet_pill_panel = add_panel(stake_box, RECT_STAKE_PILL, PAPER, GOLD_BORDER, 19, false)
-	lbl_stake = add_lbl(bet_pill_panel, Vector2(10, 0), Vector2(208, 38), "中注 · 本钱 50", 14, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-	var bet_cap := add_panel(bet_pill_panel, Rect2(RECT_STAKE_PILL.size.x - 40, 7, 32, 24), Color(0.96, 0.93, 0.85), BORDER_SOFT, 7, false)
-	add_lbl(bet_cap, Vector2.ZERO, bet_cap.size, "B", 12, INK, true)
+	bet_pill_panel = Panel.new()
+	bet_pill_panel.visible = false
+	lbl_stake = Label.new()
+	lbl_stake.visible = false
 
 	mat_entry_panel = add_panel(stake_box, RECT_MAT, Color(1.0, 0.95, 0.82), GOLD_BORDER, 19, false)
-	lbl_mat_entry = add_lbl(mat_entry_panel, Vector2(10, 0), Vector2(188, 38), "粗铜料·凡品", 14, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl_mat_entry = add_lbl(mat_entry_panel, Vector2(10, 0), Vector2(166, 38), "粗铜料·凡品", 14, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
 	var mat_cap := add_panel(mat_entry_panel, Rect2(RECT_MAT.size.x - 40, 7, 32, 24), Color(1, 1, 1, 0.88), GOLD_BORDER, 7, false)
 	add_lbl(mat_cap, Vector2.ZERO, mat_cap.size, "M", 12, GOLD_DARK, true)
 	stake_box.visible = false
@@ -1286,7 +1286,7 @@ func _build_overlays() -> void:
 		"1. 空格（或橙钮）锤它冲级；回车 / S（或绿钮）收手落袋。",
 		"2. 概率条：碎=碎裂亏本钱、伤=掉1级、稳=不变、升=+1级、暴=+2级！",
 		"3. Tab / 右键切锤势：搏锤冲得快，稳锤更抗碎。",
-		"4. B 换每炉押的本钱档（小注省本钱、大注冲估值），M 换好料。",
+		"4. M 换材料（换料就是换本钱！料越好本钱越高、估值越猛）。",
 		"5. 狂暴只让「碎」变0、其余照常！G 秘技里「狂暴延烧」可加秒数。",
 		"6. 集齐8宝大通关！诀窍：M精炼升品翻倍本钱滚大钱，留够本钱再请宝。",
 	]
@@ -1297,7 +1297,7 @@ func _build_overlays() -> void:
 		rl.custom_minimum_size = Vector2.ZERO
 		rl.size = Vector2(708, 48)
 		help_rule_lbls.append(rl)
-	var foot_tip := add_lbl(hp, Vector2(16, 430), Vector2(748, 26), "快捷键：空格锻造 · S/回车收手 · Tab 锤势 · B 注额 · M 材料 · G 秘技 · P 图鉴", 13, INK_SOFT)
+	var foot_tip := add_lbl(hp, Vector2(16, 430), Vector2(748, 26), "快捷键：空格锻造 · S/回车收手 · Tab 锤势 · M 材料 · G 秘技 · P 图鉴", 13, INK_SOFT)
 	foot_tip.size = Vector2(748, 26)
 	var hcl_pos := HELP_CLOSE_R.position - HELP_PANEL_R.position
 	var hb2 := add_panel(hp, Rect2(hcl_pos.x, hcl_pos.y, HELP_CLOSE_R.size.x, HELP_CLOSE_R.size.y), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 14, false)
@@ -1316,7 +1316,7 @@ func _build_overlays() -> void:
 	mat_overlay.add_child(mv)
 	mat_panel = add_panel(mat_overlay, MAT_PANEL_R, PAPER, GOLD_BORDER, 24)
 	add_lbl(mat_panel, Vector2(24, 12), Vector2(740, 38), "材料库 · 好料与精炼升品", 26, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-	add_lbl(mat_panel, Vector2(26, 50), Vector2(880, 24), "升品使该料胚价翻倍、品质提升并换品阶称号（15 品后品质圆满，继续翻倍胚价，上限 30 品混元）", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+	add_lbl(mat_panel, Vector2(26, 50), Vector2(880, 24), "升品使该料每炉本钱翻倍、品质提升并换品阶称号（15 品后品质圆满，继续翻倍本钱，上限 30 品混元）", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
 	mat_close_panel = add_panel(mat_panel, Rect2(800, 16, 116, 36), PAPER, BORDER_SOFT, 10, false)
 	add_lbl(mat_close_panel, Vector2.ZERO, mat_close_panel.size, "关闭 Esc", 14, INK, true)
 
@@ -1337,11 +1337,11 @@ func _build_overlays() -> void:
 		mat_use_panels.append(ub); mat_use_lbls.append(ul)
 		mat_refine_panels.append(rb); mat_refine_lbls.append(rl2)
 
-	# 材料库底部「小注试新料」横条：一键解锁/切换下一档并自动配小注 ×0.5 降低试错成本
+	# 材料库底部「一键试新料」横条：一键解锁/换用下一档好料（无注额概念，直接写清新料每炉本钱）
 	mat_trial_panel = add_panel(mat_panel, MAT_TRIAL_LOCAL_R, Color(1.0, 0.95, 0.80), GOLD_BORDER, 14, false)
 	var mt_badge := add_panel(mat_trial_panel, Rect2(14, 15, 40, 40), Color(1.0, 0.86, 0.45), GOLD_DARK, 20, false)
-	add_lbl(mt_badge, Vector2.ZERO, mt_badge.size, "小", 18, Color(0.45, 0.24, 0.02), true)
-	mat_trial_lbl_t = add_lbl(mat_trial_panel, Vector2(66, 8), Vector2(506, 28), "小注试新料", 16, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	add_lbl(mt_badge, Vector2.ZERO, mt_badge.size, "料", 18, Color(0.45, 0.24, 0.02), true)
+	mat_trial_lbl_t = add_lbl(mat_trial_panel, Vector2(66, 8), Vector2(506, 28), "一键试新料", 16, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
 	mat_trial_lbl_d = add_lbl(mat_trial_panel, Vector2(66, 36), Vector2(506, 26), "", 12, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
 	mat_trial_btn = add_panel(mat_trial_panel, Rect2(584, 13, 288, 44), Color(1.0, 0.80, 0.28), GOLD_DARK, 11, false)
 	mat_trial_lbl_btn = add_lbl(mat_trial_btn, Vector2(6, 0), Vector2(276, 44), "试锻", 14, Color(0.25, 0.15, 0.02), true)
@@ -1569,11 +1569,6 @@ func _click_at(p: Vector2) -> void:
 		_press_forge()
 	elif RECT_CASH.has_point(p):
 		_press_cashout()
-	elif econ.stake_unlocked and RECT_STAKE_PILL.has_point(p):
-		econ.cycle_bet_mode()
-		_press_feedback("bet_mode")
-		_toast_text = "每炉本钱切为【%s】：下一炉押 %s 文（押多估值涨得猛，押少更稳当）" % [String(BET_SHORT[clampi(int(econ.bet_mode), 0, 2)]), _fmt_money(econ.raw_stake_for(int(econ.next_tier)))]
-		_toast_t = 2.2
 	elif econ.stake_unlocked and RECT_MAT.has_point(p):
 		mat_open = true
 		mat_overlay.visible = true
@@ -1716,9 +1711,6 @@ func _key_press(key: int) -> void:
 		KEY_TAB, KEY_Q:
 			if bool(econ.stance_unlocked):
 				econ.toggle_stance()
-		KEY_B:
-			if bool(econ.stake_unlocked):
-				econ.cycle_bet_mode()
 		KEY_M:
 			if bool(econ.stake_unlocked):
 				mat_open = true
@@ -1730,12 +1722,6 @@ func _key_press(key: int) -> void:
 			else:
 				_toast_text = "收手满 8 次或解锁精银料后，解锁【工坊秘技】（快捷键 G）。"
 				_toast_t = 3.0
-		KEY_LEFT:
-			if bool(econ.stake_unlocked):
-				econ.set_bet_mode((int(econ.bet_mode) + 2) % 3)
-		KEY_RIGHT:
-			if bool(econ.stake_unlocked):
-				econ.set_bet_mode((int(econ.bet_mode) + 1) % 3)
 		KEY_T:
 			econ.toggle_auto()
 		KEY_P:
@@ -1828,14 +1814,14 @@ func _handle_event(ev: Dictionary) -> void:
 			sfx.play_fanfare()
 			_spawn_sparks(24, TIER_FX[new_t]["star"], TIER_FX[new_t]["star2"])
 			_spawn_stars(18, TIER_FX[new_t]["star"])
-			_toast_text = "解锁好料【%s】！已选为下炉用料，胚价基数更高、料性更耐打。" % String(ev["name"])
+			_toast_text = "解锁好料【%s】！已选为下炉用料，每炉本钱更高、估值上限也更高！" % String(ev["name"])
 			_toast_t = 3.8
 		"tier_refined":
 			sfx.play_cash()
 			sfx.play_stamp()
 			_spawn_stars(22, GOLD)
 			_polish_sweep_t = 0.40
-			_toast_text = "精炼升品成功！【%s】臻至 %s，胚价翻倍、品质更优！" % [String(ev["name"]), String(ev["title"])]
+			_toast_text = "精炼升品成功！【%s】臻至 %s，每炉本钱翻倍、品质更优！" % [String(ev["name"]), String(ev["title"])]
 			_toast_t = 3.6
 		"craft_upgraded":
 			sfx.play_stamp()
@@ -2506,7 +2492,7 @@ func _refresh_ui() -> void:
 		cash_btn.add_theme_stylebox_override("panel", _sb("cash_urge_gold", Color(0.15, 0.75, 0.35), Color(1.0, 0.88, 0.28), 4, 20, true, 7))
 	lbl_cash_main.modulate.a = 1.0 if econ.can_cash_out() else 0.8
 
-	# 底部三胶囊（锤势 / 注额 / 材料库）
+	# 底部仅保留两个核心决策胶囊（锤势 / 材料库），对称居中、干净直观
 	stance_box.visible = bool(econ.stance_unlocked) and not _modal_any_open()
 	lbl_stance.text = "锤势：稳锤" if int(econ.stance) == 1 else "锤势：搏锤"
 	if int(econ.stance) == 1:
@@ -2516,10 +2502,10 @@ func _refresh_ui() -> void:
 		stance_pill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.93, 0.80), Color(0.88, 0.56, 0.14), 2, 19, false))
 		lbl_stance.add_theme_color_override("font_color", Color(0.72, 0.36, 0.04))
 
+	bet_pill_panel.visible = false
 	stake_box.visible = bool(econ.stake_unlocked) and not _modal_any_open()
 	if econ.stake_unlocked:
 		var nt_next := clampi(int(econ.next_tier), 0, 4)
-		_fit_font(lbl_stake, "%s · 本钱 %s" % [String(BET_SHORT[clampi(int(econ.bet_mode), 0, 2)]), _fmt_money(econ.raw_stake_for(nt_next))], 14, 11)
 		_fit_font(lbl_mat_entry, "%s·%s" % [String(Econ3.TIER_NAMES[nt_next]), String(econ.fmt_rank_title(nt_next))], 14, 11)
 		if _can_afford_next_tier_trial():
 			mat_entry_panel.add_theme_stylebox_override("panel", _sb("mat_ent_hi", Color(1.0, 0.88, 0.50), GOLD_DARK, 2, 19, false))
@@ -2555,10 +2541,8 @@ func _refresh_ui() -> void:
 		lbl_bottom.text = "碎=整炉报废(含疲劳+%d%%) · 伤=掉1级 · 稳=不变 · 升=+1级 · 暴=+2级" % roundi(float(econ.fatigue_pct()))
 	elif stance_box.visible and RECT_STANCE.has_point(mp):
 		lbl_bottom.text = "搏锤：冲级快、大暴多｜稳锤：碎率大幅降低、但更求稳。右键 / Tab 切换！"
-	elif stake_box.visible and RECT_STAKE_PILL.has_point(mp):
-		lbl_bottom.text = "每炉押的本钱档（按 B 或点击换档）：小注押一半稳、中注标准、大注押 2.5 倍冲估值！下炉押本钱 %s 文" % _fmt_money(econ.raw_stake_for(int(econ.next_tier)))
 	elif stake_box.visible and RECT_MAT.has_point(mp):
-		lbl_bottom.text = "材料库（按 M）：解锁好料换卷集图鉴，底部「小注试新料」可自动配小注稳试"
+		lbl_bottom.text = "材料库（按 M）：换料就是换每炉本钱！下炉本钱 %s 文——想省本钱换低档料，想冲估值换好料" % _fmt_money(econ.raw_stake_for(int(econ.next_tier)))
 
 	# 左栏
 	left_panel.visible = bool(econ.tickets_unlocked) and not _modal_any_open()
@@ -2601,8 +2585,8 @@ func _sync_modal_labels() -> void:
 			var rank := int(econ.tier_rank[t])
 			mat_name_lbls[t].text = "%s · %s" % [String(Econ3.TIER_NAMES[t]), String(econ.fmt_rank_title(t))]
 			var cur_use_mark := "（当前选用）" if int(econ.next_tier) == t else ""
-			var info1 := "标准档每炉本钱 %s%s · 已精炼 %d 品" % [_fmt_money(econ.raw_stake_for(t, 1)), cur_use_mark, rank]
-			var info2 := "升品：胚价翻倍、碎率相对降低、大暴更易" if rank < 15 else "15 品品质圆满，升品继续翻倍胚价"
+			var info1 := "每炉本钱 %s%s · 已精炼 %d 品" % [_fmt_money(econ.raw_stake_for(t, 1)), cur_use_mark, rank]
+			var info2 := "升品：每炉本钱翻倍、碎率降低、大暴更易" if rank < 15 else "15 品品质圆满，升品继续翻倍本钱"
 			mat_info_lbls[t].text = info1 + "\n" + info2
 			var ub: Panel = mat_use_panels[t]
 			var ul: Label = mat_use_lbls[t]
@@ -2641,22 +2625,22 @@ func _sync_modal_labels() -> void:
 			var ti := _mat_trial_info()
 			var t_name := String(ti.get("name", ""))
 			if String(ti["reason"]) == "top":
-				_set_lbl(mat_trial_lbl_t, "小注试新料 · 当前已是最高档材料")
-				_set_lbl(mat_trial_lbl_d, "已选翡翠料顶档；点底部注额胶囊或按 B 切小注（胚价 ×0.5）更稳")
+				_set_lbl(mat_trial_lbl_t, "一键试新料 · 已是最高档材料")
+				_set_lbl(mat_trial_lbl_d, "当前已是【翡翠料】顶档；想省本钱可点上方低档材料切回")
 				_fit_font(mat_trial_lbl_btn, "已至最高档", 14, 11)
 				mat_trial_btn.add_theme_stylebox_override("panel", _sb("mt_btn_off", Color(0.92, 0.90, 0.84), BORDER_SOFT, 2, 11, false))
 				mat_trial_lbl_btn.add_theme_color_override("font_color", INK_SOFT)
 			elif not bool(ti["ok"]):
 				var lack := maxf(0.0, float(ti["fee"]) - float(econ.bank))
-				_set_lbl(mat_trial_lbl_t, "小注试新料：解锁下一档【%s】" % t_name)
-				_set_lbl(mat_trial_lbl_d, "解锁费 %s 文（还差 %s）｜新料小注每炉只押 %s 文" % [_fmt_money(float(ti["fee"])), _fmt_money(lack), _fmt_money(float(ti["small_stake"]))])
+				_set_lbl(mat_trial_lbl_t, "一键试新料：解锁下一档【%s】" % t_name)
+				_set_lbl(mat_trial_lbl_d, "解锁费 %s 文（还差 %s）｜新料每炉本钱 %s 文" % [_fmt_money(float(ti["fee"])), _fmt_money(lack), _fmt_money(float(ti["small_stake"]))])
 				_fit_font(mat_trial_lbl_btn, "解锁费还差 %s" % _fmt_money(lack), 14, 10)
 				mat_trial_btn.add_theme_stylebox_override("panel", _sb("mt_btn_lack", Color(0.93, 0.90, 0.82), BORDER_SOFT, 2, 11, false))
 				mat_trial_lbl_btn.add_theme_color_override("font_color", INK_SOFT)
 			else:
-				_set_lbl(mat_trial_lbl_t, ("小注试新料：解锁并试锻【%s】" % t_name) if bool(ti["locked"]) else ("小注试新料：换用【%s】小注稳锻" % t_name))
-				_set_lbl(mat_trial_lbl_d, "小注每炉只押 %s 文（标准档一半）稳着试；钱厚了按 B 换标准档" % _fmt_money(float(ti["small_stake"])))
-				_fit_font(mat_trial_lbl_btn, ("解锁（%s）并小注试锻" % _fmt_money(float(ti["fee"]))) if bool(ti["locked"]) else ("切到【%s】小注试锻" % t_name), 14, 10)
+				_set_lbl(mat_trial_lbl_t, ("一键试新料：解锁并换用【%s】" % t_name) if bool(ti["locked"]) else ("一键试新料：换用【%s】试试" % t_name))
+				_set_lbl(mat_trial_lbl_d, "换用后每炉本钱为 %s 文（本钱更高、估值上限更高），想省本钱可切回低档料" % _fmt_money(float(ti["small_stake"])))
+				_fit_font(mat_trial_lbl_btn, ("解锁（%s）并换用" % _fmt_money(float(ti["fee"]))) if bool(ti["locked"]) else ("换用【%s】" % t_name), 14, 10)
 				mat_trial_btn.add_theme_stylebox_override("panel", _sb("mt_btn_hi", Color(1.0, 0.80, 0.28), GOLD_DARK, 2, 11, false))
 				mat_trial_lbl_btn.add_theme_color_override("font_color", Color(0.25, 0.15, 0.02))
 
@@ -2720,7 +2704,7 @@ func _bottom_line() -> String:
 	if bool(econ.tickets_unlocked) and left_panel.visible and int(econ.relic_tickets) > 0:
 		return "有 %d 张兑换券未使用！点左侧发光的「赌具箱」三选一强化符牌" % int(econ.relic_tickets)
 	if _can_afford_next_tier_trial():
-		return "可试新料啦！点右下材料名或按 M，用底部「小注试新料」稳试更高档（胚价减半）"
+		return "可试新料啦！点右下材料胶囊或按 M，用底部「一键试新料」换更高档好料"
 	if _can_afford_craft_any():
 		return "秘技可以升级啦！点右上金色「秘技 G」永久强化降碎手艺"
 	if econ.in_frenzy():
@@ -2729,7 +2713,7 @@ func _bottom_line() -> String:
 		return "本炉已锤 %d 次，连锤疲劳让碎率 +%d%%（收手立即清零）" % [int(econ.strikes_in_pot), roundi(float(econ.fatigue_pct()))]
 	if int(econ.prob_percents()[0]) >= 22 and float(econ.profit()) > 0.0:
 		return "碎率不低了！按回车/S 收手落袋为安，或者右键切稳锤。"
-	return "空格=锻造 · 回车/S=收手 · Tab=锤势 · B=注额 · M=材料库 · G=秘技"
+	return "空格=锻造 · 回车/S=收手 · Tab=锤势 · M=材料库 · G=秘技"
 
 func _can_afford_craft_any() -> bool:
 	if not bool(econ.craft_unlocked):
@@ -2779,7 +2763,7 @@ func _press_mat_trial() -> bool:
 	var info := _mat_trial_info()
 	if not bool(info["ok"]):
 		if String(info["reason"]) != "top":
-			_toast_text = "小注试新料：解锁费还差 %s 文，先在当前料上稳几炉吧！" % _fmt_money(maxf(0.0, float(info["fee"]) - float(econ.bank)))
+			_toast_text = "试新料：解锁费还差 %s 文，先在当前料上稳几炉吧！" % _fmt_money(maxf(0.0, float(info["fee"]) - float(econ.bank)))
 			_toast_t = 3.5
 		return false
 	var target_t := int(info["target"])
@@ -2788,12 +2772,12 @@ func _press_mat_trial() -> bool:
 	if not bool(r.get("ok", false)):
 		_drain_events()
 		return false
-	econ.set_bet_mode(0)
+	econ.set_bet_mode(1)
 	mat_open = false
 	mat_overlay.visible = false
 	_drain_events()
 	# 在事件 drain 之后写入提示，避免被 tier_unlocked 事件 toast 覆盖
-	_toast_text = "下炉起用【%s】小注试锻（胚 %s 文）！钱厚了按 B 升中注" % [String(Econ3.TIER_NAMES[target_t]), _fmt_money(float(econ.raw_stake_for(target_t, 0)))]
+	_toast_text = "试新料已换用【%s】！下炉每炉本钱 %s 文（想省本钱可在材料库切回低档）" % [String(Econ3.TIER_NAMES[target_t]), _fmt_money(float(econ.raw_stake_for(target_t, 1)))]
 	_toast_t = 4.5
 	if was_locked:
 		sfx.play_fanfare()
@@ -2936,7 +2920,7 @@ func _run_autotest() -> void:
 	_scene_check(String(lbl_title.text).replace(" ", "") == "千锤一注" and String(lbl_subtitle.text).contains("见好就收"), "顶栏游戏主标题已更名为千锤一注且副标题保留见好就收")
 	var layout_swap_ok: bool = BOTTOM_PILL_R.position.y < RECT_STANCE.position.y and BOTTOM_PILL_R.position.y > RECT_FORGE.end.y
 	layout_swap_ok = layout_swap_ok and not BOTTOM_PILL_R.intersects(RECT_FORGE) and not BOTTOM_PILL_R.intersects(RECT_CASH)
-	layout_swap_ok = layout_swap_ok and not BOTTOM_PILL_R.intersects(RECT_STANCE) and not BOTTOM_PILL_R.intersects(RECT_STAKE_PILL) and not BOTTOM_PILL_R.intersects(RECT_MAT)
+	layout_swap_ok = layout_swap_ok and not BOTTOM_PILL_R.intersects(RECT_STANCE) and not BOTTOM_PILL_R.intersects(RECT_MAT) and not RECT_STANCE.intersects(RECT_MAT)
 	layout_swap_ok = layout_swap_ok and not TUT_PANEL_R.intersects(RECT_FORGE.grow(6.0)) and not TUT_PANEL_R.intersects(RECT_CASH.grow(6.0))
 	layout_swap_ok = layout_swap_ok and TUT_PANEL_R.end.y < 700.0 and not TUT_PANEL_R.intersects(RECT_FULLSCREEN)
 	_scene_check(layout_swap_ok and bottom_pill.position == BOTTOM_PILL_R.position, "提示牌上移到大按钮正下方并与最底排小胶囊对调，所有矩形互不重叠不贴底边")
@@ -2981,16 +2965,13 @@ func _run_autotest() -> void:
 	_drain_events()
 	await _wait_frames(2)
 	_refresh_ui()
-	_scene_check(int(econ.cashout_count) >= 2 and bool(econ.stake_unlocked) and stake_box.visible, "第 2 次收手后解锁注额与材料胶囊")
+	_scene_check(int(econ.cashout_count) >= 2 and bool(econ.stake_unlocked) and stake_box.visible and mat_entry_panel.visible and not bet_pill_panel.visible, "第 2 次收手后解锁材料库胶囊且注额胶囊已彻底移除")
 
-	# 3. 注额档切换（点击胶囊与 B 键）
+	# 3. 注额已彻底移除：B 键与原注额位置均不再切注额，材料胶囊正常打开材料库
 	econ.set_bet_mode(1)
-	var bm0 := int(econ.bet_mode)
-	_click_at(RECT_STAKE_PILL.get_center())
-	_scene_check(int(econ.bet_mode) != bm0, "点击注额胶囊切换注额档")
 	_key_press(KEY_B)
-	_scene_check(int(econ.bet_mode) == (bm0 + 2) % 3, "按 B 键循环切换注额档")
-	econ.set_bet_mode(1)
+	_click_at(Rect2(482, 644, 262, 38).get_center())
+	_scene_check(int(econ.bet_mode) == 1 and not mat_open, "移除注额后按 B 或点击旧注额区域不再产生下注切换")
 
 	# 4. 材料库弹窗：开关、文字不越界、解锁/选用、精炼升品翻倍
 	_key_press(KEY_M)
@@ -3038,10 +3019,10 @@ func _run_autotest() -> void:
 	for ml in [mat_trial_lbl_t, mat_trial_lbl_d, mat_trial_lbl_btn]:
 		if not mt_r.encloses((ml as Label).get_global_rect()) or not _text_fits(ml as Label):
 			mt_in_ok = false
-	_scene_check(mt_in_ok and _can_afford_next_tier_trial(), "材料库「小注试新料」横条与行卡零重叠、文字不溢出且可试态正确")
+	_scene_check(mt_in_ok and _can_afford_next_tier_trial(), "材料库「一键试新料」横条与行卡零重叠、文字不溢出且可试态正确")
 	_click_at(mat_trial_btn.get_global_rect().get_center())
 	await _wait_frames(2)
-	_scene_check(bool(econ.tier_unlocked[2]) and int(econ.next_tier) == 2 and int(econ.bet_mode) == 0 and not mat_open and String(_toast_text).contains("小注试锻"), "点击小注试新料成功解锁大金、设为下炉用料、自动切小注并给出明确提示")
+	_scene_check(bool(econ.tier_unlocked[2]) and int(econ.next_tier) == 2 and int(econ.bet_mode) == 1 and not mat_open and String(_toast_text).contains("试新料") and absf(float(econ.raw_stake_for(2)) - 5000.0 * pow(2.0, float(econ.tier_rank[2]))) < 0.01, "点击一键试新料成功解锁大金并换用、保持标准本钱无注额倍率且提示清楚")
 	# 差钱置灰拒绝测试
 	econ.bank = 100.0
 	econ.select_tier(2)
@@ -3050,7 +3031,7 @@ func _run_autotest() -> void:
 	_refresh_ui()
 	_click_at(mat_trial_btn.get_global_rect().get_center())
 	await _wait_frames(2)
-	_scene_check(not bool(econ.tier_unlocked[3]) and int(econ.next_tier) == 2 and String(_toast_text).contains("解锁费还差"), "钱袋不足时小注试新料不扣费不解锁并提示差额")
+	_scene_check(not bool(econ.tier_unlocked[3]) and int(econ.next_tier) == 2 and String(_toast_text).contains("解锁费还差"), "钱袋不足时一键试新料不扣费不解锁并提示差额")
 	_key_press(KEY_ESCAPE)
 	econ.select_tier(0)
 	econ.set_bet_mode(1)
@@ -4327,7 +4308,7 @@ func _sync_tujian() -> void:
 
 	if _tujian_dirty_ui and tujian_view == 0:
 		tujian_lbl_total.text = "已点亮 %d/155" % _tujian_total_count()
-		var sub_default := "打出来过的器物自动点亮立绘并永久记录 · 未点亮的只留剪影 · 集齐一卷豪赏胚价 x120 文"
+		var sub_default := "打出来过的器物自动点亮立绘并永久记录 · 未点亮的只留剪影 · 集齐一卷立领巨额豪赏"
 		tujian_lbl_sub.text = _tujian_banner if _tujian_banner != "" else sub_default
 		tujian_lbl_sub.add_theme_color_override("font_color", GREEN.darkened(0.15) if _tujian_banner != "" else INK_SOFT)
 		for t in 5:
