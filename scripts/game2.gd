@@ -307,6 +307,9 @@ const CRAFT_ORDER := ["start", "value", "fatigue", "salvage", "frz_ext"]
 # 顶部按钮
 const RECT_TUJIAN := Rect2(830, 22, 88, 42)
 const RECT_FULLSCREEN := Rect2(24, 680, 96, 30)
+const RECT_BG_SKIN := Rect2(128, 680, 142, 30)
+const BG_SKINS := ["res://art/bg_stage_cloisonne.webp", "res://art/bg_stage_zitan.webp", "res://art/bg_stage_obsidian.webp"]
+const BG_SKIN_NAMES := ["景泰蓝", "紫檀金", "曜石金"]
 const RECT_SOUND := Rect2(926, 22, 88, 42)
 const RECT_CRAFT := Rect2(1024, 22, 88, 42)
 const RECT_HELP := Rect2(1122, 22, 104, 42)
@@ -401,6 +404,10 @@ var lbl_under_item: Label = null
 var forge_btn: Panel = null
 var fs_btn_panel: Panel = null
 var lbl_fs_btn: Label = null
+var bg_tex_rect: TextureRect = null
+var bg_skin_btn_panel: Panel = null
+var lbl_bg_skin: Label = null
+var _bg_idx := 0
 var _fs_toggles := 0
 var _is_touch := false
 var _telemetry_t := 0.0
@@ -810,6 +817,7 @@ func _ready() -> void:
 	_build_scene()
 	_tujian_load()
 	_tut_load()
+	_bg_load()
 
 	var args := OS.get_cmdline_user_args()
 	if "--capture" in args:
@@ -918,8 +926,8 @@ func add_tex(parent: Node, pos: Vector2, sz: Vector2, tex: Texture2D) -> Texture
 	return t
 
 func _build_scene() -> void:
-	# 背景：墨玉丝绒 + 暖金舞台聚光桌面（原 bg_workshop.jpg 保留未删）
-	add_tex(self, Vector2.ZERO, Vector2(1280, 720), load("res://art/bg_stage_lux.webp"))
+	# 背景：AI 定制高级舞台背景（默认景泰蓝金，可在左下角切换紫檀金/曜石金并本地记忆）
+	bg_tex_rect = add_tex(self, Vector2.ZERO, Vector2(1280, 720), load(String(BG_SKINS[0])))
 
 	# 顶部钱袋卡片（奶油白底金边）
 	bank_card = add_panel(self, Rect2(50, 14, 264, 62), PAPER, GOLD_BORDER, 16)
@@ -1127,6 +1135,8 @@ func _build_scene() -> void:
 
 	fs_btn_panel = add_panel(self, RECT_FULLSCREEN, PAPER, GOLD_BORDER, 10, false)
 	lbl_fs_btn = add_lbl(fs_btn_panel, Vector2.ZERO, fs_btn_panel.size, "全屏", 14, INK, true)
+	bg_skin_btn_panel = add_panel(self, RECT_BG_SKIN, PAPER, GOLD_BORDER, 10, false)
+	lbl_bg_skin = add_lbl(bg_skin_btn_panel, Vector2.ZERO, bg_skin_btn_panel.size, "背景：景泰蓝", 13, INK, true)
 
 	# 左栏赌具箱
 	left_panel = add_panel(self, RECT_LEFT_PANEL, PAPER_WARM, GOLD_BORDER, 20)
@@ -1555,6 +1565,9 @@ func _click_at(p: Vector2) -> void:
 		_set_tujian(true)
 	elif RECT_FULLSCREEN.has_point(p):
 		_toggle_fullscreen()
+		_refresh_ui()
+	elif RECT_BG_SKIN.has_point(p) and bg_skin_btn_panel != null and bg_skin_btn_panel.visible:
+		cycle_bg_skin()
 		_refresh_ui()
 	elif tut_active and not _modal_any_open() and tut_skip_btn != null and tut_skip_btn.visible and tut_skip_btn.get_global_rect().has_point(p):
 		_tut_finish()
@@ -2572,6 +2585,9 @@ func _refresh_ui() -> void:
 	if fs_btn_panel != null:
 		fs_btn_panel.visible = not _modal_any_open()
 		lbl_fs_btn.text = "退出全屏" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "全屏" 
+	if bg_skin_btn_panel != null:
+		bg_skin_btn_panel.visible = not _modal_any_open() and not bool(win_overlay.visible)
+		lbl_bg_skin.text = "背景：" + String(BG_SKIN_NAMES[clampi(_bg_idx, 0, BG_SKIN_NAMES.size() - 1)])
 
 
 func _sync_modal_labels() -> void:
@@ -3551,6 +3567,15 @@ func _run_autotest() -> void:
 	var fs_vis_ok: bool = fs_btn_panel.visible and not RECT_FULLSCREEN.intersects(RECT_LEFT_PANEL) and not RECT_FULLSCREEN.intersects(TUT_PANEL_R) and not RECT_FULLSCREEN.intersects(BOTTOM_PILL_R) and not RECT_FULLSCREEN.intersects(RECT_STANCE)
 	_click_at(RECT_FULLSCREEN.get_center())
 	_scene_check(fs_vis_ok and _fs_toggles == tj_fs0 + 1 and lbl_fs_btn != null, "左下全屏按钮不与左栏或底牌重叠且点击正确触发全屏路由")
+	var bg_idx0 := _bg_idx
+	var bg_tex0: Texture2D = bg_tex_rect.texture
+	_click_at(RECT_BG_SKIN.get_center())
+	_refresh_ui()
+	_scene_check(_bg_idx == (bg_idx0 + 1) % BG_SKINS.size() and bg_tex_rect.texture != bg_tex0 and bg_skin_btn_panel.visible and not RECT_BG_SKIN.intersects(RECT_FULLSCREEN) and not RECT_BG_SKIN.intersects(RECT_STANCE), "左下换背景按钮不与现有按钮重叠且点击循环切换三款 AI 舞台背景")
+	cycle_bg_skin()
+	cycle_bg_skin()
+	_refresh_ui()
+	_scene_check(_bg_idx == bg_idx0 and String(lbl_bg_skin.text).contains(String(BG_SKIN_NAMES[bg_idx0])), "三款背景循环切换可回到默认景泰蓝且按钮文字同步")
 
 	# 18. 立绘懒加载按需解码与实例缓存一致
 	_ensure_tex_rows()
@@ -4706,6 +4731,39 @@ func _equip_hammer(idx: int) -> bool:
 
 
 # ---------------- 全屏切换与 Web 只读状态探针 ----------------
+func cycle_bg_skin() -> void:
+	_bg_idx = (_bg_idx + 1) % BG_SKINS.size()
+	_bg_apply()
+	_bg_save()
+	_press_feedback("bg_skin")
+	_toast_text = "舞台背景已换为【%s】（左下角可随时切换）" % String(BG_SKIN_NAMES[_bg_idx])
+	_toast_t = 2.0
+
+
+func _bg_apply() -> void:
+	if bg_tex_rect != null:
+		bg_tex_rect.texture = load(String(BG_SKINS[clampi(_bg_idx, 0, BG_SKINS.size() - 1)]))
+
+
+func _bg_load() -> void:
+	if _tut_is_test_env():
+		_bg_idx = 0
+		_bg_apply()
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load("user://gunlu_bg.cfg") == OK:
+		_bg_idx = clampi(int(cfg.get_value("bg", "idx", 0)), 0, BG_SKINS.size() - 1)
+	_bg_apply()
+
+
+func _bg_save() -> void:
+	if _tut_is_test_env():
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("bg", "idx", _bg_idx)
+	cfg.save("user://gunlu_bg.cfg")
+
+
 func _toggle_fullscreen() -> void:
 	_fs_toggles += 1
 	if not autotest_mode:

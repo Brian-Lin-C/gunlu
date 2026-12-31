@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://03uw0s4w74qj"
-path="res://.godot/imported/bg_stage_lux.webp-1d12ef22971fe63fbca8f0b1b3cf8679.ctex"
+uid="uid://da4lyepk1g3ps"
+path="res://.godot/imported/bg_stage_obsidian.webp-5fc45f0d7a4f1e7206820f82fde0a230.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/bg_stage_lux.webp"
-dest_files=["res://.godot/imported/bg_stage_lux.webp-1d12ef22971fe63fbca8f0b1b3cf8679.ctex"]
+source_file="res://art/bg_stage_obsidian.webp"
+dest_files=["res://.godot/imported/bg_stage_obsidian.webp-5fc45f0d7a4f1e7206820f82fde0a230.ctex"]
 
 [params]
 
