@@ -1007,3 +1007,75 @@ func drain_events() -> Array:
 	var out := events.duplicate()
 	events.clear()
 	return out
+
+# ---------------- 本局整局存档序列化（双端通用 user://gunlu_run.cfg） ----------------
+const SAVE_INT_FIELDS := ["next_tier", "sel_tier", "level", "stance", "strikes_in_pot", "charge", "rage_hits", "rage_pending", "tickets", "cashout_count", "max_level_reached", "best_level", "relic_tickets", "treasures_bought", "auto_target", "strikes", "breaks", "guard_saves", "frenzy_count", "bailouts", "_bounty_best"]
+const SAVE_FLOAT_FIELDS := ["bank", "stake", "extra_mult", "value", "frenzy_t", "lifetime_earned", "best_value"]
+const SAVE_BOOL_FIELDS := ["on_table", "frenzy_used", "stance_unlocked", "stake_unlocked", "frenzy_unlocked", "tickets_unlocked", "craft_unlocked", "refine_unlocked", "treasure_unlocked", "offer_open", "phase_one_done", "game_won", "auto_unlocked", "auto_on"]
+
+func to_save_dict() -> Dictionary:
+	var d := {"ver": 1, "bet_mode": int(bet_mode)}
+	for k in SAVE_INT_FIELDS:
+		d[k] = int(get(k))
+	for k in SAVE_FLOAT_FIELDS:
+		d[k] = float(get(k))
+	for k in SAVE_BOOL_FIELDS:
+		d[k] = bool(get(k))
+	d["tier_unlocked"] = tier_unlocked.duplicate()
+	d["tier_rank"] = tier_rank.duplicate()
+	d["offer_choices"] = offer_choices.duplicate()
+	d["owned_treasures"] = owned_treasures.duplicate()
+	d["craft"] = craft.duplicate(true)
+	d["relics"] = relics.duplicate(true)
+	return d
+
+
+func apply_save_dict(d: Dictionary) -> bool:
+	if int(d.get("ver", 0)) != 1:
+		return false
+	var b_v = d.get("bank", -1)
+	if not (b_v is float or b_v is int):
+		return false
+	var bank_chk := float(b_v)
+	if bank_chk != bank_chk or bank_chk < 0.0:
+		return false
+	for k in SAVE_INT_FIELDS:
+		set(k, int(d.get(k, get(k))))
+	for k in SAVE_FLOAT_FIELDS:
+		set(k, float(d.get(k, get(k))))
+	for k in SAVE_BOOL_FIELDS:
+		set(k, bool(d.get(k, get(k))))
+	bet_mode = int(d.get("bet_mode", 1))
+	if d.get("tier_unlocked", []) is Array and (d["tier_unlocked"] as Array).size() == 5:
+		for i in 5:
+			tier_unlocked[i] = bool(d["tier_unlocked"][i])
+	if d.get("tier_rank", []) is Array and (d["tier_rank"] as Array).size() == 5:
+		for i in 5:
+			tier_rank[i] = int(d["tier_rank"][i])
+	if d.get("owned_treasures", []) is Array and (d["owned_treasures"] as Array).size() == 8:
+		for i in 8:
+			owned_treasures[i] = bool(d["owned_treasures"][i])
+	if d.get("offer_choices", []) is Array:
+		offer_choices = (d["offer_choices"] as Array).duplicate()
+	if d.get("craft", {}) is Dictionary:
+		for ck in (d["craft"] as Dictionary).keys():
+			craft[String(ck)] = int(d["craft"][ck])
+	if d.get("relics", {}) is Dictionary:
+		relics = (d["relics"] as Dictionary).duplicate(true)
+	# 清理运行时临时状态，防读档卡挥锤或重复结算
+	swing_t = 0.0
+	swing_total = SWING_TIME
+	pending_outcome = ""
+	restart_cd = 0.0
+	auto_cd = 0.2
+	events.clear()
+	force_queue.clear()
+	if offer_open and offer_choices.is_empty():
+		offer_open = false
+	if on_table and stake <= 0.0:
+		stake = maxf(1.0, raw_stake_for(sel_tier, 1))
+	_sync_value()
+	if not on_table and not offer_open:
+		start_pot()
+	events.clear()
+	return true

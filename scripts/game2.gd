@@ -325,6 +325,7 @@ const HELP_PANEL_R := Rect2(250, 84, 780, 552)
 const HELP_CLOSE_L := Vector2(290, 474)
 const HELP_CLOSE_R := Rect2(540, 558, 200, 52)
 const HELP_REPLAY_TUT_R := Rect2(292, 558, 210, 44)
+const HELP_RESTART_GLOBAL_R := Rect2(774, 558, 216, 44)
 const TUT_PANEL_R := Rect2(286, 600, 708, 74)  # 引导提示卡与日常提示牌左上角对齐（y=600，避免位置跳动，引导时下方胶囊隐藏）
 
 const MAT_PANEL_R := Rect2(170, 44, 940, 650)
@@ -408,6 +409,10 @@ var bg_tex_rect: TextureRect = null
 var bg_skin_btn_panel: Panel = null
 var lbl_bg_skin: Label = null
 var _bg_idx := 0
+var help_restart_btn: Panel = null
+var lbl_help_restart: Label = null
+var _save_cd := 2.0
+var _restart_arm_t := 0.0
 var _fs_toggles := 0
 var _is_touch := false
 var _telemetry_t := 0.0
@@ -818,6 +823,11 @@ func _ready() -> void:
 	_tujian_load()
 	_tut_load()
 	_bg_load()
+	if _run_load():
+		if int(econ.cashout_count) >= 2 and not tut_done_flag:
+			tut_done_flag = true
+		_toast_text = "已接着上次的存档继续锻造（本局进度已恢复）"
+		_toast_t = 3.5
 
 	var args := OS.get_cmdline_user_args()
 	if "--capture" in args:
@@ -1314,6 +1324,8 @@ func _build_overlays() -> void:
 	add_lbl(hb2, Vector2.ZERO, hb2.size, "知道啦（Esc / H）", 19, Color(1, 1, 1), true)
 	var hrt := add_panel(hp, Rect2(42, 474, 210, 44), Color(1.0, 0.93, 0.74), GOLD_BORDER, 12, false)
 	add_lbl(hrt, Vector2.ZERO, hrt.size, "重玩新手引导", 15, Color(0.62, 0.36, 0.04), true)
+	help_restart_btn = add_panel(hp, Rect2(524, 474, 216, 44), Color(1.0, 0.91, 0.80), Color(0.80, 0.34, 0.16), 12, false)
+	lbl_help_restart = add_lbl(help_restart_btn, Vector2.ZERO, help_restart_btn.size, "重新开一局", 14, Color(0.72, 0.20, 0.10), true)
 
 	# 3) 材料库弹窗（选用材料 / 解锁新材料 / 精炼升品）
 	mat_overlay = Control.new()
@@ -1490,6 +1502,14 @@ func _click_at(p: Vector2) -> void:
 			_restart_run()
 		return
 	if help_open:
+		if help_restart_btn != null and help_restart_btn.get_global_rect().has_point(p):
+			if _restart_arm_t > 0.0:
+				_restart_arm_t = 0.0
+				_restart_run()
+			else:
+				_restart_arm_t = 3.0
+				_refresh_ui()
+			return
 		if HELP_REPLAY_TUT_R.has_point(p):
 			help_open = false
 			help_overlay.visible = false
@@ -1638,6 +1658,8 @@ func _restart_run() -> void:
 	_last_form_stage = -1
 	_clear_floats()
 	_drain_events()
+	_restart_arm_t = 0.0
+	_run_save_now()
 
 func _key_press(key: int) -> void:
 	if key == KEY_ESCAPE:
@@ -1761,8 +1783,15 @@ func _press_feedback(id: String) -> void:
 
 # ---------------- 事件与表现 ----------------
 func _drain_events() -> void:
-	for ev in econ.drain_events():
+	var evs: Array = econ.drain_events()
+	var important := false
+	for ev in evs:
 		_handle_event(ev)
+		var tp := String(ev.get("type", ""))
+		if tp in ["cash_out", "break", "treasure_bought", "craft_upgraded", "tier_refined", "relic_added", "tier_unlocked", "game_won", "bailout"]:
+			important = true
+	if important:
+		_run_save_now()
 
 func _handle_event(ev: Dictionary) -> void:
 	var typ := String(ev["type"])
@@ -1966,6 +1995,12 @@ func _process(delta: float) -> void:
 		econ.tick(delta)
 		_drain_events()
 		_step_frenzy_audio()
+		_save_cd = maxf(0.0, _save_cd - delta)
+		if _save_cd <= 0.0:
+			_save_cd = 2.0
+			_run_save_now()
+	if _restart_arm_t > 0.0:
+		_restart_arm_t = maxf(0.0, _restart_arm_t - delta)
 	_step_frenzy_fx(delta)
 	_step_fx(delta)
 	_step_visuals(delta)
@@ -2588,6 +2623,9 @@ func _refresh_ui() -> void:
 	if bg_skin_btn_panel != null:
 		bg_skin_btn_panel.visible = not _modal_any_open() and not bool(win_overlay.visible)
 		lbl_bg_skin.text = "背景：" + String(BG_SKIN_NAMES[clampi(_bg_idx, 0, BG_SKIN_NAMES.size() - 1)])
+	if lbl_help_restart != null and help_restart_btn != null:
+		_fit_font(lbl_help_restart, "再点一次确认重开" if _restart_arm_t > 0.0 else "重新开一局", 14, 11)
+		help_restart_btn.add_theme_stylebox_override("panel", sb_style(Color(0.98, 0.78, 0.70), Color(0.80, 0.20, 0.12), 2, 12, false) if _restart_arm_t > 0.0 else sb_style(Color(1.0, 0.91, 0.80), Color(0.80, 0.34, 0.16), 2, 12, false))
 
 
 func _sync_modal_labels() -> void:
@@ -3582,6 +3620,32 @@ func _run_autotest() -> void:
 	var _lt_a: Texture2D = _get_ingot_tex(3, 27)
 	var _lt_b: Texture2D = _get_ingot_tex(3, 27)
 	_scene_check(_lt_a != null and _lt_a == _lt_b and tex_ingots[3][27] == _lt_a and _lt_a.get_width() > 0, "立绘按需懒加载可正确解码并缓存复用同一 Texture 实例")
+
+	# 19. 本局整局序列化往返、脏数据拒绝与「重新开一局」二次确认
+	econ.bank = 88888.0
+	econ.level = 7
+	econ.tier_rank = [2, 3, 0, 0, 0]
+	econ.owned_treasures[0] = true
+	econ.craft["frz_ext"] = 2
+	econ.cashout_count = 12
+	var snap_d: Dictionary = econ.to_save_dict()
+	var econ_clone = Econ3.new(999)
+	econ_clone.drain_events()
+	var apply_ok: bool = econ_clone.apply_save_dict(snap_d)
+	_scene_check(apply_ok and absf(econ_clone.bank - 88888.0) < 0.01 and int(econ_clone.level) == 7 and int(econ_clone.tier_rank[1]) == 3 and bool(econ_clone.owned_treasures[0]) and int(econ_clone.craft["frz_ext"]) == 2 and absf(econ_clone.frenzy_duration() - (2.6 + 0.8)) < 0.001, "本局存档序列化往返完整恢复钱袋/等级/品阶/珍宝/狂暴进阶秘技")
+	var bad_d := {"ver": 99, "bank": 100.0}
+	_scene_check(not econ_clone.apply_save_dict(bad_d) and absf(econ_clone.bank - 88888.0) < 0.01, "版本不符的坏存档被拒绝且不覆盖现有进度")
+	# 二次确认重开按钮（不触发真实磁盘写入，因测试环境 _run_save_now 自动跳过）
+	econ.bank = 77777.0
+	help_open = true
+	help_overlay.visible = true
+	_restart_arm_t = 0.0
+	_refresh_ui()
+	_click_at(help_restart_btn.get_global_rect().get_center())
+	_refresh_ui()
+	var armed_once: bool = (_restart_arm_t > 0.0) and absf(econ.bank - 77777.0) < 0.01 and String(lbl_help_restart.text).contains("确认")
+	_click_at(help_restart_btn.get_global_rect().get_center())
+	_scene_check(armed_once and int(econ.cashout_count) == 0 and float(econ.bank) < 1000.0 and not help_open and _restart_arm_t == 0.0, "重新开一局需两次点击确认，第一次保留进度、第二次清空重开并关弹窗")
 
 	print("SCENE2_TEST_RESULT passed=%d failed=%d" % [_sc_pass, _sc_fail.size()])
 	get_tree().quit(0 if _sc_fail.is_empty() and _sc_pass >= 82 else 1)
@@ -4762,6 +4826,42 @@ func _bg_save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("bg", "idx", _bg_idx)
 	cfg.save("user://gunlu_bg.cfg")
+
+
+# ---------------- 本局自动存档与续玩（测试/截图环境绝不读写真实存档文件） ----------------
+func _run_save_now() -> void:
+	if _tut_is_test_env() or econ == null:
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("run", "data", econ.to_save_dict())
+	cfg.save("user://gunlu_run.cfg")
+
+
+func _run_load() -> bool:
+	if _tut_is_test_env() or econ == null:
+		return false
+	var cfg := ConfigFile.new()
+	if cfg.load("user://gunlu_run.cfg") != OK:
+		return false
+	var raw_d = cfg.get_value("run", "data", null)
+	if not (raw_d is Dictionary):
+		return false
+	if not econ.apply_save_dict(raw_d):
+		return false
+	_value_shown = float(econ.value)
+	_bank_shown = float(econ.bank)
+	_last_tier = -1
+	_last_indep_lv = -1
+	_last_form_stage = -1
+	# 已通关过的档不再反复弹通关贺词弹窗，直接留在无尽模式继续玩
+	win_shown = bool(econ.game_won)
+	if win_overlay != null:
+		win_overlay.visible = false
+	help_open = false
+	mat_open = false
+	craft_open = false
+	tujian_open = false
+	return true
 
 
 func _toggle_fullscreen() -> void:
