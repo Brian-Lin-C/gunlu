@@ -157,7 +157,7 @@ static func rank_title(r: int) -> String:
 
 var m_table: Array = []
 var probs_table: Array = []
-var cfg_frz_dur := 2.2
+var cfg_frz_dur := 2.6
 var cfg_frz_up := 0.06
 var cfg_frz_gr := 0.13
 var cfg_fatigue := 1.0          # 每锤基础疲劳 +1.0% 碎率（V0.4 验证手感）

@@ -97,7 +97,111 @@ const HAMMER_SKIN_NAMES := ["原配·工匠雕花锤", "赤铜百炼锤", "寒�
 const HAMMER_SKIN_REQ := [0, 8, 12, 20, 35, 65]  # 典藏锤纯外观门槛（前 10 分钟实测点亮曲线校准：首把 8 件必达）
 const HAMMER_SKIN_TAGS := ["原配", "精良 · 铜韵", "稀有 · 寒霜", "史诗 · 鎏金", "传说 · 赤玉", "神话 · 九龙"]
 const HAMMER_SKIN_DESC := ["金铺老师傅起家的老伙计", "百炼赤铜缠铜丝，温厚红韵", "冰蓝寒晶镶银骨，霜花凝光", "纯金重锤嵌双宝，帝王贵气", "赤玉龙晶为锤心，凤羽金辉", "金龙盘翠聚星核，万锤之尊"]
-const FRZ_TICK_AT := [1.2, 0.95, 0.70, 0.50, 0.32, 0.18]
+const FRZ_TICK_AT := [1.5, 1.25, 1.02, 0.80, 0.60, 0.42, 0.25]
+const FRZ_END_BANNER_TIME := 2.0
+
+# 全屏狂暴火焰结界 + 开场金色冲击波 + 尾声红金警报脉冲 + 结束银青消散环（内嵌 shader，Web/Compatibility 兼容）
+const FRZ_SCREEN_SHADER_CODE := """shader_type canvas_item;
+
+uniform float u_time = 0.0;
+uniform float u_intensity : hint_range(0.0, 1.0) = 0.0;
+uniform float u_danger : hint_range(0.0, 1.0) = 0.0;
+uniform float u_burst : hint_range(0.0, 1.0) = 0.0;
+uniform float u_end_ring : hint_range(0.0, 1.0) = 0.0;
+uniform float u_modal_dim : hint_range(0.0, 1.0) = 1.0;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm3(vec2 p) {
+	return 0.55 * vnoise(p) + 0.30 * vnoise(p * 2.13 + vec2(3.7, 1.3)) + 0.15 * vnoise(p * 4.31 + vec2(9.1, 5.7));
+}
+
+float box_soft(vec2 p, vec2 bmin, vec2 bmax, float soft) {
+	vec2 a = smoothstep(bmin - vec2(soft), bmin, p);
+	vec2 b = 1.0 - smoothstep(bmax, bmax + vec2(soft), p);
+	return a.x * a.y * b.x * b.y;
+}
+
+void fragment() {
+	vec2 px = UV * vec2(1280.0, 720.0);
+	float edge = min(min(px.x, 1280.0 - px.x), min(px.y, 720.0 - px.y));
+	float ang = atan(px.y - 360.0, px.x - 640.0);
+
+	// 低频饱满火团翻滚（绝不产生细碎白丝裂纹）
+	float n1 = fbm3(vec2(ang * 5.2 + u_time * 1.1, edge * 0.016 - u_time * 2.9));
+	float n2 = fbm3(vec2(ang * 9.5 - u_time * 1.6, edge * 0.024 - u_time * 4.3));
+	float tongue = n1 * 0.65 + n2 * 0.35;
+
+	float danger_pulse = 0.5 + 0.5 * sin(u_time * 26.0);
+	float width_max = mix(148.0, 188.0, u_danger);
+	float flame_len = width_max * (0.52 + 0.85 * tongue);
+	float dn = clamp(edge / max(flame_len, 1.0), 0.0, 1.0);
+	// 平方羽化向内柔和消散，无硬边亮线
+	float glow_curve = pow(1.0 - dn, 2.1);
+	float core_curve = pow(max(0.0, 1.0 - dn * 1.9), 1.6);
+
+	vec3 c_deep = mix(vec3(0.80, 0.11, 0.02), vec3(0.92, 0.05, 0.03), u_danger);
+	vec3 c_mid = mix(vec3(0.98, 0.36, 0.03), vec3(1.0, 0.20, 0.03), u_danger);
+	vec3 c_warm = mix(vec3(1.0, 0.68, 0.14), vec3(1.0, 0.50, 0.10), u_danger);
+
+	vec3 fcol = mix(c_deep, c_mid, core_curve);
+	fcol = mix(fcol, c_warm, pow(core_curve, 2.2) * 0.72);
+	fcol *= (0.92 + 0.16 * tongue);
+
+	float alpha_flame = glow_curve * (0.70 + 0.14 * u_danger * danger_pulse) * (0.62 + 0.48 * tongue);
+	float edge_band = 1.0 - smoothstep(0.0, 12.0, edge);
+	alpha_flame = max(alpha_flame, edge_band * 0.84);
+
+	// 左上钱袋与右上按钮组通透保护窗：火焰绕流变薄，关键数字与按钮文字始终清晰
+	float protect = max(box_soft(px, vec2(46.0, 10.0), vec2(318.0, 80.0), 20.0), box_soft(px, vec2(822.0, 16.0), vec2(1232.0, 70.0), 20.0));
+	alpha_flame *= (1.0 - protect * 0.84);
+
+	// 极淡斜向热浪流光 + 暖色空气感（不遮宝物与 UI）
+	float wave = sin((UV.x * 1.3 + UV.y * 0.9) * 9.0 - u_time * 3.2) * 0.5 + 0.5;
+	float wave2 = sin((UV.x * 0.7 - UV.y * 1.4) * 7.0 - u_time * 2.1) * 0.5 + 0.5;
+	float stream_a = smoothstep(0.84, 1.0, wave * wave2) * 0.040;
+	float tint_a = 0.032 + 0.026 * u_danger * danger_pulse;
+	float inner_a = tint_a + stream_a;
+
+	// 开场锐利金色冲击环
+	vec2 ctr = (px - vec2(640.0, 368.0)) * vec2(1.0, 1.22);
+	float dist_c = length(ctr);
+	float ring_r = (1.0 - u_burst) * 1080.0;
+	float burst_ring = exp(-pow((dist_c - ring_r) / 22.0, 2.0)) * u_burst;
+	float burst_fill = (1.0 - smoothstep(0.0, ring_r, dist_c)) * u_burst * u_burst * 0.14;
+
+	// 结束银青色保护罩消散环
+	float ering_r = (1.0 - u_end_ring) * 1150.0;
+	float ering = exp(-pow((dist_c - ering_r) / 18.0, 2.0)) * u_end_ring;
+
+	vec3 out_col = fcol;
+	float out_a = clamp(alpha_flame * u_intensity, 0.0, 0.94);
+	out_col = mix(out_col, vec3(0.96, 0.34, 0.05), clamp(inner_a * 4.0, 0.0, 0.8));
+	out_a = max(out_a, inner_a * u_intensity * (1.0 - protect * 0.65));
+
+	out_col = mix(out_col, vec3(1.0, 0.78, 0.22), clamp(burst_ring * 0.95 + burst_fill, 0.0, 1.0));
+	out_a = max(out_a, clamp(burst_ring * 0.95 + burst_fill, 0.0, 1.0));
+	out_col = mix(out_col, vec3(0.72, 0.94, 1.0), clamp(ering, 0.0, 1.0));
+	out_a = max(out_a, clamp(ering * 0.85, 0.0, 1.0));
+
+	COLOR = vec4(out_col, clamp(out_a * u_modal_dim, 0.0, 0.95));
+}
+"""
 const INGOT_CX := 632.0
 const INGOT_GROUND_Y := 468.0
 
@@ -451,6 +555,27 @@ var aura_layer: Node2D = null
 var _aura_t := 0.0
 var _mote_spawn_t := 0.0
 var _frz_prev_left := 0.0
+var frz_screen_layer: Control = null
+var frz_bg_rect: ColorRect = null
+var frz_mat: ShaderMaterial = null
+var frz_ember_canvas: FrzEmberCanvas = null
+var frz_banner_panel: Panel = null
+var lbl_frz_banner_main: Label = null
+var lbl_frz_banner_sub: Label = null
+var frz_b_bar_bg: Panel = null
+var frz_b_bar_fill: Panel = null
+var frz_banner_icons: Array = []
+var frz_splash_box: Control = null
+var lbl_frz_splash_main: Label = null
+var lbl_frz_splash_sub: Label = null
+var _frz_anim_t := 0.0
+var _frz_fade := 0.0
+var _frz_danger_mix := 0.0
+var _frz_burst_t := 0.0
+var _frz_end_ring_t := 0.0
+var _frz_splash_t := 0.0
+var _frz_end_banner_t := 0.0
+var _frz_embers_arr: Array = []
 var tut_active := false
 var tut_step := 0
 var tut_done_flag := false
@@ -582,6 +707,17 @@ class FxCanvas extends Node2D:
 					var ang := float(k) * PI / 4.0
 					pts.append(pos + Vector2(cos(ang), sin(ang)) * rr)
 				draw_colored_polygon(pts, c)
+
+class FrzEmberCanvas extends Control:
+	var embers: Array = []
+	func _draw() -> void:
+		for e in embers:
+			var pos: Vector2 = e["pos"]
+			var a := float(e.get("a", 1.0))
+			var r := float(e.get("r", 4.0))
+			var col: Color = e.get("col", Color(1.0, 0.78, 0.25))
+			draw_circle(pos, r * 2.5, Color(1.0, 0.34, 0.05, a * 0.18))
+			draw_circle(pos, r, Color(col.r, col.g, col.b, a * 0.92))
 
 class AuraCanvas extends Node2D:
 	var aura_t := 0.0
@@ -1262,6 +1398,67 @@ func _build_overlays() -> void:
 	var wb2 := add_panel(win_overlay, win_restart_rect, Color(1.0, 0.72, 0.2), GOLD_DARK, 16, false)
 	add_lbl(wb2, Vector2.ZERO, wb2.size, "再开一局", 22, Color(0.25, 0.15, 0.02), true)
 	_build_tujian_overlay()
+	_build_frenzy_fx()
+
+func _build_frenzy_fx() -> void:
+	# 全屏狂暴特效层：最顶层渲染、全部忽略鼠标，绝不拦截任何点击；弹窗打开时自动隐藏战旗并压低火焰
+	frz_screen_layer = Control.new()
+	frz_screen_layer.position = Vector2.ZERO
+	frz_screen_layer.size = Vector2(1280, 720)
+	frz_screen_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(frz_screen_layer)
+
+	frz_bg_rect = ColorRect.new()
+	frz_bg_rect.position = Vector2.ZERO
+	frz_bg_rect.size = Vector2(1280, 720)
+	frz_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frz_mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = FRZ_SCREEN_SHADER_CODE
+	frz_mat.shader = sh
+	frz_bg_rect.material = frz_mat
+	frz_bg_rect.color = Color(1, 1, 1, 1)
+	frz_bg_rect.visible = false
+	frz_screen_layer.add_child(frz_bg_rect)
+
+	frz_ember_canvas = FrzEmberCanvas.new()
+	frz_ember_canvas.position = Vector2.ZERO
+	frz_ember_canvas.size = Vector2(1280, 720)
+	frz_ember_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frz_ember_canvas.visible = false
+	frz_screen_layer.add_child(frz_ember_canvas)
+
+	# 顶部凹槽大战旗：精确嵌在钱袋（右缘314）与图鉴按钮（左缘830）之间，左右各留12px，绝不压任何按钮
+	frz_banner_panel = add_panel(frz_screen_layer, Rect2(326, 6, 492, 82), Color(0.60, 0.11, 0.04), Color(1.0, 0.80, 0.30), 22, true)
+	frz_banner_panel.add_theme_stylebox_override("panel", sb_style(Color(0.62, 0.11, 0.04), Color(1.0, 0.82, 0.32), 3, 22, true, 5))
+	frz_banner_panel.pivot_offset = Vector2(246, 41)
+	frz_banner_panel.visible = false
+	var fl_l := add_tex(frz_banner_panel, Vector2(12, 12), Vector2(42, 42), tex_icons.get("flame", tex_bolt))
+	var fl_r := add_tex(frz_banner_panel, Vector2(492 - 54, 12), Vector2(42, 42), tex_icons.get("flame", tex_bolt))
+	frz_banner_icons = [fl_l, fl_r]
+	lbl_frz_banner_main = add_lbl(frz_banner_panel, Vector2(52, 2), Vector2(388, 46), "狂暴免碎  4.0秒", 30, Color(1.0, 0.93, 0.50), true)
+	lbl_frz_banner_main.add_theme_color_override("font_outline_color", Color(0.28, 0.03, 0.01))
+	lbl_frz_banner_main.add_theme_constant_override("outline_size", 7)
+	lbl_frz_banner_sub = add_lbl(frz_banner_panel, Vector2(20, 46), Vector2(452, 21), "全场免碎 · 只涨估值 · 空格快连锤！", 13, Color(1.0, 0.92, 0.78), true)
+	frz_b_bar_bg = add_panel(frz_banner_panel, Rect2(20, 70, 452, 8), Color(0.30, 0.05, 0.02), Color(0.86, 0.52, 0.20), 4, false)
+	frz_b_bar_fill = add_panel(frz_b_bar_bg, Rect2(0, 0, 452, 8), Color(1.0, 0.78, 0.24), Color(1.0, 0.90, 0.45), 4, false)
+
+	# 开场中央冲击大字牌匾（0.95 秒仪式演出后自动淡出，不挡后续连锤）
+	frz_splash_box = Control.new()
+	frz_splash_box.position = Vector2(240, 262)
+	frz_splash_box.size = Vector2(800, 180)
+	frz_splash_box.pivot_offset = Vector2(400, 90)
+	frz_splash_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frz_splash_box.visible = false
+	frz_screen_layer.add_child(frz_splash_box)
+	var sp_bg := add_panel(frz_splash_box, Rect2(40, 4, 720, 170), Color(0.34, 0.05, 0.02, 0.88), Color(1.0, 0.82, 0.30), 30, true)
+	sp_bg.add_theme_stylebox_override("panel", sb_style(Color(0.36, 0.05, 0.02, 0.90), Color(1.0, 0.84, 0.34), 4, 30, true, 6))
+	lbl_frz_splash_main = add_lbl(frz_splash_box, Vector2(0, 8), Vector2(800, 108), "狂 暴 降 临！", 80, Color(1.0, 0.92, 0.40), true)
+	lbl_frz_splash_main.add_theme_color_override("font_outline_color", Color(0.42, 0.06, 0.02))
+	lbl_frz_splash_main.add_theme_constant_override("outline_size", 12)
+	lbl_frz_splash_sub = add_lbl(frz_splash_box, Vector2(0, 120), Vector2(800, 40), "100% 免碎护体 · 估值狂飙 · 空格全力猛砸！", 24, Color(1.0, 0.95, 0.80), true)
+	lbl_frz_splash_sub.add_theme_color_override("font_outline_color", Color(0.38, 0.05, 0.02))
+	lbl_frz_splash_sub.add_theme_constant_override("outline_size", 6)
 
 # ---------------- 输入入口（真实鼠标点击与测试共用同一函数） ----------------
 func _click_at(p: Vector2) -> void:
@@ -1410,6 +1607,12 @@ func _restart_run() -> void:
 	mat_open = false; mat_overlay.visible = false
 	craft_open = false; craft_overlay.visible = false
 	tujian_open = false; tujian_overlay.visible = false
+	_frz_end_banner_t = 0.0
+	_frz_splash_t = 0.0
+	_frz_burst_t = 0.0
+	_frz_end_ring_t = 0.0
+	_frz_fade = 0.0
+	_frz_embers_arr.clear()
 	econ = Econ3.new(0)
 	_value_shown = float(econ.value)
 	_bank_shown = float(econ.bank)
@@ -1645,6 +1848,7 @@ func _handle_event(ev: Dictionary) -> void:
 			if tut_active and tut_step == 1:
 				tut_step = 2
 				_tut_dirty = true
+			_frz_end_banner_t = 0.0
 			sfx.play_cash()
 			_item_squash = 0.0
 			_item_pop = 0.0
@@ -1654,6 +1858,7 @@ func _handle_event(ev: Dictionary) -> void:
 			_spawn_float(Vector2(118, 112), "+%s" % _fmt_money(float(ev["amount"])), GREEN.darkened(0.1), 26)
 		"break":
 			sfx.play_boom()
+			_frz_end_banner_t = 0.0
 			_item_squash = 0.0
 			_shake = 13.0
 			_spawn_shards(26, Color(0.88, 0.62, 0.2))
@@ -1668,16 +1873,26 @@ func _handle_event(ev: Dictionary) -> void:
 			sfx.play_coin(true)
 			_spawn_float(Vector2(180, 150), "新纪录悬赏 +%s" % _fmt_money(float(ev["amount"])), Color(0.12, 0.58, 0.85), 22)
 		"frenzy_start":
-			sfx.play_fanfare()
-			_spawn_stars(36, GOLD)
-			_spawn_flying_coins(12)
-			_toast_text = "【狂暴免碎】限时免碎狂砸！只涨估值、绝不碎裂，快砸！"
-			_toast_t = 2.5
+			sfx.play_frz_burst()
+			_spawn_stars(42, Color(1.0, 0.72, 0.16))
+			_spawn_sparks(30, Color(1.0, 0.80, 0.28), Color(1.0, 0.36, 0.06))
+			_spawn_flying_coins(8)
+			_frz_burst_t = 0.48
+			_frz_splash_t = 0.95
+			_frz_end_banner_t = 0.0
+			_frz_end_ring_t = 0.0
+			_frz_prev_left = float(econ.frenzy_t)
+			_shake = maxf(_shake, 7.5)
+			_toast_text = "【狂暴免碎】全屏火力开启！限时免碎猛砸，最后 1.5 秒留意收手提醒！"
+			_toast_t = 2.8
 		"frenzy_end":
 			sfx.play_frz_end()
 			_frz_prev_left = 0.0
-			_toast_text = "狂暴结束啦，碎率恢复——估值已高就按回车/S 收手落袋！"
-			_toast_t = 2.8
+			_frz_end_ring_t = 0.65
+			_frz_end_banner_t = FRZ_END_BANNER_TIME
+			_frz_splash_t = 0.0
+			_toast_text = "狂暴结束！免碎保护消失、碎率恢复——估值已高就快按 S / 回车收手！"
+			_toast_t = 3.0
 		"unlock":
 			sfx.play_fanfare()
 			_toast_text = String(ev["text"])
@@ -1737,6 +1952,7 @@ func _process(delta: float) -> void:
 		econ.tick(delta)
 		_drain_events()
 		_step_frenzy_audio()
+	_step_frenzy_fx(delta)
 	_step_fx(delta)
 	_step_visuals(delta)
 	_refresh_ui()
@@ -2167,6 +2383,12 @@ func _refresh_ui() -> void:
 		title_deco_box.visible = lbl_title.visible
 		for i in 4:
 			top_goal_icons[i].visible = false
+	if frz_banner_panel != null and frz_banner_panel.visible:
+		lbl_title.visible = false
+		lbl_subtitle.visible = false
+		lbl_top_goal.visible = false
+		if title_deco_box != null:
+			title_deco_box.visible = false
 
 	_set_lbl(lbl_sound, "音效：关" if sfx.muted else "音效：开")
 	craft_btn_panel.visible = bool(econ.craft_unlocked) and not _modal_any_open()
@@ -2239,7 +2461,7 @@ func _refresh_ui() -> void:
 	if econ.in_frenzy():
 		lbl_forge_main.add_theme_font_size_override("font_size", 24)
 		_set_lbl(lbl_forge_main, "狂砸免碎  %.1f秒" % frz_left)
-		_set_lbl(lbl_forge_sub, "绝不会碎 · 只涨估值 · 空格快连锤！")
+		_set_lbl(lbl_forge_sub, "最后免碎 · 建议按 S 落袋！" if frz_left <= 1.5 else "绝不会碎 · 只涨估值 · 空格快连锤！")
 		var btn_col := Color(0.98, 0.62, 0.14) if frz_left > 0.8 else Color(1.0, 0.46, 0.16)
 		forge_btn.add_theme_stylebox_override("panel", _sb("forge_frz_hi" if frz_left > 0.8 else "forge_frz_lo", btn_col, Color(0.82, 0.24, 0.04), 3, 20, true, 7))
 	else:
@@ -2264,6 +2486,9 @@ func _refresh_ui() -> void:
 		_set_lbl(lbl_cash_main, "收手拿钱")
 		_set_lbl(lbl_cash_sub, "新炉上桌后即可收")
 		cash_btn.add_theme_stylebox_override("panel", _sb("cash_off", Color(0.62, 0.72, 0.65), Color(0.45, 0.56, 0.5), 2, 20, true, 7))
+	if (econ.in_frenzy() and frz_left <= 1.5) or (_frz_end_banner_t > 0.0 and not econ.in_frenzy()):
+		# 狂暴尾声与结束瞬间给收手按钮镶亮金边，明确引导玩家落袋
+		cash_btn.add_theme_stylebox_override("panel", _sb("cash_urge_gold", Color(0.15, 0.75, 0.35), Color(1.0, 0.88, 0.28), 4, 20, true, 7))
 	lbl_cash_main.modulate.a = 1.0 if econ.can_cash_out() else 0.8
 
 	# 底部三胶囊（锤势 / 注额 / 材料库）
@@ -2297,7 +2522,7 @@ func _refresh_ui() -> void:
 			lbl_bottom.size = Vector2(692, 28)
 			lbl_bottom.add_theme_font_size_override("font_size", 16)
 			lbl_bottom.add_theme_color_override("font_color", Color(0.78, 0.16, 0.02))
-			lbl_bottom.text = "狂暴免碎中 · 还剩 %.1f 秒（进度条走完即结束，快连锤！）" % frz_left
+			lbl_bottom.text = ("尾声警报：仅剩 %.1f 秒！免碎将失效，点绿钮落袋为安！" % frz_left) if frz_left <= 1.5 else ("狂暴免碎中 · 还剩 %.1f 秒（抓紧连锤冲高估值！）" % frz_left)
 			frenzy_bar_fill.size = Vector2(maxf(4.0, 688.0 * frz_frac), 6)
 			frenzy_bar_fill.position = Vector2.ZERO
 			var fill_c := Color(1.0, 0.40, 0.06) if frz_left > 0.8 else Color(1.0, 0.22, 0.08)
@@ -3110,14 +3335,44 @@ func _run_autotest() -> void:
 	_refresh_ui()
 	_scene_check(frenzy_bar_fill.size.x < tj_fill_w and String(lbl_frenzy_cap.text).contains("秒"), "狂暴剩余时间变少时进度条与显示同步缩短")
 	econ.frenzy_t = 0.0
+	_step_frenzy_fx(0.0)
 	_refresh_ui()
 	_scene_check(not frenzy_bar_bg.visible and String(lbl_forge_main.text) == "再锻一次", "狂暴结束后计时进度条自动隐藏且按钮恢复常规文案")
 
-	# 14. 狂暴最后1.2秒滴答音效与结束提示音
+	# 14. 狂暴尾声急促警报、激烈音效与 SFX 限幅总线
 	sfx.play_frz_tick(5)
 	sfx.play_frz_end()
-	_scene_check(sfx.streams.has("frz_tick") and sfx.streams.has("frz_end") and float(sfx.streams["frz_tick"].get_length()) > 0.02 and float(sfx.streams["frz_end"].get_length()) > 0.2, "狂暴滴答音与结束双音已合成加载且可直接播放")
-	_scene_check(_frz_ticks_crossed(1.30, 1.10).size() == 1 and _frz_ticks_crossed(1.25, 0.15).size() == 6 and _frz_ticks_crossed(0.50, 0.50).is_empty(), "狂暴最后1.2秒六个加速滴答刻度跨点触发不漏不重")
+	_scene_check(sfx.streams.has("frz_tick") and sfx.streams.has("frz_end") and float(sfx.streams["frz_tick"].get_length()) > 0.02 and float(sfx.streams["frz_end"].get_length()) > 0.2, "狂暴警报音与结束双音已合成加载且可直接播放")
+	_scene_check(_frz_ticks_crossed(1.55, 1.40).size() == 1 and _frz_ticks_crossed(1.55, 0.15).size() == 7 and _frz_ticks_crossed(0.50, 0.50).is_empty(), "狂暴最后1.5秒七个加速警报刻度跨点触发不漏不重")
+	_scene_check(sfx.streams.has("frz_burst") and sfx.streams.has("frz_loop") and sfx.streams.has("frz_hit_0") and sfx.streams.has("frz_hit_4") and float(sfx.streams["frz_burst"].get_length()) > 0.5 and AudioServer.get_bus_index("SFX") >= 0, "狂暴爆发音、战鼓炉火循环音与五档重锤已合成且 SFX 限幅总线就绪")
+
+	# 14b. 全屏狂暴火焰、顶部大战旗、尾声警报与结束提示牌闭环
+	econ.frenzy_t = float(econ.frenzy_duration()) * 0.65
+	_step_frenzy_fx(0.05)
+	_refresh_ui()
+	_scene_check(frz_bg_rect.visible and frz_banner_panel.visible and String(lbl_frz_banner_main.text).contains("秒") and not lbl_title.visible and not lbl_top_goal.visible, "狂暴中显示全屏火焰结界与顶部大字秒数战旗且不叠标题")
+	econ.frenzy_t = 1.05
+	_step_frenzy_fx(0.05)
+	_refresh_ui()
+	_scene_check(String(lbl_frz_banner_main.text).contains("快收手") and _sb_is_gold_cash(), "狂暴最后1.5秒战旗切换鲜红快收手警告且收手按钮亮金边")
+	econ.frenzy_t = 0.01
+	econ.tick(0.05)
+	_drain_events()
+	_step_frenzy_fx(0.0)
+	_refresh_ui()
+	_scene_check(_frz_end_banner_t > 0.0 and frz_banner_panel.visible and String(lbl_frz_banner_main.text).contains("狂暴已结束") and _frz_end_ring_t > 0.0, "狂暴自然耗尽触发银青消散环与顶部保护结束提示牌")
+	econ.cash_out()
+	_drain_events()
+	_step_frenzy_fx(0.0)
+	_refresh_ui()
+	_scene_check(not frz_banner_panel.visible and (lbl_title.visible or lbl_top_goal.visible), "收手落袋后结束提示牌立即功成身退并恢复顶部原标题")
+	econ.frenzy_t = 0.0
+	_frz_end_banner_t = 0.0
+	_frz_splash_t = 0.0
+	_frz_burst_t = 0.0
+	_frz_end_ring_t = 0.0
+	_step_frenzy_fx(0.0)
+	_refresh_ui()
 
 	# 15. 五步互动新手引导（真实动作推进、空格不误锤、跳过重播与存档记忆）
 	tut_done_flag = true
@@ -3479,7 +3734,7 @@ func _run_capture() -> void:
 	econ.level = 14
 	econ._sync_value()
 	_value_shown = float(econ.value)
-	econ.frenzy_t = float(econ.frenzy_duration()) * 0.52
+	econ.frenzy_t = float(econ.frenzy_duration()) * 0.62
 	econ.swing_t = 0.0
 	_hammer_hold = 0.0
 	_hammer_rebound = 0.0
@@ -3489,10 +3744,52 @@ func _run_capture() -> void:
 	_item_pop = 1.0
 	_item_squash = 0.0
 	_toast_t = 0.0
-	_refresh_ui()
-	await _wait_frames(3)
+	_frz_fade = 1.0
+	_frz_danger_mix = 0.0
+	_frz_splash_t = 0.0
+	_frz_end_banner_t = 0.0
+	_frz_embers_arr.clear()
+	for i_e in 64:
+		var ey := 70.0 + float(i_e * 137 % 610)
+		_frz_embers_arr.append({"pos": Vector2(40.0 + float(i_e * 197 % 1200), ey), "vel": Vector2(0, -220), "age": 0.4, "life": 2.0, "r": 3.0 + float(i_e % 4) * 0.8, "seed": float(i_e), "col": Color(1.0, 0.78, 0.26) if i_e % 3 != 0 else Color(1.0, 0.48, 0.10), "a": 0.85})
+	_step_frenzy_fx(0.0)
 	_refresh_ui()
 	await _save_shot("v5_16_frenzy_timer_banner.png")
+
+	# 13b. 狂暴开启中央冲击大字与全屏金色冲击波实拍
+	_frz_splash_t = 0.95 * 0.72
+	_frz_burst_t = 0.48 * 0.70
+	_frz_end_banner_t = 0.0
+	econ.frenzy_t = float(econ.frenzy_duration()) * 0.90
+	_step_frenzy_fx(0.0)
+	_refresh_ui()
+	await _save_shot("v5_21_frenzy_splash_burst.png")
+
+	# 13c. 狂暴最后1.5秒鲜红警报战旗 + 红金火焰脉冲 + 收手金边提醒实拍
+	_frz_splash_t = 0.0
+	_frz_burst_t = 0.0
+	_frz_fade = 1.0
+	_frz_danger_mix = 1.0
+	_frz_anim_t = 2.05
+	econ.frenzy_t = 1.1
+	_step_frenzy_fx(0.0)
+	_refresh_ui()
+	await _save_shot("v5_22_frenzy_danger_end.png")
+
+	# 13d. 狂暴结束「保护罩消散」银青光环 + 顶部快收手警告牌实拍
+	econ.frenzy_t = 0.0
+	_frz_fade = 0.0
+	_frz_danger_mix = 0.0
+	_frz_end_ring_t = 0.40
+	_frz_end_banner_t = FRZ_END_BANNER_TIME
+	_frz_embers_arr.clear()
+	_step_frenzy_fx(0.0)
+	_refresh_ui()
+	await _save_shot("v5_23_frenzy_ended_warning.png")
+	_frz_end_banner_t = 0.0
+	_frz_end_ring_t = 0.0
+	_frz_fade = 0.0
+	_step_frenzy_fx(0.0)
 
 	# 14. 新手引导实拍：第1步（光圈框锻造按钮）与第3步（光圈框概率条 + 下一步按钮）
 	econ = Econ3.new(20261229)
@@ -4034,6 +4331,138 @@ func _sync_tujian() -> void:
 	if tujian_lbl_hint.text != hint_txt:
 		tujian_lbl_hint.text = hint_txt
 
+
+
+func _sb_is_gold_cash() -> bool:
+	var sb := cash_btn.get_theme_stylebox("panel") as StyleBoxFlat
+	return sb != null and sb.border_color.r > 0.95 and sb.border_color.g > 0.80 and sb.border_width_left >= 4
+
+
+func _step_frenzy_fx(dt: float) -> void:
+	if frz_screen_layer == null or frz_bg_rect == null or econ == null:
+		return
+	var in_frz: bool = econ.in_frenzy()
+	var modal_open: bool = _modal_any_open()
+	var frz_left: float = maxf(0.0, float(econ.frenzy_t))
+
+	if not capture_freeze:
+		_frz_anim_t += dt
+		_frz_burst_t = maxf(0.0, _frz_burst_t - dt)
+		_frz_end_ring_t = maxf(0.0, _frz_end_ring_t - dt)
+		_frz_splash_t = maxf(0.0, _frz_splash_t - dt)
+		_frz_end_banner_t = maxf(0.0, _frz_end_banner_t - dt)
+		_frz_fade = move_toward(_frz_fade, 1.0 if in_frz else 0.0, dt * (10.0 if in_frz else 3.5))
+		_frz_danger_mix = move_toward(_frz_danger_mix, 1.0 if (in_frz and frz_left <= 1.5) else 0.0, dt * 12.0)
+
+		# 满屏上升火星物理推进（非弹窗时生成，结束后自然燃尽消散）
+		if in_frz and not modal_open:
+			var rate := 86.0 if frz_left <= 1.5 else 44.0
+			var to_spawn := int(rate * dt + (1.0 if randf() < fmod(rate * dt, 1.0) else 0.0))
+			for k in to_spawn:
+				if _frz_embers_arr.size() >= 110:
+					break
+				_frz_embers_arr.append({
+					"pos": Vector2(randf_range(24.0, 1256.0), randf_range(712.0, 760.0)),
+					"vel": Vector2(randf_range(-22.0, 22.0), randf_range(-155.0, -330.0)),
+					"age": 0.0, "life": randf_range(1.8, 3.0),
+					"r": randf_range(2.4, 5.6), "seed": randf_range(0.0, 10.0),
+					"col": Color(1.0, 0.30, 0.10) if frz_left <= 1.5 and k % 2 == 0 else (Color(1.0, 0.78, 0.26) if k % 3 != 0 else Color(1.0, 0.52, 0.12)),
+					"a": 0.0,
+				})
+		for i in range(_frz_embers_arr.size() - 1, -1, -1):
+			var e: Dictionary = _frz_embers_arr[i]
+			var d_mult := 1.0 if (in_frz and not modal_open) else 3.0
+			e["age"] = float(e["age"]) + dt * d_mult
+			var ag := float(e["age"])
+			var lf := float(e["life"])
+			if ag >= lf:
+				_frz_embers_arr.remove_at(i)
+				continue
+			var vv: Vector2 = e["vel"]
+			var sway := sin(ag * 5.0 + float(e["seed"])) * 28.0
+			e["pos"] = (e["pos"] as Vector2) + Vector2(vv.x + sway, vv.y) * dt
+			e["a"] = sin(PI * clampf(ag / lf, 0.0, 1.0)) * clampf(_frz_fade * 1.4, 0.0, 1.0)
+
+	# ---- UI 与 Shader 状态同步（每帧执行，capture 定格时也能同步预设参数） ----
+	var show_frz: bool = in_frz and not modal_open
+	var show_end: bool = (not in_frz) and _frz_end_banner_t > 0.0 and not modal_open
+	frz_banner_panel.visible = show_frz or show_end
+	if show_frz:
+		var is_danger := frz_left <= 1.5
+		frz_b_bar_bg.visible = true
+		if is_danger:
+			var blink := 0.5 + 0.5 * sin(_frz_anim_t * 30.0)
+			_set_lbl(lbl_frz_banner_main, "快收手！仅剩 %.1f 秒" % frz_left)
+			lbl_frz_banner_main.add_theme_font_size_override("font_size", 29)
+			_set_lbl(lbl_frz_banner_sub, "免碎保护即将结束！准备按 S / 回车落袋！")
+			lbl_frz_banner_sub.add_theme_color_override("font_color", Color(1.0, 0.86, 0.72))
+			frz_banner_panel.add_theme_stylebox_override("panel", sb_style(Color(0.86, 0.09, 0.05).lerp(Color(0.62, 0.04, 0.03), blink * 0.45), Color(1.0, 0.90, 0.36), 4, 22, true, 5))
+			var pulse_s := 1.0 + 0.035 * sin(_frz_anim_t * 32.0)
+			frz_banner_panel.scale = Vector2(pulse_s, pulse_s)
+			for ic in frz_banner_icons:
+				(ic as TextureRect).modulate = Color(1.0, 0.45, 0.25)
+			frz_b_bar_fill.size = Vector2(maxf(4.0, 452.0 * clampf(frz_left / maxf(0.5, float(econ.frenzy_duration())), 0.0, 1.0)), 8)
+			frz_b_bar_fill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.30, 0.12), Color(1.0, 0.55, 0.30), 1, 4, false))
+		else:
+			_set_lbl(lbl_frz_banner_main, "狂暴免碎  %.1f 秒" % frz_left)
+			lbl_frz_banner_main.add_theme_font_size_override("font_size", 30)
+			_set_lbl(lbl_frz_banner_sub, "全场免碎 · 只涨估值 · 空格快连锤！")
+			lbl_frz_banner_sub.add_theme_color_override("font_color", Color(1.0, 0.92, 0.78))
+			frz_banner_panel.add_theme_stylebox_override("panel", sb_style(Color(0.62, 0.11, 0.04), Color(1.0, 0.82, 0.32), 3, 22, true, 5))
+			frz_banner_panel.scale = Vector2.ONE
+			for ic in frz_banner_icons:
+				(ic as TextureRect).modulate = Color(1, 1, 1)
+			frz_b_bar_fill.size = Vector2(maxf(4.0, 452.0 * clampf(frz_left / maxf(0.5, float(econ.frenzy_duration())), 0.0, 1.0)), 8)
+			frz_b_bar_fill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.78, 0.24), Color(1.0, 0.90, 0.45), 1, 4, false))
+	elif show_end:
+		frz_b_bar_bg.visible = false
+		frz_banner_panel.scale = Vector2.ONE
+		_set_lbl(lbl_frz_banner_main, "狂暴已结束 · 快收手！")
+		lbl_frz_banner_main.add_theme_font_size_override("font_size", 28)
+		_set_lbl(lbl_frz_banner_sub, "免碎保护已消失、碎率恢复！按 S / 回车落袋")
+		lbl_frz_banner_sub.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
+		var glow := 0.5 + 0.5 * sin(_frz_anim_t * 12.0)
+		frz_banner_panel.add_theme_stylebox_override("panel", sb_style(Color(0.55, 0.26, 0.04), Color(1.0, 0.88, 0.36).lerp(Color(1.0, 0.98, 0.70), glow), 3, 22, true, 5))
+		for ic in frz_banner_icons:
+			(ic as TextureRect).modulate = Color(0.85, 1.0, 0.95)
+	else:
+		frz_banner_panel.scale = Vector2.ONE
+
+	# 开场冲击大字动画
+	frz_splash_box.visible = _frz_splash_t > 0.0 and not modal_open
+	if frz_splash_box.visible:
+		var p := clampf(1.0 - _frz_splash_t / 0.95, 0.0, 1.0)
+		var sc := 1.0
+		if p < 0.16:
+			sc = lerpf(1.72, 0.94, p / 0.16)
+		elif p < 0.27:
+			sc = lerpf(0.94, 1.0, (p - 0.16) / 0.11)
+		frz_splash_box.scale = Vector2(sc, sc)
+		var al := 1.0 if p < 0.68 else clampf((1.0 - p) / 0.32, 0.0, 1.0)
+		frz_splash_box.modulate = Color(1, 1, 1, al)
+		frz_splash_box.position = Vector2(240.0, 262.0 - maxf(0.0, p - 0.68) * 140.0)
+	else:
+		frz_splash_box.scale = Vector2.ONE
+		frz_splash_box.modulate = Color(1, 1, 1, 1)
+		frz_splash_box.position = Vector2(240, 262)
+
+	# 满屏火星绘制层
+	frz_ember_canvas.embers = _frz_embers_arr
+	frz_ember_canvas.visible = not _frz_embers_arr.is_empty()
+	frz_ember_canvas.queue_redraw()
+
+	# 全屏火焰 Shader 参数
+	frz_bg_rect.visible = _frz_fade > 0.005 or _frz_burst_t > 0.001 or _frz_end_ring_t > 0.001
+	if frz_mat != null:
+		frz_mat.set_shader_parameter("u_time", _frz_anim_t)
+		frz_mat.set_shader_parameter("u_intensity", _frz_fade)
+		frz_mat.set_shader_parameter("u_danger", _frz_danger_mix)
+		frz_mat.set_shader_parameter("u_burst", clampf(_frz_burst_t / 0.48, 0.0, 1.0))
+		frz_mat.set_shader_parameter("u_end_ring", clampf(_frz_end_ring_t / 0.65, 0.0, 1.0))
+		frz_mat.set_shader_parameter("u_modal_dim", 0.20 if modal_open else 1.0)
+
+	# 炉火战鼓循环底噪（弹窗、非狂暴、截图定格时自动停止）
+	sfx.set_frz_loop(in_frz and not modal_open and not capture_freeze, frz_left <= 1.5)
 
 
 # ---------------- 狂暴尾声急促滴答音效调度 ----------------

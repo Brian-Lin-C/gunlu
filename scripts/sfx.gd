@@ -3,10 +3,13 @@ extends Node
 # 程序化音效合成（无外部音频文件依赖）：铜钱、锤击、崩钱、银磬、鼓风、红闪警报、急收、落袋
 const MIX_RATE := 22050
 
+const SFX_BUS := "SFX"
+
 var streams: Dictionary = {}
 var pools: Dictionary = {}
 var _cursor: Dictionary = {}
 var muted := false
+var frz_loop_p: AudioStreamPlayer = null
 
 var _coin_budget := 3.0
 var _last_coin_at := -10.0
@@ -15,6 +18,24 @@ var _last_warn_at := -10.0
 var _last_hiss_at := -10.0
 
 func _ready() -> void:
+	# 独立 SFX 总线 + 软限幅器：整体音量推高 +3dB 的同时兜底防削波破音
+	var bus_idx := AudioServer.get_bus_index(SFX_BUS)
+	if bus_idx < 0:
+		AudioServer.add_bus(AudioServer.bus_count)
+		bus_idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus_idx, SFX_BUS)
+	AudioServer.set_bus_volume_db(bus_idx, 0.0)
+	var has_lim := false
+	for i in AudioServer.get_bus_effect_count(bus_idx):
+		if AudioServer.get_bus_effect(bus_idx, i) is AudioEffectLimiter:
+			has_lim = true
+	if not has_lim:
+		var lim := AudioEffectLimiter.new()
+		lim.ceiling_db = -0.5
+		lim.threshold_db = -3.0
+		lim.soft_clip_db = 2.0
+		AudioServer.add_bus_effect(bus_idx, lim)
+
 	streams["coin"] = _make_wav(_gen_coin())
 	streams["thud"] = _make_wav(_gen_thud())
 	streams["boom"] = _make_wav(_gen_boom())
@@ -28,8 +49,11 @@ func _ready() -> void:
 	streams["crack_light"] = _make_wav(_gen_crack_light())
 	streams["frz_tick"] = _make_wav(_gen_frz_tick())
 	streams["frz_end"] = _make_wav(_gen_frz_end())
+	streams["frz_burst"] = _make_wav(_gen_frz_burst())
+	streams["frz_loop"] = _make_wav(_gen_frz_loop(), true)
 	for t in range(5):
 		streams["tier_%d" % t] = _make_wav(_gen_tier_hit(t))
+		streams["frz_hit_%d" % t] = _make_wav(_gen_frz_hit(t))
 	_build_pool("coin", 18)
 	_build_pool("thud", 10)
 	_build_pool("boom", 5)
@@ -41,10 +65,19 @@ func _ready() -> void:
 	_build_pool("cash", 3)
 	_build_pool("chime_great", 4)
 	_build_pool("crack_light", 5)
-	_build_pool("frz_tick", 8)
+	_build_pool("frz_tick", 10)
 	_build_pool("frz_end", 3)
+	_build_pool("frz_burst", 3)
 	for t in range(5):
 		_build_pool("tier_%d" % t, 8)
+		_build_pool("frz_hit_%d" % t, 8)
+
+	frz_loop_p = AudioStreamPlayer.new()
+	frz_loop_p.stream = streams["frz_loop"]
+	frz_loop_p.bus = SFX_BUS
+	frz_loop_p.volume_db = -3.0
+	frz_loop_p.pitch_scale = 1.0
+	add_child(frz_loop_p)
 
 func _build_pool(key: String, count: int) -> void:
 	pools[key] = []
@@ -52,6 +85,7 @@ func _build_pool(key: String, count: int) -> void:
 	for i in count:
 		var p := AudioStreamPlayer.new()
 		p.stream = streams[key]
+		p.bus = SFX_BUS
 		add_child(p)
 		pools[key].append(p)
 
@@ -129,7 +163,7 @@ func play_tier_strike(tier: int, kind: String = "up") -> void:
 	var t := clampi(tier, 0, 4)
 	var now_ms := Time.get_ticks_msec()
 	# 连点/狂暴防叠音爆节流
-	var min_gap := 45 if kind == "frenzy" else 28
+	var min_gap := 42 if kind == "frenzy" else 26
 	if now_ms - _last_tier_sfx_ms < min_gap:
 		return
 	_last_tier_sfx_ms = now_ms
@@ -149,24 +183,50 @@ func play_tier_strike(tier: int, kind: String = "up") -> void:
 			_play(key, 0.80, -8.0)
 			_play("crack_light", 0.9 + 0.05 * float(t), -8.5)
 		"frenzy":
-			_play(key, randf_range(1.22, 1.32), -11.5)
-			if randf() < 0.3:
-				_play("coin", 1.2, -18.0)
+			# 狂暴专属暴烈重锤：底鼓冲击 + 炽热金属泛音（响度较旧版提升十余 dB）+ 金币脆响火花
+			_play("frz_hit_%d" % t, randf_range(0.96, 1.10), -1.2)
+			_play("coin", randf_range(1.30, 1.48), -8.5)
+			if randf() < 0.35:
+				_play("chime_great", 1.30 + 0.08 * float(t), -9.5)
 
-func play_frz_tick(step_idx: int = 0) -> void:
-	# 狂暴最后 1.2 秒急促滴答：基音随步数逐级抬高，穿透高频锤击声
+func play_frz_burst() -> void:
+	# 狂暴开启：震天爆鼓 + 炉火轰燃 + 金属大钟 + 激昂上行号角和弦
 	if muted:
 		return
-	var pitch := clampf(1.0 + float(step_idx) * 0.085, 0.8, 2.0)
-	_play("frz_tick", pitch, -4.5)
+	_play("frz_burst", 1.0, -0.5)
+	_play("thud", 0.70, -2.5)
+	_play("hiss", 0.95, -1.5)
+
+func play_frz_tick(step_idx: int = 0) -> void:
+	# 狂暴尾声急促警报：高音哨音随步数逐级抬高，穿透激烈重锤声
+	if muted:
+		return
+	var pitch := clampf(1.0 + float(step_idx) * 0.09, 0.8, 2.2)
+	_play("frz_tick", pitch, -1.0)
 
 func play_frz_end() -> void:
 	if muted:
 		return
-	_play("frz_end", 1.0, -4.0)
+	_play("frz_end", 1.0, -1.0)
+	_play("stamp", 1.06, -1.5)
+
+func set_frz_loop(active: bool, danger: bool, level_gain: float = 1.0) -> void:
+	# 狂暴期间炉火轰鸣 + 战鼓循环底噪：最后 1.5 秒节拍自动加速 22% 制造紧迫感
+	if frz_loop_p == null:
+		return
+	if muted or not active:
+		if frz_loop_p.playing:
+			frz_loop_p.stop()
+		return
+	if not frz_loop_p.playing:
+		frz_loop_p.play()
+	frz_loop_p.pitch_scale = lerpf(1.0, 1.22, clampf(1.0 if danger else 0.0, 0.0, 1.0)) * clampf(level_gain, 0.8, 1.2)
+	frz_loop_p.volume_db = (-6.0 if not danger else -3.0) + 3.0
 
 func toggle_mute() -> void:
 	muted = not muted
+	if muted and frz_loop_p != null and frz_loop_p.playing:
+		frz_loop_p.stop()
 
 func _play(key: String, pitch: float, vol_db: float) -> void:
 	if muted or not pools.has(key):
@@ -182,19 +242,24 @@ func _play(key: String, pitch: float, vol_db: float) -> void:
 	_cursor[key] = (idx + 1) % arr.size()
 	var pl: AudioStreamPlayer = arr[idx]
 	pl.pitch_scale = pitch
-	pl.volume_db = vol_db
+	# 全局整体音量加大 +3dB（由 SFX 总线 AudioEffectLimiter 防削波保护）
+	pl.volume_db = minf(vol_db + 3.0, 5.5)
 	pl.play()
 
-func _make_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
+func _make_wav(samples: PackedFloat32Array, loop_all := false) -> AudioStreamWAV:
 	var bytes := PackedByteArray()
 	bytes.resize(samples.size() * 2)
 	for i in samples.size():
-		bytes.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32767.0))
+		bytes.encode_s16(i * 2, int(clampf(samples[i], -0.96, 0.96) * 32767.0))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = MIX_RATE
 	w.stereo = false
 	w.data = bytes
+	if loop_all and samples.size() > 0:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = samples.size()
 	return w
 
 func _gen_coin() -> PackedFloat32Array:
@@ -419,21 +484,139 @@ func _gen_crack_light() -> PackedFloat32Array:
 	return out
 
 func _gen_frz_tick() -> PackedFloat32Array:
-	# 45ms 清脆木鱼/节拍器滴答：高频正弦 + 泛音 + 2ms 起音噪声，快速衰减不拖尾
-	var n := int(MIX_RATE * 0.048)
+	# 70ms 尖锐金属警报哨音：2350Hz + 3525Hz 高次泛音 + 频率微上扫 + 起音瞬态，激烈锤击声中依然刺耳清晰
+	var n := int(MIX_RATE * 0.072)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var ph1 := 0.0
 	var ph2 := 0.0
 	for i in n:
 		var t := float(i) / MIX_RATE
-		ph1 += TAU * 2380.0 / MIX_RATE
-		ph2 += TAU * 3570.0 / MIX_RATE
-		var atk := clampf(t / 0.0009, 0.0, 1.0)
-		var body := (sin(ph1) * 0.75 + sin(ph2) * 0.35) * exp(-t * 95.0)
-		var click := (randf_range(-0.3, 0.3) if t < 0.0025 else 0.0) * (1.0 - t / 0.0025)
-		out[i] = (body + click) * atk * 0.85
-	return out
+		var f := lerpf(2180.0, 2680.0, minf(1.0, t / 0.04))
+		ph1 += TAU * f / MIX_RATE
+		ph2 += TAU * (f * 1.5) / MIX_RATE
+		var atk := clampf(t / 0.0012, 0.0, 1.0)
+		var body := (sin(ph1) * 0.78 + sin(ph2) * 0.42 + sin(ph1 * 2.0) * 0.16) * exp(-t * 42.0)
+		var click := (randf_range(-0.4, 0.4) if t < 0.003 else 0.0) * (1.0 - t / 0.003)
+		out[i] = (body + click) * atk
+	return _normalize_pcm(out, 0.26, 0.93)
+
+func _gen_frz_hit(tier: int) -> PackedFloat32Array:
+	# 狂暴专属暴烈锤击：超重低频底鼓冲击（170->46Hz）+ 高亮金属模态泛音簇 + 火焰噼啪高频瞬态
+	var t := clampi(tier, 0, 4)
+	var f0: float = float([294.0, 740.0, 440.0, 622.0, 880.0][t])
+	var dur := 0.26
+	var n := int(MIX_RATE * dur)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var ph_th := 0.0
+	var p1 := 0.0
+	var p2 := 0.0
+	var p3 := 0.0
+	var lp := 0.0
+	for i in n:
+		var ti := float(i) / MIX_RATE
+		ph_th += TAU * lerpf(175.0, 46.0, pow(minf(1.0, ti / 0.085), 0.65)) / MIX_RATE
+		var thump := (sin(ph_th) + 0.35 * sin(ph_th * 2.0)) * exp(-ti * 26.0) * 1.05
+		p1 += TAU * f0 / MIX_RATE
+		p2 += TAU * (f0 * 2.76) / MIX_RATE
+		p3 += TAU * (f0 * 5.40) / MIX_RATE
+		var metal := sin(p1) * exp(-ti * 22.0) * 0.50 + sin(p2) * exp(-ti * 48.0) * 0.34 + sin(p3) * exp(-ti * 80.0) * 0.20
+		# 高频噼啪瞬态（高通差分白噪 + 低通燃烧感）
+		lp = lp + 0.5 * (randf_range(-1.0, 1.0) - lp)
+		var crackle := (randf_range(-1.0, 1.0) - lp) * exp(-ti * 95.0) * 0.55
+		var atk := clampf(ti / 0.001, 0.0, 1.0)
+		# 轻微 tanh 软饱和增加锤击的「狠劲」与厚度
+		var raw := (thump + metal + crackle) * atk
+		out[i] = tanh(raw * 1.35)
+	return _normalize_pcm(out, 0.24, 0.92)
+
+func _gen_frz_burst() -> PackedFloat32Array:
+	# 狂暴开启 0.95 秒：爆鼓冲击 + 炉火轰燃 + 大钟轰鸣 + 上行号角大和弦（D3-A3-D4-F#4-A4-D5）
+	var n := int(MIX_RATE * 0.96)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var chord_notes := [146.83, 220.0, 293.66, 369.99, 440.0, 587.33]
+	var chord_starts := [0.06, 0.13, 0.20, 0.27, 0.34, 0.42]
+	var lp := 0.0
+	var lp2 := 0.0
+	var bell_ph := 0.0
+	var bell2_ph := 0.0
+	for i in n:
+		var t := float(i) / MIX_RATE
+		# 1) 初始低频爆鼓冲击（110->34Hz）
+		var kick := 0.0
+		if t < 0.40:
+			var kf := lerpf(115.0, 34.0, minf(1.0, t / 0.22))
+			kick = sin(TAU * kf * t) * exp(-t * 10.0) * 0.95
+		# 2) 火焰轰燃噪声（带通感：两级一阶低通之差，前 0.35 秒喷射后缓慢余烬）
+		var w := randf_range(-1.0, 1.0)
+		lp += 0.18 * (w - lp)
+		lp2 += 0.035 * (lp - lp2)
+		var fire_env := (0.65 * exp(-t * 3.2) + 0.35 * sin(PI * clampf(t / 0.96, 0.0, 1.0)))
+		var fire := (lp - lp2 * 0.6) * 2.6 * fire_env * 0.55
+		# 3) 金属巨钟轰鸣（E2 82.4Hz + E3 164.8Hz 非谐泛音）
+		bell_ph += TAU * 164.81 / MIX_RATE
+		bell2_ph += TAU * (164.81 * 2.76) / MIX_RATE
+		var bell := (sin(bell_ph) * 0.5 + sin(bell2_ph) * 0.28 + sin(bell_ph * 2.0) * 0.2) * exp(-t * 3.8) * 0.38
+		# 4) 激昂上行号角和弦（铜管感锯齿泛音叠合）
+		var brass := 0.0
+		for k in chord_notes.size():
+			var st := float(chord_starts[k])
+			if t >= st:
+				var tt := t - st
+				var f := float(chord_notes[k])
+				var env := clampf(tt / 0.018, 0.0, 1.0) * exp(-tt * 4.5)
+				brass += (sin(TAU * f * tt) * 0.62 + sin(TAU * f * 2.0 * tt) * 0.26 + sin(TAU * f * 3.0 * tt) * 0.12) * env * 0.24
+		out[i] = tanh((kick + fire + bell + brass) * 1.25)
+	return _normalize_pcm(out, 0.27, 0.93)
+
+func _gen_frz_loop() -> PackedFloat32Array:
+	# 1.2 秒无缝循环（160 BPM：每拍 0.375 秒，共 3.2 拍；取 0.75 秒整两拍 x 2 不整齐，改用 1.5 秒整四拍 160BPM 完美对齐！）
+	# 这里直接重算长度：1.5 秒 = 4 拍（0.375s/拍 = 160 BPM），整数拍循环严丝合缝
+	var dur := 1.5
+	var n := int(MIX_RATE * dur)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / MIX_RATE
+		# 持续炉火低鸣（低通棕噪）
+		lp = lp + 0.08 * (randf_range(-1.0, 1.0) - lp)
+		var s := lp * 1.15
+		# 四拍战鼓心跳（每 0.375s 一记重鼓 64Hz，按拍内偏移精确计算相位保证循环无缝）
+		var beat_pos := fmod(t, 0.375)
+		var ph_beat := TAU * (96.0 * beat_pos - 38.0 * beat_pos * beat_pos / 0.12)
+		s += sin(ph_beat) * exp(-beat_pos * 18.0) * 0.72
+		# 半拍碎火镲（每 0.1875s 一记短促高通噪声）
+		var half_pos := fmod(t, 0.1875)
+		if half_pos < 0.035:
+			s += randf_range(-1.0, 1.0) * exp(-half_pos * 110.0) * 0.13
+		# 首尾 25ms 等功率交叉淡化，保证循环无咔哒
+		var fade := 1.0
+		if t < 0.025:
+			fade = t / 0.025
+		elif t > dur - 0.025:
+			fade = (dur - t) / 0.025
+		out[i] = s * clampf(fade, 0.0, 1.0)
+	# 将末尾 25ms 与开头混合平滑衔接
+	var tail_n := int(0.025 * MIX_RATE)
+	for k in tail_n:
+		var w := float(k) / float(tail_n)
+		out[n - tail_n + k] = out[n - tail_n + k] * (1.0 - w) + out[k] * w
+	return _normalize_pcm(out, 0.20, 0.90)
+
+func _normalize_pcm(samples: PackedFloat32Array, target_rms: float, peak_cap: float) -> PackedFloat32Array:
+	var sum_sq := 0.0
+	var pk := 0.0001
+	for i in samples.size():
+		sum_sq += samples[i] * samples[i]
+		pk = maxf(pk, absf(samples[i]))
+	var rms := sqrt(sum_sq / maxf(1.0, float(samples.size())))
+	var g := minf(peak_cap / pk, target_rms / maxf(0.001, rms))
+	for i in samples.size():
+		samples[i] = clampf(samples[i] * g, -peak_cap, peak_cap)
+	return samples
 
 func _gen_frz_end() -> PackedFloat32Array:
 	# 320ms 狂暴结束提示：B5 -> D5 下行动机双音（一听就是“时间到”而非碎裂爆炸）
