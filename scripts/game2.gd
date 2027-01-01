@@ -908,6 +908,17 @@ class SkinBox extends Control:
 		if changed:
 			queue_redraw()
 
+	func inner_fill_local() -> Rect2:
+		# 内金线内沿围成的内腔矩形（屏幕像素）：最后用它铺不透明净面，裁断角块内侧的源图内阴影残留
+		if meta.is_empty():
+			return Rect2(Vector2(8, 8), Vector2(maxf(1.0, size.x - 16.0), maxf(1.0, size.y - 16.0)))
+		var cw := _eff_cw()
+		var il := float(meta["in_left"]) * cw
+		var it := float(meta["in_top"]) * cw
+		var ir := float(meta["in_right"]) * cw
+		var ib := float(meta["in_bot"]) * cw
+		return Rect2(il, it, maxf(1.0, size.x - il - ir), maxf(1.0, size.y - it - ib))
+
 	func safe_local() -> Rect2:
 		if meta.is_empty():
 			return Rect2(Vector2(8, 8), Vector2(maxf(4.0, size.x - 16.0), maxf(4.0, size.y - 16.0)))
@@ -946,7 +957,9 @@ class SkinBox extends Control:
 		_blit("c_tr", Rect2(w - cw, 0, cw, cw))
 		_blit("c_bl", Rect2(0, h - cw, cw, cw))
 		_blit("c_br", Rect2(w - cw, h - cw, cw, cw))
-		# 4) 可选顶饰章（不拉伸）
+		# 4) 最后铺一次内腔净面（不透明）：把四角方块内侧露出的原图内阴影/金色残纹严丝合缝裁掉，外框角饰与内金线完全不动
+		_blit("center", inner_fill_local())
+		# 5) 可选顶饰章（不拉伸）
 		if show_medal and meta.get("medal") != null and w > cw * 4.0:
 			var mr: Array = meta["medal"]
 			var mh := cw * 0.58
@@ -4954,6 +4967,8 @@ func _run_autotest() -> void:
 	if prob_bar != null and not bsafe_g.encloses(prob_bar.get_global_rect()):
 		b_in_ok = false
 	_scene_check(b_in_ok, "V15 底部信息牌全部文字与概率条严格位于 SkinBox 内金线安全区内（零压线）")
+	var bif: Rect2 = bsb_t.inner_fill_local()
+	_scene_check(bif.position.x >= bsb_t._eff_cw() * 0.40 and bif.end.x <= board_panel.size.x - bsb_t._eff_cw() * 0.40 and bsb_t.safe_local().encloses(bif) == false and board_panel.get_global_rect().encloses(Rect2(board_panel.get_global_rect().position + bif.position, bif.size)), "V17 SkinBox 内腔净面最后覆盖矩形精确落在外框内金线内沿，四角与金线不被遮挡")
 
 	# 1b. 未解锁功能快捷键/右键防绕过（留存体验包修复项）
 	tut_active = false
