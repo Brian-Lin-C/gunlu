@@ -547,6 +547,22 @@ var _sys_arm_t := 0.0
 
 # 浮层
 var offer_overlay: Control = null
+var offer_sub_lbl: Label = null
+var offer_card_panels: Array = []
+var offer_back_panels: Array = []
+var offer_glow_trs: Array = []
+var offer_pick_lbls: Array = []
+var offer_fx_layer: Control = null
+var tex_card_back: Texture2D = null
+var tex_fx_glow: Texture2D = null
+var tex_fx_star: Texture2D = null
+var offer_flip_t := 0.0
+var _offer_dt := 0.0
+var _offer_prev_open := false
+var _offer_face_shown: Array = [false, false, false]
+var _offer_flip_sfx_played: Array = [false, false, false]
+var _offer_batch_skip := false
+var offer_sparks: Array = []
 var offer_name_lbls: Array = []
 var offer_desc_lbls: Array = []
 var offer_lv_lbls: Array = []
@@ -1320,19 +1336,31 @@ func _build_overlays() -> void:
 	offer_overlay.add_child(veil)
 	var op := add_panel(offer_overlay, Rect2(150, 84, 980, 544), PAPER, GOLD_BORDER, 26)
 	add_lbl(op, Vector2(0, 20), Vector2(980, 46), "挑一件赌具符牌", 32, INK, true)
-	add_lbl(op, Vector2(0, 70), Vector2(980, 28), "用掉 1 张兑换券 · 每种最多 3 级 · 卡片数字为「选后那一级」的效果（按 1~3 快选）", 15, INK_SOFT)
+	offer_sub_lbl = add_lbl(op, Vector2(0, 70), Vector2(980, 28), "依次翻牌揭晓中 · 点牌背或按空格立即全部翻开", 15, INK_SOFT)
 	offer_card_rects.clear()
 	offer_name_lbls.clear()
 	offer_desc_lbls.clear()
 	offer_lv_lbls.clear()
 	offer_tag_lbls.clear()
 	offer_icon_rects.clear()
+	offer_card_panels.clear()
+	offer_back_panels.clear()
+	offer_glow_trs.clear()
+	offer_pick_lbls.clear()
+	tex_card_back = load("res://art/card_back.png")
+	tex_fx_glow = load("res://art/fx_glow.png")
+	tex_fx_star = load("res://art/fx_star.png")
 	for i in 3:
 		var r := Rect2(206 + i * 294, 204, 268, 336)
 		offer_card_rects.append(r)
 		# 局部相对 op（150,84）：卡片局部位置 = r.position - op.position
 		var lp := r.position - Vector2(150, 84)
+		var gt := add_tex(op, lp + Vector2(134, 168) - Vector2(235, 250), Vector2(470, 500), tex_fx_glow)
+		gt.visible = false
+		offer_glow_trs.append(gt)
 		var cp := add_panel(op, Rect2(lp.x, lp.y, r.size.x, r.size.y), PAPER_WARM, GOLD, 20, true)
+		cp.pivot_offset = Vector2(134, 168)
+		offer_card_panels.append(cp)
 		var tag_bg := add_panel(cp, Rect2(54, 14, 160, 28), Color(0.99, 0.89, 0.62), Color(0.84, 0.62, 0.22), 14, false)
 		var tag_l := add_lbl(tag_bg, Vector2.ZERO, tag_bg.size, "功能标签", 13, Color(0.56, 0.32, 0.04), true)
 		offer_tag_lbls.append(tag_l)
@@ -1346,7 +1374,17 @@ func _build_overlays() -> void:
 		dl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 		offer_desc_lbls.append(dl)
 		var pick_b := add_panel(cp, Rect2(34, 282, 200, 44), Color(1.0, 0.72, 0.2), Color(0.8, 0.5, 0.08), 12, false)
-		add_lbl(pick_b, Vector2.ZERO, pick_b.size, "选这张（%d）" % (i + 1), 18, Color(0.25, 0.15, 0.02), true)
+		offer_pick_lbls.append(add_lbl(pick_b, Vector2.ZERO, pick_b.size, "选这张（%d）" % (i + 1), 18, Color(0.25, 0.15, 0.02), true))
+		# 牌背覆盖层（同尺寸盖在卡面所有内容之上，翻牌前半程随 cp 一起横向收窄）
+		var bp := add_panel(cp, Rect2(0, 0, 268, 336), Color(0.56, 0.11, 0.13), GOLD, 20, true)
+		add_tex(bp, Vector2.ZERO, Vector2(268, 336), tex_card_back)
+		add_lbl(bp, Vector2(14, 272), Vector2(240, 30), "千 锤 一 注", 16, Color(1.0, 0.90, 0.58), true)
+		offer_back_panels.append(bp)
+	offer_fx_layer = Control.new()
+	offer_fx_layer.position = Vector2.ZERO
+	offer_fx_layer.size = Vector2(980, 544)
+	offer_fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	op.add_child(offer_fx_layer)
 	# 三选一卡全局点击矩形按 op 全局位置修正（op 位于全局 (150,84)，上面 lp 用对了，r 保持全局原值即可）
 	var cancel_p := add_panel(op, Rect2(offer_cancel_rect.position - Vector2(150, 84), offer_cancel_rect.size), PAPER, BORDER_SOFT, 12, false)
 	add_lbl(cancel_p, Vector2.ZERO, cancel_p.size, "先不选（退回券 Esc）", 14, INK_SOFT, true)
@@ -1730,6 +1768,9 @@ func _click_at(p: Vector2) -> void:
 				return
 		return
 	if econ.offer_open:
+		if not _offer_all_revealed():
+			_offer_flip_all_now()
+			return
 		for i in offer_card_rects.size():
 			if (offer_card_rects[i] as Rect2).has_point(p):
 				_press_feedback("offer_%d" % i)
@@ -2004,7 +2045,12 @@ func _key_press(key: int) -> void:
 		return
 	if econ.offer_open:
 		if key in [KEY_1, KEY_2, KEY_3]:
-			_click_at((offer_card_rects[int(key - KEY_1)] as Rect2).get_center())
+			if not _offer_all_revealed():
+				_offer_flip_all_now()
+			else:
+				_click_at((offer_card_rects[int(key - KEY_1)] as Rect2).get_center())
+		elif key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and not _offer_all_revealed():
+			_offer_flip_all_now()
 		return
 	if key == KEY_H:
 		help_open = true
@@ -2246,13 +2292,8 @@ func _sync_offer_overlay() -> void:
 	offer_overlay.visible = bool(econ.offer_open)
 	if not econ.offer_open:
 		return
-	var icon_map := {
-		"star": tex_treasures[0],
-		"shield": tex_coin,
-		"bolt": tex_bolt,
-		"coin": tex_coin,
-	}
-	for i in 3:
+	_set_lbl(offer_sub_lbl, "依次翻牌揭晓中 · 点任意牌背或按空格 / 1～3 立即全部翻开（Esc 退券取消）" if not _offer_all_revealed() else "用掉 1 张兑换券 · 每种最多 3 级 · 卡片数字为「选后那一级」的效果（点卡面或按 1～3 选牌）")
+	for i in mini(3, econ.offer_choices.size()):
 		var id := String(econ.offer_choices[i])
 		var info: Dictionary = Econ3.RELIC_INFO[id]
 		offer_name_lbls[i].text = String(info["name"])
@@ -2269,12 +2310,149 @@ func _sync_offer_overlay() -> void:
 		offer_desc_lbls[i].text = Econ3.relic_desc(id, tgt_lv)
 		offer_desc_lbls[i].add_theme_font_size_override("font_size", 15)
 		var holder: Panel = offer_icon_rects[i]
-		for ch in holder.get_children():
-			ch.queue_free()
-		add_tex(holder, Vector2(7, 7), Vector2(76, 76), _icon_for_relic(id))
+		if str(holder.get_meta("rid", "")) != id:
+			holder.set_meta("rid", id)
+			for ch in holder.get_children():
+				ch.queue_free()
+			add_tex(holder, Vector2(7, 7), Vector2(76, 76), _icon_for_relic(id))
+
+
+# ---------------- 三选一翻牌动效与金光揭晓 ----------------
+func _offer_all_revealed() -> bool:
+	return offer_flip_t >= 0.63
+
+
+func _offer_flip_all_now() -> void:
+	offer_flip_t = 99.0
+	_offer_batch_skip = true
+	_step_offer_flip(0.0)
+	_offer_batch_skip = false
+	if not capture_mode:
+		sfx.play_card_reveal(true, 1)
+	_refresh_ui()
+
+
+func _clear_offer_sparks() -> void:
+	for sp_d in offer_sparks:
+		var nd: Node = sp_d.get("n") as Node
+		if nd != null and is_instance_valid(nd):
+			nd.queue_free()
+	offer_sparks.clear()
+
+
+func _spawn_offer_sparks(i: int, is_new: bool) -> void:
+	if offer_fx_layer == null or tex_fx_glow == null:
+		return
+	# 图标处一小团短促金辉（0.3 秒淡出，不糊名字和说明文字）
+	var icon_c := Vector2(190.0 + float(i) * 294.0, 212.0)
+	var fl_sz := 210.0 if is_new else 160.0
+	var fl := add_tex(offer_fx_layer, icon_c - Vector2(fl_sz, fl_sz) * 0.5, Vector2(fl_sz, fl_sz), tex_fx_glow)
+	fl.stretch_mode = TextureRect.STRETCH_SCALE
+	fl.modulate = Color(1.0, 0.82, 0.28, 0.40 if is_new else 0.22)
+	offer_sparks.append({"n": fl, "kind": "flash", "pos": icon_c, "vel": Vector2.ZERO, "age": 0.0, "life": 0.30, "sz": fl_sz, "base_a": 0.40 if is_new else 0.22})
+	# 沿卡片外圈飞散的四角金星芒（清晰锐利，从边缘向外散开不遮字）
+	var c_ring := Vector2(190.0 + float(i) * 294.0, 286.0)
+	var cnt_s := 22 if is_new else 10
+	for k in cnt_s:
+		var ang := TAU * float(k) / float(cnt_s) + randf_range(-0.12, 0.12)
+		var dir := Vector2(cos(ang), sin(ang))
+		var sz := randf_range(20.0, 38.0) if is_new else randf_range(16.0, 28.0)
+		var p0 := Vector2(c_ring.x + cos(ang) * 154.0, c_ring.y + sin(ang) * 180.0) + dir * randf_range(-4.0, 8.0)
+		var tr := add_tex(offer_fx_layer, p0 - Vector2(sz, sz) * 0.5, Vector2(sz, sz), tex_fx_star)
+		tr.pivot_offset = Vector2(sz, sz) * 0.5
+		tr.rotation = randf_range(0.0, PI)
+		tr.modulate = Color(1.0, 0.88, 0.34, 1.0) if is_new else Color(1.0, 0.92, 0.62, 0.95)
+		offer_sparks.append({"n": tr, "kind": "star", "pos": p0, "vel": dir * randf_range(190.0, 330.0) + Vector2(0, -50.0), "age": 0.0, "life": randf_range(0.45, 0.72), "sz": sz, "spin": randf_range(-4.0, 4.0), "base_a": 1.0})
+
+
+func _on_offer_card_face_revealed(i: int) -> void:
+	var id := String(econ.offer_choices[i]) if i < econ.offer_choices.size() else ""
+	var is_new := int(econ.relic(id)) == 0 if id != "" else false
+	_spawn_offer_sparks(i, is_new)
+	if not _offer_batch_skip and not capture_mode:
+		sfx.play_card_reveal(is_new, i)
+
+
+func _step_offer_flip(dt: float) -> void:
+	if offer_card_panels.size() != 3:
+		return
+	# 星火粒子步进（任何情况下先清理已过期粒子）
+	if dt > 0.0 and not offer_sparks.is_empty():
+		for si in range(offer_sparks.size() - 1, -1, -1):
+			var sd: Dictionary = offer_sparks[si]
+			var nd_s: TextureRect = sd.get("n") as TextureRect
+			sd["age"] = float(sd["age"]) + dt
+			var ag := float(sd["age"])
+			var lf := maxf(0.05, float(sd["life"]))
+			if ag >= lf or nd_s == null or not is_instance_valid(nd_s):
+				if nd_s != null and is_instance_valid(nd_s):
+					nd_s.queue_free()
+				offer_sparks.remove_at(si)
+				continue
+			var t01 := clampf(ag / lf, 0.0, 1.0)
+			if String(sd["kind"]) == "flash":
+				var nsz := float(sd["sz"]) * (1.0 + 0.45 * t01)
+				nd_s.size = Vector2(nsz, nsz)
+				nd_s.position = (sd["pos"] as Vector2) - Vector2(nsz, nsz) * 0.5
+				nd_s.modulate.a = float(sd.get("base_a", 0.4)) * (1.0 - t01) * (1.0 - t01)
+			else:
+				var vl: Vector2 = sd["vel"]
+				vl = vl * maxf(0.0, 1.0 - 2.2 * dt)
+				sd["vel"] = vl
+				var np: Vector2 = (sd["pos"] as Vector2) + vl * dt
+				sd["pos"] = np
+				var nsz2 := float(sd["sz"]) * (1.0 - 0.35 * t01)
+				nd_s.size = Vector2(nsz2, nsz2)
+				nd_s.pivot_offset = Vector2(nsz2, nsz2) * 0.5
+				nd_s.position = np - Vector2(nsz2, nsz2) * 0.5
+				nd_s.rotation += float(sd.get("spin", 0.0)) * dt
+				nd_s.modulate.a = float(sd.get("base_a", 1.0)) * (1.0 - t01 * t01)
+
+	if not bool(econ.offer_open):
+		for i in 3:
+			(offer_back_panels[i] as Panel).visible = false
+			(offer_card_panels[i] as Panel).scale = Vector2.ONE
+			(offer_glow_trs[i] as TextureRect).visible = false
+		if _offer_prev_open:
+			_offer_prev_open = false
+			_clear_offer_sparks()
+		return
+	if not _offer_prev_open:
+		_offer_prev_open = true
+		offer_flip_t = 0.0
+		_offer_face_shown = [false, false, false]
+		_offer_flip_sfx_played = [false, false, false]
+		_clear_offer_sparks()
+	offer_flip_t += maxf(0.0, dt)
+	for i in 3:
+		var start_i := 0.05 + float(i) * 0.14
+		var dur := 0.28
+		if offer_flip_t >= start_i and not bool(_offer_flip_sfx_played[i]):
+			_offer_flip_sfx_played[i] = true
+			if not _offer_batch_skip and not capture_mode:
+				sfx.play_card_flip()
+		var u := clampf((offer_flip_t - start_i) / dur, 0.0, 1.0)
+		var cp: Panel = offer_card_panels[i]
+		var bp: Panel = offer_back_panels[i]
+		if u < 0.5:
+			bp.visible = true
+			cp.scale = Vector2(maxf(0.03, 1.0 - u * 2.0), 1.0)
+		else:
+			bp.visible = false
+			cp.scale = Vector2(maxf(0.03, (u - 0.5) * 2.0), 1.0)
+			if not bool(_offer_face_shown[i]):
+				_offer_face_shown[i] = true
+				_on_offer_card_face_revealed(i)
+		var gt: TextureRect = offer_glow_trs[i]
+		gt.visible = bool(_offer_face_shown[i])
+		if gt.visible and i < econ.offer_choices.size():
+			var is_new_g := int(econ.relic(String(econ.offer_choices[i]))) == 0
+			var pulse := 0.5 + 0.5 * sin(_t * 5.0 + float(i))
+			gt.modulate = Color(1.0, 0.74, 0.16, (0.34 + 0.14 * pulse) if is_new_g else (0.16 + 0.07 * pulse))
 
 func _process(delta: float) -> void:
 	_t += delta
+	_offer_dt = 0.0 if capture_freeze else minf(maxf(0.0, delta), 0.1)
 	var modal_pause: bool = help_open or mat_open or craft_open or tujian_open or sys_open
 	if not capture_freeze and not modal_pause:
 		econ.tick(delta)
@@ -2942,6 +3120,7 @@ func _refresh_ui() -> void:
 
 	offer_overlay.visible = bool(econ.offer_open)
 	_sync_offer_overlay()
+	_step_offer_flip(_offer_dt)
 	_sync_modal_labels()
 	_sync_tujian()
 	_sync_tutorial()
@@ -3487,6 +3666,11 @@ func _run_autotest() -> void:
 	_click_at(bag_draw_btn.get_global_rect().get_center())
 	await _wait_frames(2)
 	_scene_check(not craft_open and bool(econ.offer_open) and offer_overlay.visible, "大面板内点击「去抽三选一」关闭面板并打开三选一浮层")
+	_scene_check(not _offer_all_revealed(), "三选一刚打开处于牌背未翻开状态（有翻牌揭晓动效）")
+	var rc_before_guard := int(econ.relics.size())
+	_click_at((offer_card_rects[0] as Rect2).get_center())
+	_drain_events()
+	_scene_check(bool(econ.offer_open) and int(econ.relics.size()) == rc_before_guard and _offer_all_revealed(), "牌背未翻开时点击卡面只触发全部翻开、绝不误选消耗符牌")
 	_click_at((offer_card_rects[0] as Rect2).get_center())
 	await _wait_frames(2)
 	_refresh_ui()
@@ -3496,12 +3680,29 @@ func _run_autotest() -> void:
 			chip_vis_cnt += 1
 	_scene_check(not bool(econ.offer_open) and econ.relics.size() >= 1 and chip_vis_cnt == econ.relics.size(), "抽到符牌后大面板自动关闭装上，主界面左上已得符牌小图标实时点亮")
 
+	# 键盘 1~3 翻牌保护：第一次按 1 只翻开全部不选，Esc 取消退券
+	econ.relic_tickets = 1
+	econ.open_relic_shop()
+	_refresh_ui()
+	_scene_check(bool(econ.offer_open) and not _offer_all_revealed(), "再次开三选一重置为牌背初始未翻状态")
+	var tk_before_esc := int(econ.relic_tickets)
+	var rc_kb := int(econ.relics.size())
+	_key_press(KEY_1)
+	_drain_events()
+	_scene_check(bool(econ.offer_open) and _offer_all_revealed() and int(econ.relics.size()) == rc_kb, "键盘按 1 在牌背未翻开时仅翻开全部牌而不选牌")
+	_key_press(KEY_ESCAPE)
+	_drain_events()
+	_refresh_ui()
+	_scene_check(not bool(econ.offer_open) and int(econ.relic_tickets) == tk_before_esc + 1, "翻开后按 Esc 仍可取消三选一并退回兑换券")
+
 	# 5b. 符牌大白话表述与等级进阶提示：标签、名字、已有等级→选后等级、描述均在框内不压按钮
 	econ.relics["cap_sh"] = 1
 	econ.relics["frenzy"] = 0
 	econ.offer_choices = ["cap_sh", "frenzy", "great"]
 	econ.offer_open = true
 	_sync_offer_overlay()
+	_refresh_ui()
+	_offer_flip_all_now()
 	_refresh_ui()
 	var offer_fits := true
 	var of_fnt: Font = (offer_desc_lbls[0] as Label).get_theme_font("font")
@@ -3513,6 +3714,7 @@ func _run_autotest() -> void:
 	econ.offer_open = false
 	econ.offer_choices.clear()
 	_sync_offer_overlay()
+	_refresh_ui()
 
 	# 5c. V7 新 8 符牌池图标齐全、三张原创规则牌卡片文字不越界不压按钮、叠锋层数徽章显示
 	var icon_ok := true
@@ -3528,6 +3730,8 @@ func _run_autotest() -> void:
 	econ.offer_open = true
 	_sync_offer_overlay()
 	_refresh_ui()
+	_offer_flip_all_now()
+	_refresh_ui()
 	var nfit := true
 	for oi2 in 3:
 		var ndl := offer_desc_lbls[oi2] as Label
@@ -3540,6 +3744,7 @@ func _run_autotest() -> void:
 	econ.offer_open = false
 	econ.offer_choices.clear()
 	_sync_offer_overlay()
+	_refresh_ui()
 
 	_ensure_test_pot()
 	econ.heat_guard_hits = 0
@@ -4291,20 +4496,34 @@ func _run_capture() -> void:
 	sys_open = false
 	sys_overlay.visible = false
 
-	# 9. 符牌三选一浮层（展示 V7 三张原创规则牌）
+	# 9. 符牌三选一浮层：先拍翻牌中途（牌背+半翻牌面+已翻金闪同框），再拍全部揭晓金光
+	econ.relics.clear()
 	econ.offer_open = true
-	econ.offer_choices = ["forge_cold", "steel_core", "stack_edge"]
-	_sync_offer_overlay()
-	_toast_t = 0.0
-	await _wait_frames(3)
+	econ.offer_choices = ["steel_core", "forge_cold", "stack_edge"]
+	_offer_prev_open = false
+	_refresh_ui()
+	offer_flip_t = 0.39
+	_step_offer_flip(0.0)
+	_refresh_ui()
+	await _wait_frames(2)
+	await _save_shot("v10_offer_flip_mid.png")
+
+	econ.offer_choices = ["steel_core", "forge_cold", "stack_edge"]
+	_offer_flip_all_now()
+	_refresh_ui()
+	await _wait_frames(2)
+	await _save_shot("v10_offer_new_glow.png")
 	await _save_shot("v5_11_relic_offer.png")
+
 	econ.offer_choices = ["cap_heat", "rage", "cap_sh"]
-	_sync_offer_overlay()
+	_offer_flip_all_now()
+	_refresh_ui()
 	await _wait_frames(3)
 	await _save_shot("v8_offer_guard_cards.png")
 	econ.offer_open = false
 	econ.offer_choices.clear()
 	_sync_offer_overlay()
+	_refresh_ui()
 
 	# 10. 通关庆祝画面
 	econ.owned_treasures = [true, true, true, true, true, true, true, true]
@@ -5412,6 +5631,7 @@ func _push_web_telemetry() -> void:
 		"mat_open": bool(mat_open),
 		"craft_open": bool(craft_open),
 		"offer_open": bool(econ.offer_open),
+		"relic_count": int(econ.relics.size()),
 		"bet_mode": int(econ.bet_mode),
 		"next_tier": int(econ.next_tier),
 		"sel_tier": int(econ.sel_tier),

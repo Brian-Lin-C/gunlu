@@ -123,6 +123,27 @@ func play_stamp() -> void:
 func play_fanfare() -> void:
 	_play("fanfare", 1.0, -4.0)
 
+func play_card_flip() -> void:
+	# 牌背翻起的清脆纸牌/金箔摩擦声（短促高音金属泛音）
+	if muted:
+		return
+	_play("coin", randf_range(1.32, 1.48), -12.5)
+
+
+func play_card_reveal(is_new: bool, slot_i: int = 0) -> void:
+	# 揭晓钟声：新符牌给饱满五声音阶上行和鸣，升级符牌给清亮一声磬音
+	if muted:
+		return
+	if is_new:
+		var p: float = [1.0, 1.12, 1.25][clampi(slot_i, 0, 2)]
+		_play("chime_great", p, -4.0)
+		_play("chime_great", p * 1.5, -8.5)
+		_play("coin", 1.18 + 0.08 * float(slot_i), -8.0)
+	else:
+		var p2: float = [1.0, 1.06, 1.12][clampi(slot_i, 0, 2)]
+		_play("chime_great", p2 * 1.25, -8.0)
+
+
 func play_bellows() -> void:
 	if muted:
 		return
