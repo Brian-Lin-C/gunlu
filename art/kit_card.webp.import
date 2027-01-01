@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dpfmpbo4r7esw"
-path="res://.godot/imported/ui_card_frame.webp-f6f6ab8fa7aa4b72d2d46d00dd9ebf39.ctex"
+uid="uid://bhctqu67ms2kt"
+path="res://.godot/imported/kit_card.webp-a6e16e2aff4b914ca6ae30277e3cf00d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui_card_frame.webp"
-dest_files=["res://.godot/imported/ui_card_frame.webp-f6f6ab8fa7aa4b72d2d46d00dd9ebf39.ctex"]
+source_file="res://art/kit_card.webp"
+dest_files=["res://.godot/imported/kit_card.webp-a6e16e2aff4b914ca6ae30277e3cf00d.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.95
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

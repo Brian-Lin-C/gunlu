@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1r7g1lxilfkq"
-path="res://.godot/imported/ui_btn_jade.webp-54de5bd27e11e472d2f3ef8f4d6059e6.ctex"
+uid="uid://b6822ui0j04h5"
+path="res://.godot/imported/kit_jade.webp-b5fea1d3dcb061a4259d0ac3d1e9ae31.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui_btn_jade.webp"
-dest_files=["res://.godot/imported/ui_btn_jade.webp-54de5bd27e11e472d2f3ef8f4d6059e6.ctex"]
+source_file="res://art/kit_jade.webp"
+dest_files=["res://.godot/imported/kit_jade.webp-b5fea1d3dcb061a4259d0ac3d1e9ae31.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.95
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

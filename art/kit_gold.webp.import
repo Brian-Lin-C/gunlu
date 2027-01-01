@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chv5daqn268xb"
-path="res://.godot/imported/ui_btn_wood.webp-02962bb2b6c57cbdd212f3bbc03f0288.ctex"
+uid="uid://ddb3t8uuki7ml"
+path="res://.godot/imported/kit_gold.webp-8da5478527f7154ff7636fda3e7c8e88.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui_btn_wood.webp"
-dest_files=["res://.godot/imported/ui_btn_wood.webp-02962bb2b6c57cbdd212f3bbc03f0288.ctex"]
+source_file="res://art/kit_gold.webp"
+dest_files=["res://.godot/imported/kit_gold.webp-8da5478527f7154ff7636fda3e7c8e88.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.95
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

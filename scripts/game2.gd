@@ -209,8 +209,10 @@ void fragment() {
 	COLOR = vec4(out_col, clamp(out_a * u_modal_dim, 0.0, 0.95));
 }
 """
-const INGOT_CX := 632.0
-const INGOT_GROUND_Y := 502.0
+const INGOT_CX := 630.0
+const INGOT_GROUND_Y := 448.0
+const WANT_DIAG_BY_LV := [272.00, 278.45, 284.91, 291.37, 297.82, 304.28, 310.74, 317.19, 323.65, 330.11, 336.56, 343.02, 348.91, 353.91, 358.91, 363.91, 368.91, 373.91, 378.91, 383.91, 388.91, 393.91, 399.52, 404.52, 409.52, 414.52, 419.52, 424.52, 452.79, 459.24, 465.70]
+const SKIN_KITS := {"panel":{"tex":"res://art/kit_panel.webp","C":156,"in_left":0.4615,"in_top":0.4872,"in_right":0.4615,"in_bot":0.4872,"c_tl":[0,0,156,156],"c_tr":[156,0,156,156],"c_bl":[312,0,156,156],"c_br":[468,0,156,156],"center":[624,0,120,120],"r_top":[744,0,32,156],"r_bot":[776,0,32,156],"r_left":[808,0,156,32],"r_right":[964,0,156,32],"medal":[1120,0,134,72]},"card":{"tex":"res://art/kit_card.webp","C":116,"in_left":0.431,"in_top":0.431,"in_right":0.431,"in_bot":0.431,"c_tl":[0,0,116,116],"c_tr":[116,0,116,116],"c_bl":[232,0,116,116],"c_br":[348,0,116,116],"center":[464,0,120,120],"r_top":[584,0,32,116],"r_bot":[616,0,32,116],"r_left":[648,0,116,32],"r_right":[764,0,116,32],"medal":null},"gold":{"tex":"res://art/kit_gold.webp","C":168,"in_left":0.25,"in_top":0.2143,"in_right":0.25,"in_bot":0.2143,"c_tl":[0,0,168,168],"c_tr":[168,0,168,168],"c_bl":[336,0,168,168],"c_br":[504,0,168,168],"center":[672,0,120,120],"r_top":[792,0,32,168],"r_bot":[824,0,32,168],"r_left":[856,0,168,32],"r_right":[1024,0,168,32],"medal":null},"jade":{"tex":"res://art/kit_jade.webp","C":146,"in_left":0.5616,"in_top":0.5479,"in_right":0.5616,"in_bot":0.5479,"c_tl":[0,0,146,146],"c_tr":[146,0,146,146],"c_bl":[292,0,146,146],"c_br":[438,0,146,146],"center":[584,0,120,120],"r_top":[704,0,32,146],"r_bot":[736,0,32,146],"r_left":[768,0,146,32],"r_right":[914,0,146,32],"medal":null},"wood":{"tex":"res://art/kit_wood.webp","C":138,"in_left":0.4493,"in_top":0.4058,"in_right":0.4493,"in_bot":0.4058,"c_tl":[0,0,138,138],"c_tr":[138,0,138,138],"c_bl":[276,0,138,138],"c_br":[414,0,138,138],"center":[552,0,120,120],"r_top":[672,0,32,138],"r_bot":[704,0,32,138],"r_left":[736,0,138,32],"r_right":[874,0,138,32],"medal":null}}
 
 const INGOT_SHADER_CODE := """shader_type canvas_item;
 
@@ -229,6 +231,8 @@ uniform float u_flash : hint_range(0.0, 1.0) = 0.0;
 uniform float u_warmth : hint_range(0.0, 1.0) = 0.0;
 uniform float u_time = 0.0;
 uniform float u_royal_flow : hint_range(0.0, 1.0) = 0.0;
+uniform float u_bloom_in : hint_range(0.0, 1.5) = 0.55;
+uniform float u_body_light : hint_range(0.0, 1.0) = 1.0;
 
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
@@ -248,7 +252,27 @@ void fragment() {
 	}
 
 	// 主体材质提亮与命中微闪
-	vec3 body = c.rgb * (1.0 + u_warmth * 0.13) + vec3(1.0, 0.94, 0.75) * u_flash * 0.28;
+	vec3 body = c.rgb * (1.0 + u_warmth * 0.13) + vec3(1.0, 0.94, 0.75) * u_flash * 0.62;
+
+	// 温润顶底体积补光（仅器身内部，柔和无线条）
+	float ty_l = UV.y;
+	float top_w = pow(max(0.0, 1.0 - ty_l / 0.65), 1.5);
+	float bot_w = pow(max(0.0, (ty_l - 0.45) / 0.55), 1.4);
+	body = body * (1.0 + u_body_light * top_w * 0.055) + vec3(0.035, 0.018, 0.0) * bot_w * u_body_light;
+
+	// 内部高光柔光 Bloom：8 方向邻居亮度阈值高光提取，屏光式柔晕叠加（无硬边、无棱角）
+	if (u_bloom_in > 0.001) {
+		vec3 bacc = vec3(0.0);
+		for (int bi = 0; bi < 8; bi++) {
+			float ba = float(bi) * 0.78539816;
+			vec2 bo = vec2(cos(ba), sin(ba)) * u_texel_size * 24.0;
+			vec3 sc = texture(TEXTURE, UV + bo).rgb;
+			float sl = dot(sc, vec3(0.299, 0.587, 0.114));
+			bacc += sc * smoothstep(0.60, 0.95, sl);
+		}
+		bacc /= 8.0;
+		body = clamp(vec3(1.0) - (vec3(1.0) - body) * (vec3(1.0) - bacc * u_bloom_in), 0.0, 1.0);
+	}
 
 	// 最高形态专属：双层缓慢流动的鎏金光纹 + 温润呼吸 + 宝珠星芒
 	if (u_royal_flow > 0.001) {
@@ -272,6 +296,40 @@ void fragment() {
 
 	vec4 main_col = vec4(clamp(body, 0.0, 1.0), c.a);
 	COLOR = mix(glow_col, main_col, c.a);
+}
+"""
+
+const BACK_GLOW_SHADER_CODE := """shader_type canvas_item;
+
+uniform float u_amt : hint_range(0.0, 2.0) = 0.85;
+uniform vec4 u_tint : source_color = vec4(1.0, 0.74, 0.26, 1.0);
+
+void fragment() {
+	// UV 预留 30% 边距：越界直接透明，杜绝画布边界截断出方形残框
+	vec2 uv = (UV - vec2(0.5)) * 1.30 + vec2(0.5);
+	if (uv.x <= 0.003 || uv.x >= 0.997 || uv.y <= 0.003 || uv.y >= 0.997) {
+		COLOR = vec4(0.0);
+	} else {
+		float acc = 0.0;
+		float wsum = 0.0;
+		for (int ring_i = 0; ring_i < 2; ring_i++) {
+			float r = ring_i == 0 ? 0.024 : 0.058;
+			float w = ring_i == 0 ? 1.0 : 0.55;
+			for (int i = 0; i < 8; i++) {
+				float a = float(i) * 0.78539816 + float(ring_i) * 0.39;
+				vec2 suv = uv + vec2(cos(a), sin(a)) * r;
+				if (suv.x >= 0.0 && suv.x <= 1.0 && suv.y >= 0.0 && suv.y <= 1.0) {
+					vec4 smp = texture(TEXTURE, suv);
+					float luma = dot(smp.rgb, vec3(0.299, 0.587, 0.114));
+					float hi = smoothstep(0.54, 0.95, luma) * smp.a;
+					acc += hi * w;
+				}
+				wsum += w;
+			}
+		}
+		float glow = acc / max(1.0, wsum);
+		COLOR = vec4(u_tint.rgb, clamp(glow * u_amt, 0.0, 0.38));
+	}
 }
 """
 
@@ -299,8 +357,8 @@ const GREEN := Color(0.13, 0.72, 0.36)
 const PINK := Color(0.90, 0.27, 0.60)
 
 # 关键矩形（固定 1280x720 坐标，便于点击测试与精确排布）
-const RECT_FORGE := Rect2(306, 580, 320, 78)
-const RECT_CASH := Rect2(654, 580, 320, 78)
+const RECT_BANK := Rect2(24, 14, 236, 62)
+const RECT_BOARD := Rect2(286, 528, 708, 144)
 const RECT_LEFT_PANEL := Rect2(62, 114, 210, 536)
 const RECT_SHOP := Rect2(76, 158, 182, 104)
 const RECT_RIGHT_PANEL := Rect2(1004, 114, 214, 538)
@@ -327,8 +385,8 @@ const TREASURE_MODAL_R := Rect2(170, 76, 940, 568)
 const RECT_TREASURE_TAB_UP := Rect2(202, 152, 428, 36)
 const RECT_TREASURE_TAB_DN := Rect2(650, 152, 428, 36)
 const ITEM_VIEW_SCALE := 1.32
-const HAM_REST_POS := Vector2(864.0, 290.0)
-const HAM_WIND_POS := Vector2(816.0, 214.0)
+const HAM_REST_POS := Vector2(904.0, 292.0)
+const HAM_WIND_POS := Vector2(856.0, 208.0)
 const HAM_HIT_POS := Vector2(676.0, 344.0)
 const RECT_BAG_ENTRY := Rect2(48, 104, 222, 76)
 const SYS_PANEL_R := Rect2(440, 24, 400, 672)
@@ -353,7 +411,7 @@ const HELP_CLOSE_L := Vector2(290, 474)
 const HELP_CLOSE_R := Rect2(540, 558, 200, 52)
 const HELP_REPLAY_TUT_R := Rect2(292, 558, 210, 44)
 const HELP_RESTART_GLOBAL_R := Rect2(774, 558, 216, 44)
-const TUT_PANEL_R := Rect2(286, 504, 708, 68)
+const TUT_PANEL_R := Rect2(292, 8, 696, 74)
 const BOGU_LEFT_R := Rect2(16, 274, 256, 256)
 const BOGU_RIGHT_R := Rect2(1008, 274, 256, 256)
 const BOGU_CELL_RECTS := [Vector4(41.0, 27.0, 76.0, 76.5), Vector4(139.0, 27.0, 73.5, 76.5), Vector4(41.0, 123.5, 76.0, 77.5), Vector4(139.0, 123.5, 73.5, 77.5)]
@@ -667,6 +725,18 @@ var _toast_text := ""
 var _toast_t := 0.0
 var _t := 0.0
 var _shake := 0.0
+var _stage_shake_off := Vector2.ZERO
+var _bob_t := 0.0
+var _bob_y := 0.0
+var _last_hit_pt := Vector2(660.0, 320.0)
+var _back_glow: TextureRect = null
+var _back_glow_mat: ShaderMaterial = null
+var _stage_pool: TextureRect = null
+var _bank_glow_panel: Panel = null
+var bank_coin_icon: TextureRect = null
+var _radial_tex: GradientTexture2D = null
+var _empty_sb: StyleBoxEmpty = null
+var tex_kits: Dictionary = {}
 
 # 测试与捕获模式
 var capture_mode := false
@@ -752,6 +822,99 @@ var _tut_ring_key := ""
 var _sc_pass := 0
 var _sc_fail: Array = []
 
+class SkinBox extends Control:
+	# 九宫格硬拉的替代方案：完整四角独立贴图 + 净金线截面边条 + 不透明内腔净面 + 可选顶饰章
+	# 内金线与文字排版通过 safe_local() 严格对齐，绝无切半残角、绝无拉伸卷草面条
+	var kit_key := "panel"
+	var corner_px := 26.0
+	var pad_x := 8.0
+	var pad_y := 6.0
+	var tint := Color.WHITE
+	var show_medal := false
+	var _host: Control = null
+	var atlas: Texture2D = null
+	var meta: Dictionary = {}
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not resized.is_connected(queue_redraw):
+			resized.connect(queue_redraw)
+
+	func bind_panel(p: Control) -> void:
+		_host = p
+		if not p.resized.is_connected(_sync_to_host):
+			p.resized.connect(_sync_to_host)
+		position = Vector2.ZERO
+		size = p.size
+
+	func _sync_to_host() -> void:
+		if _host != null and is_instance_valid(_host):
+			position = Vector2.ZERO
+			size = _host.size
+
+	func _eff_cw() -> float:
+		return minf(corner_px, minf(size.x, size.y) * 0.48)
+
+	func setup(k: String, atlas_tex: Texture2D, m: Dictionary, cp: float, px: float, py: float, mod_c: Color, medal: bool) -> void:
+		var changed: bool = (kit_key != k or not is_same(atlas, atlas_tex) or meta != m or corner_px != cp or pad_x != px or pad_y != py or tint != mod_c or show_medal != medal)
+		kit_key = k
+		atlas = atlas_tex
+		meta = m
+		corner_px = cp
+		pad_x = px
+		pad_y = py
+		tint = mod_c
+		show_medal = medal
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if changed:
+			queue_redraw()
+
+	func safe_local() -> Rect2:
+		if meta.is_empty():
+			return Rect2(Vector2(8, 8), Vector2(maxf(4.0, size.x - 16.0), maxf(4.0, size.y - 16.0)))
+		var cw := _eff_cw()
+		var il := float(meta["in_left"]) * cw + pad_x
+		var it := float(meta["in_top"]) * cw + pad_y
+		var ir := float(meta["in_right"]) * cw + pad_x
+		var ib := float(meta["in_bot"]) * cw + pad_y
+		return Rect2(il, it, maxf(4.0, size.x - il - ir), maxf(4.0, size.y - it - ib))
+
+	func _blit(key: String, dst: Rect2) -> void:
+		if atlas == null or meta.is_empty() or dst.size.x <= 0.0 or dst.size.y <= 0.0:
+			return
+		var r: Array = meta[key]
+		if r.size() < 4:
+			return
+		draw_texture_rect_region(atlas, dst, Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])), tint)
+
+	func _draw() -> void:
+		if atlas == null or meta.is_empty():
+			return
+		var w := size.x
+		var h := size.y
+		if w <= 1.0 or h <= 1.0:
+			return
+		var cw := _eff_cw()
+		# 1) 内腔不透明净面铺满整个面板（盖住底层所有内容，杜绝任何残影）
+		_blit("center", Rect2(0, 0, w, h))
+		# 2) 四条净金线截面（直线拉长，不变形）
+		_blit("r_top", Rect2(0, 0, w, cw))
+		_blit("r_bot", Rect2(0, h - cw, w, cw))
+		_blit("r_left", Rect2(0, 0, cw, h))
+		_blit("r_right", Rect2(w - cw, 0, cw, h))
+		# 3) 四个完整角方块等比例压在角上（内金线与截面严格重合）
+		_blit("c_tl", Rect2(0, 0, cw, cw))
+		_blit("c_tr", Rect2(w - cw, 0, cw, cw))
+		_blit("c_bl", Rect2(0, h - cw, cw, cw))
+		_blit("c_br", Rect2(w - cw, h - cw, cw, cw))
+		# 4) 可选顶饰章（不拉伸）
+		if show_medal and meta.get("medal") != null and w > cw * 4.0:
+			var mr: Array = meta["medal"]
+			var mh := cw * 0.58
+			var mw := float(mr[2]) * (mh / maxf(1.0, float(mr[3])))
+			_blit("medal", Rect2((w - mw) * 0.5, 2.0, mw, mh))
+
+
 class ProbBar extends Control:
 	var p: Array = [0, 5, 22, 61, 12]
 	var cols: Array = []
@@ -760,6 +923,16 @@ class ProbBar extends Control:
 			return
 		var w := size.x
 		var h := size.y
+		# 底部彩色柔光辉光（画在主色条下层，学 ForgeTax 发光概率条）
+		var xg := 0.0
+		for gi in 5:
+			var gw_seg := w * float(p[gi]) / 100.0
+			if gw_seg > 0.4:
+				var gc: Color = cols[gi]
+				draw_rect(Rect2(Vector2(xg, h - 1.0), Vector2(maxf(0.4, gw_seg - 0.6), 4.0)), Color(gc.r, gc.g, gc.b, 0.34), true)
+				draw_rect(Rect2(Vector2(xg, h + 1.0), Vector2(maxf(0.4, gw_seg - 0.6), 5.0)), Color(gc.r, gc.g, gc.b, 0.20), true)
+				draw_rect(Rect2(Vector2(xg, h + 3.0), Vector2(maxf(0.4, gw_seg - 0.6), 7.0)), Color(gc.r, gc.g, gc.b, 0.10), true)
+			xg += gw_seg
 		draw_rect(Rect2(Vector2.ZERO, Vector2(w, h)), Color(0.14, 0.10, 0.07, 0.95), true)
 		var x := 0.0
 		for i in 5:
@@ -771,6 +944,7 @@ class ProbBar extends Control:
 class FxCanvas extends Node2D:
 	var particles: Array = []
 	var coin_tex: Texture2D = null
+	var radial_tex: Texture2D = null
 	var arc_alpha := 0.0
 	var arc_prog := 0.0
 	var orbit_count := 0
@@ -824,6 +998,29 @@ class FxCanvas extends Node2D:
 				var w_sp := float(p.get("w", 3.0))
 				draw_line(pos, pos - dir * seg_len, Color(sp_col.r, sp_col.g, sp_col.b, sp_col.a * 0.35), w_sp + 2.4, true)
 				draw_line(pos, pos - dir * (seg_len * 0.78), sp_col, w_sp, true)
+			elif String(p["kind"]) == "streak":
+				var st_col: Color = p.get("col", Color(1.0, 0.82, 0.3, 1.0))
+				st_col.a = a
+				var sv2: Vector2 = p.get("vel", Vector2.ZERO)
+				var dir2 := sv2.normalized() if sv2.length() > 1.0 else Vector2(0.0, -1.0)
+				var sl := clampf(sv2.length() * 0.034, 10.0, 36.0)
+				var sw := float(p.get("w", 3.0))
+				draw_line(pos - dir2 * (sl * 1.12), pos, Color(1.0, 0.72, 0.24, a * 0.28), sw + 4.0, true)
+				draw_line(pos - dir2 * sl, pos - dir2 * (sl * 0.45), Color(0.92, 0.45, 0.10, a * 0.88), maxf(1.2, sw * 0.85), true)
+				draw_line(pos - dir2 * (sl * 0.45), pos, Color(1.0, minf(1.0, st_col.g + 0.22), 0.56, a), sw, true)
+				draw_circle(pos, sw * 0.45, Color(1.0, 0.97, 0.86, a))
+			elif String(p["kind"]) == "burstflash" and radial_tex != null:
+				var bf_r := float(p.get("cur_r", p.get("size", 90.0)))
+				draw_texture_rect(radial_tex, Rect2(pos - Vector2(bf_r, bf_r), Vector2(bf_r * 2.0, bf_r * 2.0)), false, Color(1.0, 0.80, 0.34, a * 0.72))
+				var cr_s := bf_r * 0.46
+				draw_texture_rect(radial_tex, Rect2(pos - Vector2(cr_s, cr_s), Vector2(cr_s * 2.0, cr_s * 2.0)), false, Color(1.0, 0.97, 0.86, a))
+			elif String(p["kind"]) == "shockring":
+				var sr_r := float(p.get("cur_r", 60.0))
+				var sc_col: Color = p.get("col", Color(1.0, 0.84, 0.38))
+				sc_col.a = a * 0.9
+				draw_set_transform(pos, 0.0, Vector2(1.0, 0.25))
+				draw_arc(Vector2.ZERO, sr_r, 0.0, TAU, 56, sc_col, float(p.get("w", 4.0)), true)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			elif String(p["kind"]) == "coin":
 				var s := float(p.get("size", 16.0))
 				draw_texture_rect(coin_tex, Rect2(pos - Vector2(s, s), Vector2(s * 2.0, s * 2.0)), false, Color(1, 1, 1, a))
@@ -1112,12 +1309,12 @@ func _load_textures() -> void:
 	tex_icons = {"star_badge": load("res://art/icon_star_badge.png"), "shield": load("res://art/icon_shield.png"), "clover": load("res://art/icon_clover.png"), "coin": tex_coin, "copper": load("res://art/icon_coin_copper.png"), "flame": load("res://art/icon_flame.png"), "bolt": tex_bolt, "lock": tex_lock, "frost_star": load("res://art/icon_frost_star.png"), "rage_shield": load("res://art/icon_rage_shield.png")}
 	for i in 8:
 		tex_treasures.append(load(String(Econ3.TREASURES[i]["art"])))
-	tex_ui_skins = {
-		"panel": load("res://art/ui_panel_frame.webp"),
-		"card": load("res://art/ui_card_frame.webp"),
-		"gold": load("res://art/ui_btn_gold.webp"),
-		"jade": load("res://art/ui_btn_jade.webp"),
-		"wood": load("res://art/ui_btn_wood.webp"),
+	tex_kits = {
+		"panel": load(String(SKIN_KITS["panel"]["tex"])) as Texture2D,
+		"card": load(String(SKIN_KITS["card"]["tex"])) as Texture2D,
+		"gold": load(String(SKIN_KITS["gold"]["tex"])) as Texture2D,
+		"jade": load(String(SKIN_KITS["jade"]["tex"])) as Texture2D,
+		"wood": load(String(SKIN_KITS["wood"]["tex"])) as Texture2D,
 	}
 	tex_bogu_shelf = load("res://art/bogu_shelf.webp")
 
@@ -1148,27 +1345,72 @@ func sb_clean(bg: Color, radius := 8) -> StyleBoxFlat:
 	sb.shadow_size = 0
 	return sb
 
-func _ui_sb(kind: String, ml: float, mt: float, mr := -1.0, mb := -1.0, mod := Color.WHITE) -> StyleBoxTexture:
-	var st := StyleBoxTexture.new()
-	st.texture = tex_ui_skins.get(kind, null) as Texture2D
-	st.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	st.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	st.draw_center = true
-	st.texture_margin_left = ml
-	st.texture_margin_right = mr if mr >= 0.0 else ml
-	st.texture_margin_top = mt
-	st.texture_margin_bottom = mb if mb >= 0.0 else mt
-	st.modulate_color = mod
-	st.content_margin_left = 0.0
-	st.content_margin_right = 0.0
-	st.content_margin_top = 0.0
-	st.content_margin_bottom = 0.0
-	return st
+func _set_panel_sb(p: Node, sb: StyleBox) -> void:
+	if p == null or not (p is Panel):
+		return
+	(p as Panel).add_theme_stylebox_override("panel", sb)
+	if p.has_meta("_skinbox"):
+		var sk: SkinBox = p.get_meta("_skinbox") as SkinBox
+		if sk != null and is_instance_valid(sk):
+			sk.visible = (sb is StyleBoxEmpty)
+
+
+func _skin_auto_params(kind: String, sz: Vector2, p: Panel) -> Vector3:
+	if p != null:
+		if p == board_panel:
+			return Vector3(38.0, 10.0, 8.0)
+		if p == bank_card:
+			return Vector3(28.0, 4.0, 4.0)
+		if p == relic_cap_panel:
+			return Vector3(36.0, 4.0, 4.0)
+		if p == tut_card:
+			return Vector3(28.0, 4.0, 4.0)
+	match kind:
+		"panel":
+			return Vector3(26.0, 8.0, 6.0)
+		"card":
+			return Vector3(18.0, 6.0, 6.0)
+		"wood":
+			return Vector3(clampf(sz.y * 0.60, 16.0, 26.0), 3.0, 3.0)
+		"gold":
+			return Vector3(clampf(sz.y * 0.76, 18.0, 36.0), 4.0, 3.0)
+		"jade":
+			return Vector3(clampf(sz.y * 0.44, 14.0, 24.0), 3.0, 3.0)
+	return Vector3(20.0, 5.0, 5.0)
 
 
 func _apply_skin(p: Panel, kind: String, ml: float, mt: float, mod := Color.WHITE) -> void:
-	if p != null:
-		p.add_theme_stylebox_override("panel", _ui_sb(kind, ml, mt, -1.0, -1.0, mod))
+	# 统一改用 SkinBox 自绘：完整角块 + 净金线截面，不再用 StyleBoxTexture 拉伸九宫格
+	if p == null or not SKIN_KITS.has(kind):
+		return
+	if _empty_sb == null:
+		_empty_sb = StyleBoxEmpty.new()
+	_set_panel_sb(p, _empty_sb)
+	var sb: SkinBox = null
+	if p.has_meta("_skinbox"):
+		sb = p.get_meta("_skinbox") as SkinBox
+	if sb == null or not is_instance_valid(sb):
+		sb = SkinBox.new()
+		sb.name = "SkinBox"
+		p.add_child(sb)
+		p.set_meta("_skinbox", sb)
+	if sb._host != p:
+		sb.bind_panel(p)
+	if p.get_child_count() > 0 and p.get_child(0) != sb:
+		p.move_child(sb, 0)
+	sb.position = Vector2.ZERO
+	sb.size = p.size
+	var prm := _skin_auto_params(kind, p.size, p)
+	var t_atlas: Texture2D = tex_kits.get(kind, null) as Texture2D
+	var m_dict: Dictionary = SKIN_KITS[kind]
+	sb.setup(kind, t_atlas, m_dict, prm.x, prm.y, prm.z, mod, false)
+	if p != bank_card:
+		if kind == "gold":
+			_style_btn_labels(p, UI_DARK_TX)
+		elif kind == "wood":
+			_style_btn_labels(p, UI_IVORY)
+		elif kind == "jade":
+			_style_btn_labels(p, Color(0.97, 1.0, 0.98))
 
 
 func _pill_sb(kind: String) -> StyleBoxFlat:
@@ -1190,7 +1432,7 @@ func add_hl(parent: Node, r: Rect2, col: Color, radius := 7) -> Panel:
 	p.position = r.position
 	p.size = r.size
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", sb_clean(col, radius))
+	_set_panel_sb(p, sb_clean(col, radius))
 	parent.add_child(p)
 	return p
 
@@ -1199,7 +1441,7 @@ func add_panel(parent: Node, r: Rect2, bg: Color, border := BORDER_SOFT, radius 
 	p.position = r.position
 	p.size = r.size
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", sb_style(bg, border, 2, radius, shadow))
+	_set_panel_sb(p, sb_style(bg, border, 2, radius, shadow))
 	parent.add_child(p)
 	return p
 
@@ -1263,7 +1505,7 @@ func _build_scene() -> void:
 			pr.position = Vector2((cv.z - ring_d) * 0.5, (cv.w - ring_d) * 0.5 + 2.0)
 			pr.size = Vector2(ring_d, ring_d)
 			pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pr.add_theme_stylebox_override("panel", sb_style(Color(0.21, 0.12, 0.07, 0.85), Color(0.91, 0.74, 0.40, 0.95), 1, 18, false))
+			_set_panel_sb(pr, sb_style(Color(0.21, 0.12, 0.07, 0.85), Color(0.91, 0.74, 0.40, 0.95), 1, 18, false))
 			slot_root.add_child(pr)
 			var plus_l := add_lbl(pr, Vector2.ZERO, pr.size, "+", 23, Color(0.97, 0.82, 0.47), true)
 			plus_l.position = Vector2(0, -2)
@@ -1276,12 +1518,41 @@ func _build_scene() -> void:
 			slot_root.add_child(ic_tr)
 			bogu_slot_icons.append(ic_tr)
 
-	# 顶部钱袋卡片（奶油白底金边）
-	bank_card = add_panel(self, Rect2(24, 14, 236, 62), PAPER, GOLD_BORDER, 16)
-	_apply_skin(bank_card, "wood", 22, 18)
-	add_tex(bank_card, Vector2(8, 10), Vector2(40, 40), tex_coin)
-	lbl_bank_cap = add_lbl(bank_card, Vector2(54, 5), Vector2(176, 20), "钱袋 · 千锤一注", 11, UI_SUB, false, HORIZONTAL_ALIGNMENT_LEFT)
-	lbl_bank_num = add_lbl(bank_card, Vector2(54, 24), Vector2(176, 34), "500", 23, UI_GOLD_HI, true, HORIZONTAL_ALIGNMENT_LEFT)
+	# 左上钱袋框：只保留大号金额数值（点击钱袋框即出售收钱）
+	_radial_tex = GradientTexture2D.new()
+	_radial_tex.fill = GradientTexture2D.FILL_RADIAL
+	_radial_tex.fill_from = Vector2(0.5, 0.5)
+	_radial_tex.fill_to = Vector2(1.0, 0.5)
+	_radial_tex.width = 128
+	_radial_tex.height = 128
+	var rgrad := Gradient.new()
+	rgrad.set_color(0, Color(1, 1, 1, 1))
+	rgrad.set_color(1, Color(1, 1, 1, 0))
+	rgrad.add_point(0.34, Color(1, 1, 1, 0.55))
+	_radial_tex.gradient = rgrad
+
+	bank_card = add_panel(self, RECT_BANK, PAPER, GOLD_BORDER, 16)
+	_apply_skin(bank_card, "wood", 28, 18)
+	bank_coin_icon = add_tex(bank_card, Vector2(8, 10), Vector2(40, 40), tex_coin)
+	bank_coin_icon.visible = false
+	lbl_bank_cap = add_lbl(bank_card, Vector2(0, 5), Vector2(176, 20), "", 11, UI_SUB, false, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl_bank_cap.visible = false
+	var bksb: SkinBox = bank_card.get_meta("_skinbox") as SkinBox
+	var bksl: Rect2 = bksb.safe_local()
+	lbl_bank_num = add_lbl(bank_card, bksl.position, bksl.size, "50", 26, UI_GOLD_HI, true, HORIZONTAL_ALIGNMENT_CENTER)
+	bank_card.pivot_offset = RECT_BANK.size * 0.5
+
+	# 钱袋外圈柔金呼吸光托底（有盈利可收时自动亮起）
+	_bank_glow_panel = add_panel(self, Rect2(20, 10, 244, 70), Color(1.0, 0.82, 0.35, 0.10), Color(0, 0, 0, 0), 18, false)
+	var bgsb := StyleBoxFlat.new()
+	bgsb.bg_color = Color(1.0, 0.82, 0.35, 0.08)
+	bgsb.set_corner_radius_all(18)
+	bgsb.shadow_color = Color(1.0, 0.76, 0.25, 0.58)
+	bgsb.shadow_size = 16
+	bgsb.shadow_offset = Vector2.ZERO
+	_set_panel_sb(_bank_glow_panel, bgsb)
+	_bank_glow_panel.position = bank_card.position - Vector2(4, 4)
+	move_child(_bank_glow_panel, bank_card.get_index())
 
 	# 顶部中间标题（解锁珍宝阁后切换成当前卷宝物进度）
 	header_center_box = Control.new()
@@ -1333,66 +1604,74 @@ func _build_scene() -> void:
 	add_lbl(menu_btn_panel, Vector2.ZERO, menu_btn_panel.size, "菜单 Esc", 14, UI_IVORY, true)
 
 	# 顶部贴顶一体薄信息牌（V11：器型名 + 等级 + 炉品印章 + 狂暴条 + 大号估值 + 五档概率，仅 112px 高）
-	board_panel = add_panel(self, Rect2(276, 6, 708, 196), PAPER, GOLD_BORDER, 20)
-	_apply_skin(board_panel, "panel", 26, 26)
-	lbl_item_name = add_lbl(board_panel, Vector2(20, 18), Vector2(560, 32), "粗铜原条", 23, UI_IVORY, true, HORIZONTAL_ALIGNMENT_LEFT)
+	board_panel = add_panel(self, RECT_BOARD, PAPER, GOLD_BORDER, 20)
+	_apply_skin(board_panel, "panel", 38, 38)
+	var bsb: SkinBox = board_panel.get_meta("_skinbox") as SkinBox
+	var bsl: Rect2 = bsb.safe_local()
+	var bx0: float = bsl.position.x
+	var by0: float = bsl.position.y
+	var bw0: float = bsl.size.x
+	var colw: float = bw0 / 5.0
+	lbl_item_name = add_lbl(board_panel, Vector2(bx0 + 2.0, by0), Vector2(140, 25), "粗铜原条", 20, UI_IVORY, true, HORIZONTAL_ALIGNMENT_LEFT)
 	level_badge_bg = Panel.new()
 	var badge_bg := level_badge_bg
-	badge_bg.position = Vector2(626, 18)
-	badge_bg.size = Vector2(62, 30)
+	badge_bg.position = Vector2(bx0 + 148.0, by0 + 1.0)
+	badge_bg.size = Vector2(54, 23)
 	badge_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge_bg.add_theme_stylebox_override("panel", sb_style(Color(0.24, 0.16, 0.09, 0.95), GOLD, 1, 10, false))
+	_set_panel_sb(badge_bg, sb_style(Color(0.24, 0.16, 0.09, 0.95), GOLD, 1, 9, false))
 	board_panel.add_child(badge_bg)
-	lbl_level_badge = add_lbl(badge_bg, Vector2.ZERO, badge_bg.size, "+0", 19, UI_GOLD_HI, true)
-	cap_seal_panel = add_panel(board_panel, Rect2(254, 8, 86, 26), Color(0.97, 0.90, 0.70), Color(0.86, 0.70, 0.36), 8, false)
-	lbl_val_cap = add_lbl(board_panel, Vector2(254, 8), Vector2(86, 26), "", 12, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_CENTER)
+	lbl_level_badge = add_lbl(badge_bg, Vector2.ZERO, badge_bg.size, "+0", 15, UI_GOLD_HI, true)
+	cap_seal_panel = add_panel(board_panel, Rect2(bx0 + 210, by0 + 3, 60, 20), Color(0.97, 0.90, 0.70), Color(0.86, 0.70, 0.36), 8, false)
+	lbl_val_cap = add_lbl(board_panel, Vector2(bx0 + 210, by0 + 3), Vector2(60, 20), "", 11, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_CENTER)
 	cap_seal_panel.visible = false
 	lbl_val_cap.visible = false
 
-	lbl_value_cap = add_lbl(board_panel, Vector2(20, 52), Vector2(86, 22), "本炉估值", 12, UI_SUB, true, HORIZONTAL_ALIGNMENT_LEFT)
-	lbl_value = add_lbl(board_panel, Vector2(366, 44), Vector2(322, 44), "50 文", 32, Color(1.0, 0.87, 0.49), true, HORIZONTAL_ALIGNMENT_RIGHT)
-	lbl_profit = add_lbl(board_panel, Vector2(110, 52), Vector2(244, 22), "本钱 50 · 未涨", 11, UI_SUB, true, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl_value_cap = add_lbl(board_panel, Vector2(bx0 + 360, by0), Vector2(60, 20), "本炉估值", 11, UI_SUB, true, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl_value_cap.visible = false
+	lbl_value = add_lbl(board_panel, Vector2(bx0 + 360, by0), Vector2(bw0 - 362.0, 26), "50 文", 24, Color(1.0, 0.87, 0.49), true, HORIZONTAL_ALIGNMENT_RIGHT)
+	lbl_profit = add_lbl(board_panel, Vector2(bx0 + 360, by0 + 29), Vector2(bw0 - 362.0, 16), "本钱 50 · 未涨", 11, UI_SUB, true, HORIZONTAL_ALIGNMENT_RIGHT)
 	lbl_profit.autowrap_mode = TextServer.AUTOWRAP_OFF
-	lbl_strike_l1 = add_lbl(board_panel, Vector2(20, 79), Vector2(364, 22), _last_s1, 13, _last_s1_col, true, HORIZONTAL_ALIGNMENT_LEFT)
-	lbl_strike_l2 = add_lbl(board_panel, Vector2(20, 102), Vector2(364, 22), _last_s2, 12, Color(1.0, 0.85, 0.50), true, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl_strike_l1 = add_lbl(board_panel, Vector2(bx0 + 2.0, by0 + 27), Vector2(314, 16), _last_s1, 12, _last_s1_col, true, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl_strike_l2 = add_lbl(board_panel, Vector2(bx0 + 2.0, by0 + 44), Vector2(312, 15), _last_s2, 11, Color(1.0, 0.85, 0.50), true, HORIZONTAL_ALIGNMENT_LEFT)
 
 	frenzy_row = Control.new()
-	frenzy_row.position = Vector2(384, 94)
-	frenzy_row.size = Vector2(304, 36)
+	frenzy_row.position = Vector2(bx0 + bw0 - 326.0, by0 + 43)
+	frenzy_row.size = Vector2(326, 18)
 	frenzy_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board_panel.add_child(frenzy_row)
-	lbl_frenzy_cap = add_lbl(frenzy_row, Vector2(0, 8), Vector2(78, 24), "狂暴 0/12", 11, UI_SUB, true, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl_frenzy_cap = add_lbl(frenzy_row, Vector2(0, 0), Vector2(74, 18), "狂暴 0/12", 11, UI_SUB, true, HORIZONTAL_ALIGNMENT_LEFT)
 	frenzy_pips.clear()
 	for i in Econ3.FRENZY_NEED:
 		var pip := Panel.new()
-		pip.position = Vector2(82 + i * 18, 11)
-		pip.size = Vector2(14, 14)
+		pip.position = Vector2(75.0 + float(i) * 20.0, 2.0)
+		pip.size = Vector2(15, 14)
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pip.add_theme_stylebox_override("panel", sb_style(Color(0.30, 0.23, 0.16), Color(0.42, 0.33, 0.22), 1, 3, false))
+		_set_panel_sb(pip, sb_style(Color(0.30, 0.23, 0.16), Color(0.42, 0.33, 0.22), 1, 3, false))
 		frenzy_row.add_child(pip)
 		frenzy_pips.append(pip)
 	frenzy_row.visible = false
 
-	heat_badge_panel = add_panel(board_panel, Rect2(400, 140, 248, 24), Color(1.0, 0.92, 0.70), Color(0.94, 0.52, 0.10), 8, false)
-	lbl_heat_badge = add_lbl(heat_badge_panel, Vector2.ZERO, heat_badge_panel.size, "传火护胚 0锤", 12, Color(0.76, 0.30, 0.02), true)
+	heat_badge_panel = add_panel(board_panel, Rect2(bx0 + 360, by0 + 43, 200, 18), Color(1.0, 0.92, 0.70), Color(0.94, 0.52, 0.10), 8, false)
+	lbl_heat_badge = add_lbl(heat_badge_panel, Vector2.ZERO, heat_badge_panel.size, "传火护胚 0锤", 11, Color(0.76, 0.30, 0.02), true)
 	heat_badge_panel.visible = false
 
 	prob_mini_bars.clear()
 	var pbright := [Color(0.925, 0.36, 0.32), Color(0.957, 0.66, 0.235), Color(0.78, 0.76, 0.70), Color(0.345, 0.85, 0.55), Color(0.808, 0.55, 1.0)]
 	for i in 5:
-		var mb_p := add_panel(board_panel, Rect2(20 + i * 134, 132, 124, 3), pbright[i], Color(0, 0, 0, 0), 1, false)
-		mb_p.add_theme_stylebox_override("panel", sb_clean(pbright[i], 1))
+		var mb_p := add_panel(board_panel, Rect2(bx0 + float(i) * colw, by0 + 64, colw - 8, 2), pbright[i], Color(0, 0, 0, 0), 1, false)
+		_set_panel_sb(mb_p, sb_clean(pbright[i], 1))
+		mb_p.visible = false
 		prob_mini_bars.append(mb_p)
 	prob_bar = ProbBar.new()
-	prob_bar.position = Vector2(20, 172)
-	prob_bar.size = Vector2(668, 7)
+	prob_bar.position = Vector2(bx0 + 2.0, by0 + 80)
+	prob_bar.size = Vector2(bw0 - 4.0, 5)
 	prob_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prob_bar.set("cols", pbright)
 	board_panel.add_child(prob_bar)
 	prob_labels.clear()
 	var short_names := ["碎", "伤", "稳", "升", "暴"]
 	for i in 5:
-		prob_labels.append(add_lbl(board_panel, Vector2(20 + i * 134, 136), Vector2(124, 26), "%s 0%%" % short_names[i], 13, pbright[i], true))
+		prob_labels.append(add_lbl(board_panel, Vector2(bx0 + float(i) * colw, by0 + 62), Vector2(colw, 17), "%s 0%%" % short_names[i], 12, pbright[i], true))
 
 	# 台面去掉丝绒软垫与一切底座承托：只留器物本体，正下方一层贴合体宽的柔和椭圆接触投影
 	shadow_layer = Node2D.new()
@@ -1400,22 +1679,55 @@ func _build_scene() -> void:
 	shadow_layer.z_index = 0
 	add_child(shadow_layer)
 	shadow_layer.draw.connect(func() -> void:
-		var widen := 1.0 + 0.10 * _item_squash
-		for k in 8:
-			var t_k := float(k) / 7.0
-			var rx := lerpf(_shadow_half_w * 1.32, _shadow_half_w * 0.28, t_k) * widen
-			var alpha := 0.032 + t_k * 0.050
-			shadow_layer.draw_set_transform(Vector2(0, 5.0), 0.0, Vector2(1.0, 0.12))
-			shadow_layer.draw_circle(Vector2.ZERO, maxf(8.0, rx), Color(0.0, 0.05, 0.025, alpha))
+		var lift_f := clampf((-_bob_y) / 5.0 * 0.5 + 0.5, 0.0, 1.0)
+		var widen := (1.0 + 0.10 * _item_squash) * (1.0 - 0.16 * lift_f)
+		# 外层宽而淡的环境投影
+		for k in 6:
+			var t_k := float(k) / 5.0
+			var rx := lerpf(_shadow_half_w * 1.55, _shadow_half_w * 0.85, t_k) * widen
+			shadow_layer.draw_set_transform(Vector2(0, 4.0), 0.0, Vector2(1.0, 0.20))
+			shadow_layer.draw_circle(Vector2.ZERO, maxf(8.0, rx), Color(0.0, 0.02, 0.04, (0.018 + t_k * 0.022) * (1.0 - 0.35 * lift_f)))
+			shadow_layer.draw_set_transform(Vector2(0, 0), 0.0, Vector2.ONE)
+		# 内层窄而深的接触实影
+		for k2 in 5:
+			var t2 := float(k2) / 4.0
+			var rx2 := lerpf(_shadow_half_w * 0.62, _shadow_half_w * 0.24, t2) * widen
+			shadow_layer.draw_set_transform(Vector2(0, 3.0), 0.0, Vector2(1.0, 0.18))
+			shadow_layer.draw_circle(Vector2.ZERO, maxf(6.0, rx2), Color(0.0, 0.015, 0.03, (0.035 + t2 * 0.045) * (1.0 - 0.45 * lift_f)))
 			shadow_layer.draw_set_transform(Vector2(0, 0), 0.0, Vector2.ONE)
 	)
 
 	# 胚子精灵（点它也能锤！）；每级独立完整立绘直接替换本体，orn_pool 保持隐藏不再叠加
+	# 舞台暖金聚光光池（内置径向渐变纹理，在宝贝与法阵下层）
+	_stage_pool = TextureRect.new()
+	_stage_pool.texture = _radial_tex
+	_stage_pool.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_stage_pool.stretch_mode = TextureRect.STRETCH_SCALE
+	_stage_pool.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_pool.position = Vector2(INGOT_CX - 340.0, INGOT_GROUND_Y - 420.0)
+	_stage_pool.size = Vector2(680, 560)
+	_stage_pool.modulate = Color(1.0, 0.70, 0.24, 0.20)
+	_stage_pool.visible = false
+	add_child(_stage_pool)
+
 	# 宝物背后的灵气法阵/神光环层（在本体之下渲染，不遮挡立绘细节）
 	aura_layer = AuraCanvas.new()
 	add_child(aura_layer)
 
-	item_tex = add_tex(self, Vector2(640 - 104.3, 452 - 166.0), Vector2(210, 168), _get_ingot_tex(0, 0))
+	# 宝贝外圈高光柔光背晕（GPU 采样同贴图亮部做柔光，无硬描边、预留 UV 边距无方框）
+	_back_glow = TextureRect.new()
+	_back_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_back_glow.stretch_mode = TextureRect.STRETCH_SCALE
+	_back_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_back_glow_mat = ShaderMaterial.new()
+	var bg_sh := Shader.new()
+	bg_sh.code = BACK_GLOW_SHADER_CODE
+	_back_glow_mat.shader = bg_sh
+	_back_glow.material = _back_glow_mat
+	_back_glow.visible = false
+	add_child(_back_glow)
+
+	item_tex = add_tex(self, Vector2(INGOT_CX - 104.3, INGOT_GROUND_Y - 166.0), Vector2(210, 168), _get_ingot_tex(0, 0))
 	item_tex.material = item_mat
 	item_tex.pivot_offset = Vector2(104.3, 166.0)
 	orn_pool.clear()
@@ -1435,26 +1747,28 @@ func _build_scene() -> void:
 	hammer_tex.stretch_mode = TextureRect.STRETCH_SCALE
 
 	# 两个核心大按钮
-	forge_btn = add_panel(self, RECT_FORGE, Color(0.97, 0.53, 0.14), Color(0.70, 0.30, 0.04), 20, true)
+	forge_btn = add_panel(self, Rect2(306, 580, 320, 78), Color(0.97, 0.53, 0.14), Color(0.70, 0.30, 0.04), 20, true)
 	_apply_skin(forge_btn, "gold", 40, 30)
 	lbl_forge_main = add_lbl(forge_btn, Vector2(0, 6), Vector2(320, 38), "锻造", 30, Color(0.18, 0.10, 0.02), true)
 	lbl_forge_main.add_theme_color_override("font_outline_color", Color(1.0, 0.86, 0.5, 0.35))
 	lbl_forge_main.add_theme_constant_override("outline_size", 2)
 	lbl_forge_sub = add_lbl(forge_btn, Vector2(0, 42), Vector2(320, 25), "下锤估值更高", 13, Color(0.32, 0.17, 0.03), true)
 	var key_cap1 := add_panel(forge_btn, Rect2(258, 8, 50, 22), Color(0.14, 0.09, 0.05), GOLD, 6, false)
-	key_cap1.add_theme_stylebox_override("panel", _dark_key_sb())
+	_set_panel_sb(key_cap1, _dark_key_sb())
 	add_lbl(key_cap1, Vector2.ZERO, key_cap1.size, "空格", 11, UI_GOLD_HI, true)
+	forge_btn.visible = false
 
-	cash_btn = add_panel(self, RECT_CASH, Color(0.13, 0.67, 0.37), Color(0.05, 0.36, 0.18), 20, true)
+	cash_btn = add_panel(self, Rect2(654, 580, 320, 78), Color(0.13, 0.67, 0.37), Color(0.05, 0.36, 0.18), 20, true)
 	_apply_skin(cash_btn, "jade", 38, 30)
 	cash_btn.set_meta("urge_gold", false)
-	lbl_cash_main = add_lbl(cash_btn, Vector2(0, 6), Vector2(320, 38), "落袋", 30, Color(0.97, 1.0, 0.98), true)
+	lbl_cash_main = add_lbl(cash_btn, Vector2(0, 6), Vector2(320, 38), "出售", 30, Color(0.97, 1.0, 0.98), true)
 	lbl_cash_main.add_theme_color_override("font_outline_color", Color(0.03, 0.22, 0.12, 0.85))
 	lbl_cash_main.add_theme_constant_override("outline_size", 4)
 	lbl_cash_sub = add_lbl(cash_btn, Vector2(0, 42), Vector2(320, 25), "收手拿钱", 13, Color(0.88, 1.0, 0.93), true)
 	var key_cap2 := add_panel(cash_btn, Rect2(234, 8, 76, 22), Color(0.08, 0.22, 0.14), GOLD, 6, false)
-	key_cap2.add_theme_stylebox_override("panel", _dark_key_sb())
+	_set_panel_sb(key_cap2, _dark_key_sb())
 	add_lbl(key_cap2, Vector2.ZERO, key_cap2.size, "回车 / S", 11, UI_GOLD_HI, true)
+	cash_btn.visible = false
 	# 锤势胶囊
 	stance_box = Control.new()
 	stance_box.position = Vector2.ZERO
@@ -1485,7 +1799,7 @@ func _build_scene() -> void:
 
 	# 底部一句话铭牌
 	bottom_pill = add_panel(self, BOTTOM_PILL_R, Color(0, 0, 0, 0), Color(0, 0, 0, 0), 17, false)
-	bottom_pill.add_theme_stylebox_override("panel", sb_clean(Color(0, 0, 0, 0), 0))
+	_set_panel_sb(bottom_pill, sb_clean(Color(0, 0, 0, 0), 0))
 	lbl_bottom = add_lbl(bottom_pill, Vector2(8, 0), Vector2(784, 30), "", 13, Color(0.91, 0.90, 0.86), true)
 	lbl_bottom.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.12, 0.92))
 	lbl_bottom.add_theme_constant_override("outline_size", 5)
@@ -1507,10 +1821,12 @@ func _build_scene() -> void:
 
 	relic_cap_panel = add_panel(self, RECT_CAP_RELIC, Color(1.0, 0.95, 0.80), GOLD_BORDER, 21, false)
 	_apply_skin(relic_cap_panel, "gold", 30, 22)
-	lbl_f_title = add_lbl(relic_cap_panel, Vector2(10, 5), Vector2(184, 28), "符牌与强化", 17, UI_DARK_TX, true)
-	lbl_relic_cap = add_lbl(relic_cap_panel, Vector2(10, 32), Vector2(188, 26), "收手 0/20", 13, Color(0.34, 0.18, 0.04), true)
-	var rc_f_cap := add_panel(relic_cap_panel, Rect2(198, 8, 26, 21), Color(0.14, 0.09, 0.05), GOLD, 6, false)
-	rc_f_cap.add_theme_stylebox_override("panel", _dark_key_sb())
+	var rcsb: SkinBox = relic_cap_panel.get_meta("_skinbox") as SkinBox
+	var rsl: Rect2 = rcsb.safe_local()
+	lbl_f_title = add_lbl(relic_cap_panel, rsl.position, Vector2(rsl.size.x - 32.0, 22), "符牌与强化", 16, UI_DARK_TX, true)
+	lbl_relic_cap = add_lbl(relic_cap_panel, rsl.position + Vector2(0.0, 22.0), Vector2(rsl.size.x, rsl.size.y - 22.0), "收手 0/20", 11, Color(0.34, 0.18, 0.04), true)
+	var rc_f_cap := add_panel(relic_cap_panel, Rect2(195, 12, 26, 20), Color(0.14, 0.09, 0.05), GOLD, 6, false)
+	_set_panel_sb(rc_f_cap, _dark_key_sb())
 	add_lbl(rc_f_cap, Vector2.ZERO, rc_f_cap.size, "F", 11, UI_GOLD_HI, true)
 
 	treasure_cap_panel = add_panel(self, RECT_TREASURE, Color(1.0, 0.95, 0.82), GOLD_BORDER, 21, false)
@@ -1529,7 +1845,7 @@ func _build_scene() -> void:
 	owned_chip_lv_lbls.clear()
 	for i in 8:
 		var cp0 := add_panel(owned_chip_box, Rect2(24 + (i % 4) * 37, 160 + int(i / 4) * 36, 32, 32), Color(0.16, 0.11, 0.07), GOLD_BORDER, 7, false)
-		cp0.add_theme_stylebox_override("panel", sb_style(Color(0.16, 0.11, 0.07, 0.96), Color(0.85, 0.67, 0.35), 1, 7, false))
+		_set_panel_sb(cp0, sb_style(Color(0.16, 0.11, 0.07, 0.96), Color(0.85, 0.67, 0.35), 1, 7, false))
 		var cic := add_tex(cp0, Vector2(4, 3), Vector2(22, 22), tex_gift)
 		var clv := add_lbl(cp0, Vector2(20, 16), Vector2(11, 15), "1", 10, UI_GOLD_HI, true)
 		clv.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.01))
@@ -1577,9 +1893,10 @@ func _build_scene() -> void:
 	auto_box.visible = false
 	right_panel.visible = false
 
-	_hit_float = add_lbl(self, Vector2(480, 244), Vector2(320, 40), "", 24, GOLD_DARK, true)
-	_hit_float.add_theme_color_override("font_outline_color", Color(1, 0.99, 0.95, 0.98))
-	_hit_float.add_theme_constant_override("outline_size", 8)
+	_hit_float = add_lbl(self, Vector2(INGOT_CX - 230, 112), Vector2(460, 46), "", 28, Color(1.0, 0.88, 0.48), true, HORIZONTAL_ALIGNMENT_CENTER)
+	_hit_float.pivot_offset = Vector2(230, 23)
+	_hit_float.add_theme_color_override("font_outline_color", Color(0.24, 0.09, 0.02, 0.96))
+	_hit_float.add_theme_constant_override("outline_size", 9)
 	_hit_float.visible = false
 	_bank_float = add_lbl(self, Vector2(324, 22), Vector2(280, 36), "", 20, GREEN.darkened(0.1), true, HORIZONTAL_ALIGNMENT_LEFT)
 	_bank_float.add_theme_color_override("font_outline_color", Color(1, 0.99, 0.95, 0.98))
@@ -1588,6 +1905,7 @@ func _build_scene() -> void:
 
 	fx_layer = FxCanvas.new()
 	fx_layer.set("coin_tex", tex_coin)
+	fx_layer.set("radial_tex", _radial_tex)
 	fx_layer.z_index = 0
 	add_child(fx_layer)
 	move_child(fx_layer, get_child_count() - 1)
@@ -1601,20 +1919,17 @@ func _build_scene() -> void:
 	tut_card.position = TUT_PANEL_R.position
 	tut_card.size = TUT_PANEL_R.size
 	tut_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tut_card.add_theme_stylebox_override("panel", _ui_sb("card", 20, 20))
+	_apply_skin(tut_card, "wood", 28, 28)
 	tut_card.visible = false
 	add_child(tut_card)
-	tut_text = add_lbl(tut_card, Vector2(16, 4), Vector2(526, 60), "", 14, UI_IVORY, true, HORIZONTAL_ALIGNMENT_LEFT)
+	tut_text = add_lbl(tut_card, Vector2(18, 13), Vector2(572, 46), "", 13, UI_IVORY, true, HORIZONTAL_ALIGNMENT_LEFT)
 	tut_text.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	tut_next_btn = add_panel(tut_card, Rect2(552, 30, 138, 30), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 10, false)
+	tut_next_btn = add_panel(tut_card, Rect2(468, 21, 122, 32), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 10, false)
 	_apply_skin(tut_next_btn, "gold", 24, 14)
-	add_lbl(tut_next_btn, Vector2.ZERO, tut_next_btn.size, "", 13, Color(1, 1, 1), true)
-	(tut_next_btn.get_child(0) as Label).text = "下一步"
-	(tut_next_btn.get_child(0) as Label).add_theme_color_override("font_color", UI_DARK_TX)
-	# 给下一步按钮存 Label 引用方便改文案
-	tut_next_btn.set_meta("lbl", tut_next_btn.get_child(0))
-	tut_skip_btn = add_panel(tut_card, Rect2(630, 3, 66, 21), Color(0.94, 0.90, 0.80), BORDER_SOFT, 8, false)
-	tut_skip_btn.add_theme_stylebox_override("panel", _pill_sb("dim"))
+	var tut_next_lbl := add_lbl(tut_next_btn, Vector2.ZERO, tut_next_btn.size, "下一步", 12, UI_DARK_TX, true)
+	tut_next_btn.set_meta("lbl", tut_next_lbl)
+	tut_skip_btn = add_panel(tut_card, Rect2(602, 25, 62, 24), Color(0.94, 0.90, 0.80), BORDER_SOFT, 8, false)
+	_set_panel_sb(tut_skip_btn, _pill_sb("dim"))
 	add_lbl(tut_skip_btn, Vector2.ZERO, tut_skip_btn.size, "跳过", 12, UI_SUB, true)
 
 	_build_overlays()
@@ -1709,11 +2024,11 @@ func _build_overlays() -> void:
 	_apply_skin(treasure_close_panel, "wood", 20, 13)
 	add_lbl(treasure_close_panel, Vector2.ZERO, treasure_close_panel.size, "关闭 Esc", 12, UI_IVORY, true)
 	treasure_tab_up_panel = add_panel(right_panel, Rect2(RECT_TREASURE_TAB_UP.position - TREASURE_MODAL_R.position, RECT_TREASURE_TAB_UP.size), PAPER_WARM, GOLD_BORDER, 18, false)
-	add_lbl(treasure_tab_up_panel, Vector2.ZERO, treasure_tab_up_panel.size, "上卷 · 金铺四宝", 14, UI_DARK_TX, true)
+	var t_up_lbl := add_lbl(treasure_tab_up_panel, Vector2.ZERO, treasure_tab_up_panel.size, "上卷 · 金铺四宝", 14, UI_DARK_TX, true)
+	t_up_lbl.set_meta("is_up_lbl", true)
 	treasure_tab_dn_panel = add_panel(right_panel, Rect2(RECT_TREASURE_TAB_DN.position - TREASURE_MODAL_R.position, RECT_TREASURE_TAB_DN.size), PAPER_WARM, GOLD_BORDER, 18, false)
-	add_lbl(treasure_tab_dn_panel, Vector2.ZERO, treasure_tab_dn_panel.size, "下卷 · 御用四神器", 14, UI_IVORY, true)
-	(treasure_tab_dn_panel.get_child(0) as Label).set_meta("is_dn_lbl", true)
-	treasure_tab_up_panel.get_child(0).set_meta("is_up_lbl", true)
+	var t_dn_lbl := add_lbl(treasure_tab_dn_panel, Vector2.ZERO, treasure_tab_dn_panel.size, "下卷 · 御用四神器", 14, UI_IVORY, true)
+	t_dn_lbl.set_meta("is_dn_lbl", true)
 
 	treasure_panels.clear()
 	treasure_icons.clear()
@@ -1731,7 +2046,7 @@ func _build_overlays() -> void:
 		ring_ic.position = Vector2(18, 16)
 		ring_ic.size = Vector2(76, 76)
 		ring_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ring_ic.add_theme_stylebox_override("panel", sb_style(Color(0.10, 0.065, 0.04), GOLD, 1, 38, false))
+		_set_panel_sb(ring_ic, sb_style(Color(0.10, 0.065, 0.04), GOLD, 1, 38, false))
 		tp.add_child(ring_ic)
 		var tic2 := add_tex(tp, Vector2(22, 20), Vector2(68, 68), tex_treasures[i])
 		var tnl := add_lbl(tp, Vector2(106, 16), Vector2(260, 32), String(Econ3.TREASURES[i]["name"]), 20, UI_IVORY, true, HORIZONTAL_ALIGNMENT_LEFT)
@@ -1765,7 +2080,7 @@ func _build_overlays() -> void:
 
 	# 1c) 狂暴前 1 秒炉火蓄势横幅（全屏预热提醒，位于信息薄板下方舞台空档，不遮宝贝主体）
 	warmup_panel = add_panel(self, Rect2(420, 210, 440, 80), Color(1.0, 0.87, 0.44), Color(1.0, 0.42, 0.04), 18, true)
-	warmup_panel.add_theme_stylebox_override("panel", sb_style(Color(0.30, 0.16, 0.04, 0.96), Color(1.0, 0.72, 0.24), 3, 16, true))
+	_set_panel_sb(warmup_panel, sb_style(Color(0.30, 0.16, 0.04, 0.96), Color(1.0, 0.72, 0.24), 3, 16, true))
 	lbl_warmup_title = add_lbl(warmup_panel, Vector2(0, 6), Vector2(440, 32), "狂暴即将开启 · 蓄势 1.0 秒", 22, Color(1.0, 0.86, 0.42), true)
 	lbl_warmup_sub = add_lbl(warmup_panel, Vector2(0, 38), Vector2(440, 24), "炉火预热中暂不可操作 · 免碎倒计时即将开始", 12, UI_IVORY, true)
 	var wb_bg := add_panel(warmup_panel, Rect2(30, 67, 380, 6), Color(0.20, 0.12, 0.05), Color(0.20, 0.12, 0.05), 3, false)
@@ -1787,14 +2102,14 @@ func _build_overlays() -> void:
 	add_lbl(hp, Vector2(26, 86), Vector2(352, 26), "一、基础操作与本钱", 16, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_LEFT)
 	add_lbl(hp, Vector2(402, 86), Vector2(352, 26), "二、符牌获取与冲高流派", 16, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_LEFT)
 	var rules := [
-		"1. 空格锻造冲级 · S/回车落袋",
+		"1. 点宝贝/锤/空格都能锻造",
 		"2. 碎爆·伤-1·稳留·升+1·暴+2",
-		"3. 没装兜的估值爆掉就没啦",
-		"4. 同炉连锤升温加碎，收手清零",
+		"3. 没出售的估值爆掉就没啦",
+		"4. 同炉连锤升温加碎，出售清零",
 		"5. F面板内可看秘技与换造型",
 		"6. 换造型免费 · 加注只翻倍本钱",
 		"7. F符牌 · J珍宝 · B抽卡 · Esc菜单",
-		"8. 按F看8张符牌大卡与秘技",
+		"8. 点左上钱袋或S键出售收钱",
 		"9. 收手满20次开三选一（送2券）",
 		"10. 之后每收手满5次送1张券",
 		"11. 钢骨+护炉：压爆率保命流",
@@ -1984,9 +2299,9 @@ func _build_overlays() -> void:
 	_apply_skin(sys_btn_fs, "wood", 22, 16)
 	lbl_sys_fs = add_lbl(sys_btn_fs, Vector2.ZERO, sys_btn_fs.size, "切换全屏", 15, UI_IVORY, true)
 	sys_btn_restart = add_panel(sys_panel, Rect2(SYS_BTN_RESTART.position - SYS_PANEL_R.position, SYS_BTN_RESTART.size), Color(0.24, 0.13, 0.10), Color(0.70, 0.32, 0.24), 12, false)
-	sys_btn_restart.add_theme_stylebox_override("panel", _pill_sb("danger"))
+	_set_panel_sb(sys_btn_restart, _pill_sb("danger"))
 	lbl_sys_restart = add_lbl(sys_panel, Vector2(10, 604), Vector2(380, 24), "", 11, UI_SUB, false) if false else add_lbl(sys_btn_restart, Vector2.ZERO, sys_btn_restart.size, "重新开一局", 14, Color(1.0, 0.67, 0.56), true)
-	add_lbl(sys_panel, Vector2(10, 604), Vector2(380, 26), "空格 锻造 · S 落袋 · F 符牌 · J 珍宝 · P 图鉴", 11, UI_SUB, false)
+	add_lbl(sys_panel, Vector2(10, 604), Vector2(380, 26), "空格/点宝贝 锻造 · S/点钱袋 出售 · F 符牌", 11, UI_SUB, false)
 
 	# 5) 通关庆祝浮层
 	win_overlay = Control.new()
@@ -2048,11 +2363,11 @@ func _theme_walk(node: Node, root_panel: Node) -> void:
 				var sb_old := p.get_theme_stylebox("panel") as StyleBoxFlat
 				if p.size.y <= 12.0:
 					if sb_old != null and sb_old.bg_color.v > 0.72:
-						p.add_theme_stylebox_override("panel", sb_style(Color(0.18, 0.13, 0.09), Color(0, 0, 0, 0), 0, 3, false))
+						_set_panel_sb(p, sb_style(Color(0.18, 0.13, 0.09), Color(0, 0, 0, 0), 0, 3, false))
 				elif sb_old != null:
 					var rad := int(sb_old.corner_radius_top_left)
 					if sb_old.bg_color.v > 0.70 and p.size.x >= 24.0:
-						p.add_theme_stylebox_override("panel", sb_style(Color(0.19, 0.135, 0.09, 0.97), Color(0.48, 0.37, 0.22, 0.9), 1, maxi(4, mini(rad, 18)), false))
+						_set_panel_sb(p, sb_style(Color(0.19, 0.135, 0.09, 0.97), Color(0.48, 0.37, 0.22, 0.9), 1, maxi(4, mini(rad, 18)), false))
 			_theme_walk(p, root_panel)
 		elif ch is Label:
 			var l := ch as Label
@@ -2203,10 +2518,10 @@ func _apply_dark_ui_theme_pass() -> void:
 					var ch_p := ch_c as Panel
 					ch_p.set_meta("keep_style", true)
 					if ch_p.size.y < 80.0:
-						ch_p.add_theme_stylebox_override("panel", _pill_sb("gold"))
+						_set_panel_sb(ch_p, _pill_sb("gold"))
 						_style_btn_labels(ch_p, UI_GOLD_HI)
 					else:
-						ch_p.add_theme_stylebox_override("panel", sb_style(Color(0.11, 0.07, 0.04), GOLD, 2, 45, false))
+						_set_panel_sb(ch_p, sb_style(Color(0.11, 0.07, 0.04), GOLD, 2, 45, false))
 
 	# 4) 未显式指定皮肤的浅色面板/深字统一清理为深底亮字
 	_theme_walk(op_p if op_p != null else offer_overlay, op_p if op_p != null else offer_overlay)
@@ -2247,7 +2562,7 @@ func _build_frenzy_fx() -> void:
 
 	# 顶部凹槽大战旗：精确嵌在钱袋（右缘314）与图鉴按钮（左缘830）之间，左右各留12px，绝不压任何按钮
 	frz_banner_panel = add_panel(frz_screen_layer, Rect2(326, 6, 492, 82), Color(0.60, 0.11, 0.04), Color(1.0, 0.80, 0.30), 22, true)
-	frz_banner_panel.add_theme_stylebox_override("panel", sb_style(Color(0.62, 0.11, 0.04), Color(1.0, 0.82, 0.32), 3, 22, true, 5))
+	_set_panel_sb(frz_banner_panel, sb_style(Color(0.62, 0.11, 0.04), Color(1.0, 0.82, 0.32), 3, 22, true, 5))
 	frz_banner_panel.pivot_offset = Vector2(246, 41)
 	frz_banner_panel.visible = false
 	var fl_l := add_tex(frz_banner_panel, Vector2(12, 12), Vector2(42, 42), tex_icons.get("flame", tex_bolt))
@@ -2269,7 +2584,7 @@ func _build_frenzy_fx() -> void:
 	frz_splash_box.visible = false
 	frz_screen_layer.add_child(frz_splash_box)
 	var sp_bg := add_panel(frz_splash_box, Rect2(40, 4, 720, 170), Color(0.34, 0.05, 0.02, 0.88), Color(1.0, 0.82, 0.30), 30, true)
-	sp_bg.add_theme_stylebox_override("panel", sb_style(Color(0.36, 0.05, 0.02, 0.90), Color(1.0, 0.84, 0.34), 4, 30, true, 6))
+	_set_panel_sb(sp_bg, sb_style(Color(0.36, 0.05, 0.02, 0.90), Color(1.0, 0.84, 0.34), 4, 30, true, 6))
 	lbl_frz_splash_main = add_lbl(frz_splash_box, Vector2(0, 8), Vector2(800, 108), "狂 暴 降 临！", 80, Color(1.0, 0.92, 0.40), true)
 	lbl_frz_splash_main.add_theme_color_override("font_outline_color", Color(0.42, 0.06, 0.02))
 	lbl_frz_splash_main.add_theme_constant_override("outline_size", 12)
@@ -2448,10 +2763,10 @@ func _click_at(p: Vector2) -> void:
 	elif tut_active and not _modal_any_open() and tut_next_btn != null and tut_next_btn.visible and tut_next_btn.get_global_rect().has_point(p):
 		_tut_advance()
 		_refresh_ui()
-	elif RECT_FORGE.has_point(p) or Rect2(462, 215, 340, 288).has_point(p):
-		_press_forge()
-	elif RECT_CASH.has_point(p):
+	elif bank_card != null and bank_card.visible and bank_card.get_global_rect().has_point(p):
 		_press_cashout()
+	elif (hammer_tex != null and hammer_tex.visible and _hammer_hit_rect().has_point(p)) or (item_tex != null and item_tex.visible and _item_hit_rect().has_point(p)):
+		_press_forge()
 	elif _chip_hit_at(p):
 		_open_bag()
 	_drain_events()
@@ -2469,6 +2784,54 @@ func _show_relic_detail_toast(slot_i: int) -> void:
 		_toast_text = "【%s】未获得 · 1级效果预览：%s" % [rname, Econ3.relic_desc(rid, 1).replace("\n", " ")]
 	_toast_t = 6.0
 	_refresh_ui()
+
+
+func _item_hit_rect() -> Rect2:
+	if item_tex == null or item_tex.texture == null or not item_tex.visible:
+		return Rect2(-100.0, -100.0, 2.0, 2.0)
+	return item_tex.get_global_rect().grow(4.0)
+
+
+func _hammer_hit_rect() -> Rect2:
+	if hammer_tex == null or hammer_tex.texture == null or not hammer_tex.visible:
+		return Rect2(-100.0, -100.0, 2.0, 2.0)
+	var w: float = hammer_tex.size.x
+	var h: float = hammer_tex.size.y
+	var xf: Transform2D = hammer_tex.get_global_transform()
+	var pts := PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)])
+	var x0 := 1e9
+	var y0 := 1e9
+	var x1 := -1e9
+	var y1 := -1e9
+	for c in pts:
+		var gp: Vector2 = xf * c
+		x0 = minf(x0, gp.x)
+		y0 = minf(y0, gp.y)
+		x1 = maxf(x1, gp.x)
+		y1 = maxf(y1, gp.y)
+	return Rect2(Vector2(x0, y0), Vector2(x1 - x0, y1 - y0)).grow(3.0)
+
+
+func _hammer_test_point() -> Vector2:
+	# 木柄 45% 高度中线位置（必定落在锤子本体像素上，不受水平包围盒偏角影响）
+	return hammer_tex.get_global_transform() * Vector2(hammer_tex.size.x * 0.5, hammer_tex.size.y * 0.45)
+
+
+func _update_hover_cursor() -> void:
+	var want_hand := false
+	if not _modal_any_open() and not bool(win_overlay.visible):
+		var mp := get_viewport().get_mouse_position()
+		if bank_card != null and bank_card.visible and bank_card.get_global_rect().has_point(mp):
+			want_hand = true
+		elif relic_cap_panel != null and relic_cap_panel.visible and relic_cap_panel.get_global_rect().has_point(mp):
+			want_hand = true
+		elif RECT_TUJIAN.has_point(mp) or RECT_MENU.has_point(mp) or _bogu_hit_at(mp):
+			want_hand = true
+		elif hammer_tex != null and hammer_tex.visible and _hammer_hit_rect().has_point(mp):
+			want_hand = true
+		elif item_tex != null and item_tex.visible and _item_hit_rect().has_point(mp):
+			want_hand = true
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if want_hand else Input.CURSOR_ARROW)
 
 
 func _press_forge() -> void:
@@ -2868,7 +3231,7 @@ func _handle_event(ev: Dictionary) -> void:
 				_last_s2 = "当前估值 %s 文" % _fmt_money(val)
 			_prev_val_for_gain = val
 			_item_squash = 1.0
-			_hit_flash_t = 0.14
+			_hit_flash_t = 0.16
 			if int(ev.get("level", 0)) > _prev_frame_level:
 				_polish_sweep_t = 0.34
 			var t_idx: int = clampi(int(econ.sel_tier), 0, 4)
@@ -2876,43 +3239,59 @@ func _handle_event(ev: Dictionary) -> void:
 			if tut_active and tut_step == 0:
 				tut_step = 1
 				_tut_dirty = true
-			_shake = 4.0
+			_shake = 5.5
+			_last_hit_pt = Vector2(INGOT_CX + 26.0, INGOT_GROUND_Y + _bob_y - _cur_item_h_px * 0.52)
+			var hold_dur := 0.10
 			match outc:
 				"up":
 					sfx.play_tier_strike(t_idx, "frenzy" if econ.in_frenzy() else "up")
 					var lvu := clampi(int(econ.level), 0, 30)
 					_spawn_sparks(12 + int(lvu * 0.45), fx["star"], fx["star2"])
+					_spawn_streaks(26 + lvu, Color(1.0, 0.84, 0.34), fx["star2"])
+					_spawn_impact_burst(0.65, fx["star2"])
 					_spawn_stars(5 + int(lvu / 6), fx["star"])
 					if lvu >= 15 and lvu % 5 == 0:
 						_stage_ring_t = 0.52
-					_spawn_float(Vector2(640, 300), "升 1 级 · 值 %s" % _fmt_money(val), fx["label"], 25)
+					_spawn_float(Vector2(INGOT_CX, 180), "升 1 级 · 值 %s" % _fmt_money(val), Color(1.0, 0.86, 0.44), 26)
+					_shake = maxf(_shake, 6.5)
 				"great":
 					sfx.play_tier_strike(t_idx, "frenzy" if econ.in_frenzy() else "great")
 					var lvg := clampi(int(econ.level), 0, 30)
 					_spawn_sparks(26 + int(lvg * 0.55), fx["star"], fx["star2"])
+					_spawn_streaks(58 + lvg, Color(1.0, 0.88, 0.38), Color(1.0, 0.62, 0.18))
+					_spawn_impact_burst(1.5, Color(1.0, 0.86, 0.36))
 					_spawn_stars(14 + int(lvg / 4), fx["star"])
 					if lvg >= 10:
 						_stage_ring_t = maxf(_stage_ring_t, 0.46)
-					_spawn_float(Vector2(640, 300), "大暴击 +2！值 %s" % _fmt_money(val), fx["label"], 27)
-					_shake = 8.0
+					_spawn_float(Vector2(INGOT_CX, 180), "大暴 +2！值 %s" % _fmt_money(val), Color(1.0, 0.84, 0.36), 32)
+					_shake = 12.0
+					hold_dur = 0.145
 				"hold":
 					sfx.play_tier_strike(t_idx, "hold")
-					_spawn_float(Vector2(640, 300), "稳稳接住 · 没涨没跌", GREY.darkened(0.2), 22)
+					_spawn_streaks(12, Color(1.0, 0.80, 0.34), fx["star2"])
+					_spawn_impact_burst(0.28, fx["star2"])
+					_spawn_float(Vector2(INGOT_CX, 180), "稳稳接住 · 没变", Color(0.92, 0.88, 0.78), 22)
+					_shake = 3.5
 				"hold_up":
 					sfx.play_tier_strike(t_idx, "hold")
 					_spawn_stars(4, fx["star"])
-					_spawn_float(Vector2(640, 300), "文火慢炖 · 微涨！值 %s" % _fmt_money(val), GREEN.darkened(0.15), 23)
+					_spawn_streaks(18, Color(1.0, 0.86, 0.38), fx["star2"])
+					_spawn_impact_burst(0.4, fx["star2"])
+					_spawn_float(Vector2(INGOT_CX, 180), "微涨 · 值 %s" % _fmt_money(val), Color(0.68, 0.96, 0.74), 23)
 				"down":
 					sfx.play_tier_strike(t_idx, "down")
-					_spawn_shards(7, fx["star2"])
-					_spawn_float(Vector2(640, 300), "伤了一下 · 掉 1 级", ORANGE.darkened(0.12), 24)
-					_shake = 6.0
+					_spawn_shards(10, fx["star2"])
+					_spawn_streaks(20, Color(1.0, 0.56, 0.24), Color(1.0, 0.80, 0.36))
+					_spawn_impact_burst(0.75, Color(1.0, 0.56, 0.22))
+					_spawn_float(Vector2(INGOT_CX, 180), "伤了一下 · 掉 1 级", Color(1.0, 0.64, 0.34), 24)
+					_shake = 9.0
+					hold_dur = 0.11
 			if econ.in_frenzy():
 				# 狂暴中只免碎、正常结算：额外喷金红烈焰火星烘托火力（不遮挡器型立绘变化）
 				_spawn_sparks(12, Color(1.0, 0.74, 0.20), Color(1.0, 0.30, 0.05))
 				_spawn_stars(4, Color(1.0, 0.84, 0.32))
 			if not econ.in_frenzy():
-				_hammer_hold = 0.075
+				_hammer_hold = hold_dur
 			else:
 				_hammer_rebound = 0.12
 		"notice":
@@ -2961,7 +3340,7 @@ func _handle_event(ev: Dictionary) -> void:
 			_spawn_float(Vector2(118, 112), "+%s" % _fmt_money(float(ev["amount"])), GREEN.darkened(0.1), 26)
 			_last_s1 = "上一炉已落袋 +%s 文" % _fmt_money(float(ev["amount"]))
 			_last_s1_col = UI_JADE_TX
-			_last_s2 = "落袋为安 · 收手赏钱已进钱袋"
+			_last_s2 = "出售收钱 · 赏钱已进钱袋"
 			_prev_val_for_gain = 0.0
 		"break":
 			sfx.play_boom()
@@ -3236,6 +3615,7 @@ func _process(delta: float) -> void:
 	_step_fx(delta)
 	_step_visuals(delta)
 	_refresh_ui()
+	_update_hover_cursor()
 	if OS.has_feature("web") and not capture_mode:
 		_telemetry_t += delta
 		if _telemetry_t >= 0.2:
@@ -3257,11 +3637,36 @@ func _spawn_sparks(n: int, col_a: Color, col_b: Color) -> void:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		particles.append({
 			"kind": "spark",
-			"pos": Vector2(652.0 + randf_range(-22.0, 22.0), 358.0 + randf_range(-14.0, 10.0)),
+			"pos": _last_hit_pt + Vector2(side * randf_range(2.0, 20.0), randf_range(-12.0, 8.0)),
 			"vel": Vector2(side * randf_range(120.0, 440.0) + randf_range(-50.0, 50.0), randf_range(-540.0, -170.0)),
 			"age": 0.0, "life": randf_range(0.32, 0.56),
 			"col": col_a if i % 3 != 2 else col_b, "size": 3.0, "w": randf_range(2.4, 3.6), "alpha": 1.0,
 		})
+
+func _spawn_streaks(n: int, col_a: Color, col_b: Color) -> void:
+	# 细长放射火星速度线（高速飞溅 + 重力下弯 + 地面弹跳一次）
+	var cnt: int = mini(n, 18) if vfx_simple else n
+	for i in cnt:
+		var ang := randf_range(-PI * 1.02, PI * 0.10)
+		if i % 6 == 0:
+			ang = randf_range(0.08, 0.58)
+		var spd := randf_range(260.0, 880.0)
+		var v := Vector2(cos(ang), sin(ang)) * spd
+		particles.append({
+			"kind": "streak", "pos": _last_hit_pt + Vector2(randf_range(-8.0, 8.0), randf_range(-6.0, 6.0)),
+			"vel": v, "age": 0.0, "life": randf_range(0.40, 0.70),
+			"col": col_a.lerp(Color(1.0, 0.90, 0.55), 0.55) if i % 3 != 0 else col_b,
+			"w": randf_range(2.4, 3.8), "alpha": 1.0, "bounced": false,
+		})
+
+
+func _spawn_impact_burst(power: float, col_main: Color) -> void:
+	# 锤面接触点白炽爆闪光球 + 贴地金色冲击波环（外发光用共享径向渐变贴图）
+	particles.append({"kind": "burstflash", "pos": _last_hit_pt, "vel": Vector2.ZERO, "age": 0.0, "life": 0.22, "size": 92.0 + 56.0 * power, "cur_r": 60.0, "alpha": 1.0})
+	particles.append({"kind": "shockring", "pos": Vector2(INGOT_CX, INGOT_GROUND_Y + 2.0), "vel": Vector2.ZERO, "age": 0.0, "life": 0.38, "r0": 36.0, "r1": 235.0 + 45.0 * power, "cur_r": 36.0, "w": 4.5, "col": col_main, "alpha": 0.0})
+	if power >= 1.0 and not vfx_simple:
+		particles.append({"kind": "shockring", "pos": Vector2(INGOT_CX, INGOT_GROUND_Y + 2.0), "vel": Vector2.ZERO, "age": -0.055, "life": 0.42, "r0": 30.0, "r1": 285.0, "cur_r": 30.0, "w": 3.0, "col": Color(1.0, 0.92, 0.65), "alpha": 0.0})
+
 
 func _spawn_shards(n: int, col: Color) -> void:
 	for i in n:
@@ -3307,7 +3712,34 @@ func _step_fx(dt: float) -> void:
 			if float(p["age"]) >= float(p["life"]):
 				particles.remove_at(i)
 				continue
-			if String(p["kind"]) == "mote":
+			if String(p["kind"]) == "streak":
+				var v_st: Vector2 = p["vel"]
+				v_st.y += 980.0 * dt
+				var np_st: Vector2 = (p["pos"] as Vector2) + v_st * dt
+				var gy_st := INGOT_GROUND_Y + 3.0
+				if np_st.y >= gy_st and v_st.y > 0.0:
+					np_st.y = gy_st
+					if not bool(p.get("bounced", false)):
+						p["bounced"] = true
+						v_st = Vector2(v_st.x * 0.62, -v_st.y * 0.34)
+					else:
+						v_st = Vector2(v_st.x * 0.85, 0.0)
+				p["vel"] = v_st
+				p["pos"] = np_st
+				p["alpha"] = clampf(1.0 - float(p["age"]) / float(p["life"]), 0.0, 1.0)
+			elif String(p["kind"]) == "burstflash":
+				var pb_f := clampf(float(p["age"]) / maxf(0.01, float(p["life"])), 0.0, 1.0)
+				p["cur_r"] = float(p["size"]) * lerpf(0.48, 1.28, pb_f)
+				p["alpha"] = pow(1.0 - pb_f, 1.4)
+			elif String(p["kind"]) == "shockring":
+				if float(p["age"]) < 0.0:
+					p["alpha"] = 0.0
+					continue
+				var ps_f := clampf(float(p["age"]) / maxf(0.01, float(p["life"])), 0.0, 1.0)
+				var ease_s := 1.0 - pow(1.0 - ps_f, 2.2)
+				p["cur_r"] = lerpf(float(p["r0"]), float(p["r1"]), ease_s)
+				p["alpha"] = (1.0 - ps_f) * (1.0 - ps_f)
+			elif String(p["kind"]) == "mote":
 				p["age"] = float(p["age"]) + dt
 				if float(p["age"]) >= float(p["life"]):
 					particles.remove_at(i)
@@ -3327,7 +3759,8 @@ func _step_fx(dt: float) -> void:
 
 	if _hit_float_t > 0.0:
 		_hit_float_t = maxf(0.0, _hit_float_t - dt)
-		_hit_float.position.y -= 22.0 * dt
+		_hit_float.position.y -= 16.0 * dt
+		_hit_float.scale = _hit_float.scale.lerp(Vector2.ONE, clampf(dt * 12.0, 0.0, 1.0))
 		_hit_float.modulate.a = clampf(_hit_float_t / 0.35, 0.0, 1.0) if _hit_float_t < 0.35 else 1.0
 		_hit_float.visible = _hit_float_t > 0.0 and not (win_overlay.visible or econ.offer_open)
 	if _bank_float_t > 0.0:
@@ -3335,7 +3768,11 @@ func _step_fx(dt: float) -> void:
 		_bank_float.modulate.a = clampf(_bank_float_t / 0.35, 0.0, 1.0) if _bank_float_t < 0.35 else 1.0
 		_bank_float.visible = _bank_float_t > 0.0 and not (win_overlay.visible or econ.offer_open)
 	_toast_t = maxf(0.0, _toast_t - dt)
-	_shake = maxf(0.0, _shake - dt * 26.0)
+	_shake = maxf(0.0, _shake - dt * 30.0)
+	if _shake > 0.05 and not capture_freeze:
+		_stage_shake_off = Vector2(randf_range(-1.0, 1.0), randf_range(-0.8, 1.0)) * _shake
+	else:
+		_stage_shake_off = Vector2.ZERO
 	for k in _press_anim.keys():
 		_press_anim[k] = maxf(0.0, float(_press_anim[k]) - dt * 5.0)
 
@@ -3343,19 +3780,24 @@ func _spawn_float(pos: Vector2, text: String, col: Color, fsz: int) -> void:
 	# 单槽复用：钱袋提示与击打提示各一条，永不自我堆叠
 	if pos.x < 350:
 		_bank_float.text = text
-		_bank_float.add_theme_font_size_override("font_size", mini(fsz, 24))
+		_bank_float.position = Vector2(22, 196)
+		_bank_float.size = Vector2(232, 30)
+		_bank_float.add_theme_font_size_override("font_size", mini(fsz, 20))
 		_bank_float.add_theme_color_override("font_color", col)
+		_bank_float.add_theme_color_override("font_outline_color", Color(0.12, 0.06, 0.02, 0.95))
 		_bank_float.modulate.a = 1.0
 		_bank_float.visible = true
-		_bank_float_t = 1.15
+		_bank_float_t = 1.2
 	else:
 		_hit_float.text = text
-		_hit_float.add_theme_font_size_override("font_size", mini(fsz, 30))
-		_hit_float.add_theme_color_override("font_color", col)
+		_hit_float.add_theme_font_size_override("font_size", mini(fsz, 38))
+		_hit_float.add_theme_color_override("font_color", col if col.v > 0.45 else Color(1.0, 0.84, 0.42))
 		_hit_float.modulate.a = 1.0
-		_hit_float.position = Vector2(480, 246)
+		var fy := clampf(INGOT_GROUND_Y - _cur_item_h_px - 52.0, 92.0, 320.0)
+		_hit_float.position = Vector2(INGOT_CX - 230.0, fy)
+		_hit_float.scale = Vector2(1.34, 1.34)
 		_hit_float.visible = true
-		_hit_float_t = 0.95
+		_hit_float_t = 1.08
 
 
 func _clear_floats() -> void:
@@ -3368,6 +3810,9 @@ func _clear_floats() -> void:
 
 
 func _step_visuals(dt: float) -> void:
+	if not capture_freeze:
+		_bob_t += dt
+	_bob_y = sin(_bob_t * 2.1) * 5.0
 	_value_shown = lerpf(_value_shown, float(econ.value if econ.on_table else 0), clampf(dt * 16.0, 0.0, 1.0))
 	if absf(_value_shown - float(econ.value)) < 0.5:
 		_value_shown = float(econ.value if econ.on_table else 0)
@@ -3409,12 +3854,12 @@ func _step_visuals(dt: float) -> void:
 		var lay: Vector4 = INGOT_LAYOUT[clampi(t_idx * 31 + lv_now, 0, 154)]
 		item_tex.size = Vector2(lay.x, lay.y)
 		item_tex.pivot_offset = Vector2(lay.z, lay.w)
-		item_tex.position = Vector2(INGOT_CX - lay.z, INGOT_GROUND_Y - lay.w)
+		item_tex.position = Vector2(INGOT_CX - lay.z, INGOT_GROUND_Y - lay.w + _bob_y) + _stage_shake_off
 		var lw_now: float = maxf(1.0, lay.x)
 		var lh_now: float = maxf(1.0, lay.y)
 		var diag_src: float = sqrt(lw_now * lw_now + lh_now * lh_now)
-		var want_diag: float = lerpf(215.0, 365.0, float(lv_now) / 30.0)
-		var fit_s: float = minf(minf(292.0 / lh_now, 380.0 / lw_now), want_diag / maxf(1.0, diag_src))
+		var want_diag: float = float(WANT_DIAG_BY_LV[clampi(lv_now, 0, 30)])
+		var fit_s: float = minf(minf(354.0 / lh_now, 424.0 / lw_now), want_diag / maxf(1.0, diag_src))
 		var base_s := fit_s * lerpf(0.62, 1.0, _item_pop)
 		_cur_item_h_px = lh_now * base_s
 		_cur_item_w_px = lw_now * base_s
@@ -3422,6 +3867,17 @@ func _step_visuals(dt: float) -> void:
 		var sy := base_s * maxf(0.5, 1.0 - 0.32 * _item_squash)
 		item_tex.scale = Vector2(sx, sy)
 		item_tex.modulate = Color(1, 1, 1)
+		shadow_layer.position = Vector2(INGOT_CX + _stage_shake_off.x * 0.5, INGOT_GROUND_Y + 2.0)
+		if _back_glow != null:
+			_back_glow.texture = item_tex.texture
+			_back_glow.size = Vector2(lay.x * 1.30, lay.y * 1.30)
+			_back_glow.pivot_offset = _back_glow.size * 0.5
+			_back_glow.scale = Vector2(sx, sy)
+			_back_glow.position = item_tex.get_global_rect().get_center() - _back_glow.size * 0.5
+			_back_glow.visible = body_vis and not vfx_simple and not _modal_any_open()
+		if _stage_pool != null:
+			_stage_pool.visible = body_vis and not vfx_simple and not _modal_any_open()
+			_stage_pool.position = Vector2(INGOT_CX - 340.0 + _stage_shake_off.x * 0.5, INGOT_GROUND_Y + _bob_y * 0.3 - 420.0)
 		if shadow_layer != null:
 			shadow_layer.visible = body_vis
 			var bw_arr: float = float(INGOT_BODY_W[clampi(t_idx * 31 + lv_now, 0, 154)]) if INGOT_BODY_W.size() == 155 else 120.0
@@ -3446,7 +3902,7 @@ func _step_visuals(dt: float) -> void:
 			aura_layer.set("body_w", _cur_item_w_px)
 			aura_layer.set("body_h", _cur_item_h_px)
 			aura_layer.set("ground_y", INGOT_GROUND_Y)
-			aura_layer.set("center", Vector2(INGOT_CX, INGOT_GROUND_Y - _cur_item_h_px * 0.48))
+			aura_layer.set("center", Vector2(INGOT_CX + _stage_shake_off.x, INGOT_GROUND_Y + _bob_y + _stage_shake_off.y - _cur_item_h_px * 0.48))
 			aura_layer.set("tint", c1)
 			aura_layer.set("tint2", c2)
 			aura_layer.set("simple_mode", vfx_simple)
@@ -3458,7 +3914,7 @@ func _step_visuals(dt: float) -> void:
 			if aura_front != null:
 				aura_front.set("aura_t", _aura_t)
 				aura_front.set("lv", lv_now)
-				aura_front.set("center", Vector2(INGOT_CX, INGOT_GROUND_Y - _cur_item_h_px * 0.48))
+				aura_front.set("center", Vector2(INGOT_CX + _stage_shake_off.x, INGOT_GROUND_Y + _bob_y + _stage_shake_off.y - _cur_item_h_px * 0.48))
 				aura_front.set("body_w", _cur_item_w_px)
 				aura_front.set("body_h", _cur_item_h_px)
 				aura_front.set("ground_y", INGOT_GROUND_Y)
@@ -3485,18 +3941,22 @@ func _step_visuals(dt: float) -> void:
 			item_mat.set_shader_parameter("u_glow_radius", 2.4 + minf(float(lv_now), 30.0) * 0.22)
 			item_mat.set_shader_parameter("u_glow_color", c1.lerp(Color(1.0, 0.88, 0.55), 0.25))
 			item_mat.set_shader_parameter("u_warmth", clampf(float(lv_now) * 0.045, 0.0, 1.0))
+			item_mat.set_shader_parameter("u_bloom_in", 0.0 if vfx_simple else 0.62)
+			item_mat.set_shader_parameter("u_body_light", 0.0 if vfx_simple else 1.0)
+			if _back_glow_mat != null:
+				_back_glow_mat.set_shader_parameter("u_amt", 0.0 if vfx_simple else (1.05 + (_hit_flash_t / 0.16) * 1.1 if _hit_flash_t > 0.0 else 0.85))
 			item_mat.set_shader_parameter("u_flash", (_hit_flash_t / 0.14) if _hit_flash_t > 0.0 else 0.0)
 			if _polish_sweep_t > 0.0:
 				var prog := clampf(1.0 - _polish_sweep_t / 0.36, 0.0, 1.0)
 				item_mat.set_shader_parameter("u_sweep_pos", lerpf(-0.2, 1.75, prog))
 				item_mat.set_shader_parameter("u_sweep_alpha", sin(PI * prog) * 0.95)
-			elif lv_now >= 5 and not vfx_simple:
+			elif not vfx_simple:
 				var spd_sw := 0.20 + float(lv_now) * 0.009
 				var cyc := fmod(_royal_time * spd_sw, 1.0)
 				if cyc < 0.38:
 					var aprog := cyc / 0.38
 					item_mat.set_shader_parameter("u_sweep_pos", lerpf(-0.2, 1.75, aprog))
-					item_mat.set_shader_parameter("u_sweep_alpha", sin(PI * aprog) * (0.28 + 0.40 * float(lv_now) / 30.0))
+					item_mat.set_shader_parameter("u_sweep_alpha", sin(PI * aprog) * (0.22 + 0.26 * float(lv_now) / 30.0))
 				else:
 					item_mat.set_shader_parameter("u_sweep_alpha", 0.0)
 			else:
@@ -3509,7 +3969,7 @@ func _step_visuals(dt: float) -> void:
 		fx_layer.set("ring_t", _stage_ring_t)
 		fx_layer.set("orbit_col", c2)
 		fx_layer.set("orbit_cx", INGOT_CX)
-		fx_layer.set("orbit_cy", INGOT_GROUND_Y - _cur_item_h_px * 0.48)
+		fx_layer.set("orbit_cy", INGOT_GROUND_Y + _bob_y - _cur_item_h_px * 0.48)
 		fx_layer.set("orbit_rx", maxf(98.0, _cur_item_w_px * 0.64 + 22.0))
 		fx_layer.set("orbit_ry", maxf(38.0, _cur_item_h_px * 0.34 + 10.0))
 		fx_layer.set("orbit_trail", lv_now >= 20 and not vfx_simple)
@@ -3519,7 +3979,7 @@ func _step_visuals(dt: float) -> void:
 
 		# 鎏金雕花锻锤（锤头在上木柄在下）：支点为锤面接触点
 		var is_frz: bool = bool(econ.in_frenzy())
-		var cur_h := 196.0 if not is_frz else 204.0
+		var cur_h := 176.0 if not is_frz else 184.0
 		var ham_t: Texture2D = hammer_tex.texture if hammer_tex.texture != null else tex_hammer
 		var ham_asp := (745.0 / 1862.0) if ham_t == null or ham_t.get_height() <= 0 else (float(ham_t.get_width()) / float(ham_t.get_height()))
 		var cur_w := cur_h * ham_asp
@@ -3528,11 +3988,12 @@ func _step_visuals(dt: float) -> void:
 		var face_local := Vector2(cur_w * 0.4991, cur_h * 0.035)
 		hammer_tex.pivot_offset = face_local
 
-		var rest_pos := HAM_REST_POS
-		var rest_ang := deg_to_rad(-26.0)
-		var wind_pos := HAM_WIND_POS
-		var wind_ang := deg_to_rad(-8.0)
-		var hit_pos := Vector2(INGOT_CX + 40.0, INGOT_GROUND_Y - _cur_item_h_px * 0.44 + _item_squash * 8.0)
+		var rest_pos := HAM_REST_POS + Vector2(0.0, _bob_y * 0.55)
+		var rest_ang := deg_to_rad(-12.0) + deg_to_rad(sin(_bob_t * 2.1) * 1.1)
+		var wind_pos := HAM_WIND_POS + Vector2(0.0, _bob_y * 0.3)
+		var wind_ang := deg_to_rad(-2.0)
+		var hit_pos := Vector2(INGOT_CX + 26.0, INGOT_GROUND_Y + _bob_y - _cur_item_h_px * 0.52 + _item_squash * 8.0)
+		_last_hit_pt = hit_pos
 		var hit_ang := deg_to_rad(-124.0)
 
 		var target_pos := rest_pos
@@ -3582,10 +4043,14 @@ func _step_visuals(dt: float) -> void:
 			_cur_head_pos = _cur_head_pos.lerp(target_pos, smooth)
 			_cur_angle = lerpf(_cur_angle, target_ang, smooth)
 
-		hammer_tex.position = _cur_head_pos - face_local
+		hammer_tex.position = _cur_head_pos - face_local + _stage_shake_off
 		hammer_tex.rotation = _cur_angle
 		hammer_tex.modulate = Color(1.10, 1.05, 0.88) if is_frz else Color(1, 1, 1)
 	else:
+		if _back_glow != null:
+			_back_glow.visible = false
+		if _stage_pool != null:
+			_stage_pool.visible = false
 		_last_form_stage = -1
 		_last_indep_lv = -1
 		_prev_frame_level = 0
@@ -3614,8 +4079,6 @@ func _step_visuals(dt: float) -> void:
 		_cur_angle = deg_to_rad(-26.0)
 		hammer_tex.position = _cur_head_pos - face2
 		hammer_tex.rotation = _cur_angle
-	_apply_btn_motion(forge_btn, RECT_FORGE, "forge", "forge")
-	_apply_btn_motion(cash_btn, RECT_CASH, "cash", "cash")
 
 
 func _modal_any_open() -> bool:
@@ -3707,7 +4170,7 @@ func _sync_bogu_shelves() -> void:
 		ring_p.visible = not owned
 		icon.visible = owned
 		if not owned:
-			ring_p.add_theme_stylebox_override("panel", sb_style(Color(0.21, 0.12, 0.07, 0.85), Color(0.98, 0.82, 0.44, 1.0) if hov else Color(0.91, 0.74, 0.40, 0.95), 2 if hov else 1, 18, false))
+			_set_panel_sb(ring_p, sb_style(Color(0.21, 0.12, 0.07, 0.85), Color(0.98, 0.82, 0.44, 1.0) if hov else Color(0.91, 0.74, 0.40, 0.95), 2 if hov else 1, 18, false))
 			if hov:
 				ring_p.scale = Vector2(1.1, 1.1)
 			else:
@@ -3728,10 +4191,16 @@ func _sync_bogu_shelves() -> void:
 
 
 func _refresh_ui() -> void:
-	_fit_font(lbl_bank_num, _fmt_money(_bank_shown), 25, 14)
+	_fit_font(lbl_bank_num, _fmt_money(_bank_shown), 26, 15)
 	var bank_hit := float(_press_anim.get("bank_hit", 0.0))
 	bank_card.scale = Vector2.ONE * (1.0 + 0.07 * bank_hit)
-	bank_card.pivot_offset = Vector2(30, 31)
+	bank_card.pivot_offset = RECT_BANK.size * 0.5
+	if _bank_glow_panel != null:
+		var can_bank_sell: bool = bank_card.visible and not _modal_any_open() and bool(econ.on_table) and float(econ.profit()) > 0.5
+		_bank_glow_panel.visible = bank_card.visible and not _modal_any_open() and not bool(win_overlay.visible)
+		if _bank_glow_panel.visible:
+			_bank_glow_panel.modulate = Color(1.0, 1.0, 1.0, (0.52 + 0.38 * sin(_t * 4.6)) if can_bank_sell else 0.16)
+			_bank_glow_panel.position = bank_card.position - Vector2(4, 4)
 
 	# 顶部中央：未开珍宝阁显示标题，开后显示当前卷进度
 	var phase_off := 4 if bool(econ.phase_one_done) else 0
@@ -3777,10 +4246,10 @@ func _refresh_ui() -> void:
 		_set_lbl(lbl_strike_l2, _last_s2)
 	if econ.on_table:
 		var t_now := clampi(int(econ.sel_tier), 0, 4)
-		_fit_font(lbl_item_name, _ingot_label(t_now, int(econ.level)), 23, 14)
+		_fit_font(lbl_item_name, _ingot_label(t_now, int(econ.level)), 20, 13)
 		_set_lbl(lbl_level_badge, "+%d" % int(econ.level))
 		_set_lbl(lbl_val_cap, "%s炉" % String(econ.fmt_rank_title(0)))
-		_fit_font(lbl_value, "%s 文" % _fmt_money(_value_shown), 32, 16)
+		_fit_font(lbl_value, "%s 文" % _fmt_money(_value_shown), 24, 15)
 		var pf := float(econ.profit())
 		_set_lbl(lbl_profit, "本钱 %s · %s" % [_fmt_money(float(econ.stake)), ("+" + _fmt_money(pf)) if pf > 0.5 else "未涨"])
 		lbl_profit.add_theme_color_override("font_color", Color(0.55, 0.95, 0.72) if pf > 0.5 else UI_SUB)
@@ -3810,7 +4279,7 @@ func _refresh_ui() -> void:
 	if econ.on_table and cur_tier != _last_fx_tier:
 		_last_fx_tier = cur_tier
 		if level_badge_bg != null:
-			level_badge_bg.add_theme_stylebox_override("panel", sb_style(Color(0.24, 0.16, 0.09, 0.95), GOLD, 1, 10, false))
+			_set_panel_sb(level_badge_bg, sb_style(Color(0.24, 0.16, 0.09, 0.95), GOLD, 1, 10, false))
 		_plate_ring_col = TIER_FX[cur_tier]["ring"]
 
 	# 概率条
@@ -3836,20 +4305,20 @@ func _refresh_ui() -> void:
 		var lit: bool = (i < frz_lit_n) if econ.in_frenzy() else (i < int(econ.charge))
 		var lit_col: Color = Color(1.0, 0.42, 0.10) if econ.in_frenzy() else Color(1.0, 0.78, 0.18)
 		var pk := ("pip_frz_on" if lit else "pip_frz_off") if econ.in_frenzy() else ("pip_on" if lit else "pip_off")
-		pip.add_theme_stylebox_override("panel", sb_style(lit_col if lit else Color(0.28, 0.21, 0.15), Color(1.0, 0.42, 0.08) if econ.in_frenzy() else (GOLD if lit else Color(0.42, 0.33, 0.22)), 1, 3, false))
+		_set_panel_sb(pip, sb_style(lit_col if lit else Color(0.28, 0.21, 0.15), Color(1.0, 0.42, 0.08) if econ.in_frenzy() else (GOLD if lit else Color(0.42, 0.33, 0.22)), 1, 3, false))
 
 	# 两个核心大按钮（V14：锻造 / 落袋 两字主标题 + AI 鎏金/翡翠玉皮肤）
 	cash_btn.set_meta("urge_gold", false)
 	if econ.in_frenzy():
 		lbl_forge_main.add_theme_font_size_override("font_size", 25)
 		_set_lbl(lbl_forge_main, "狂砸免碎 %.1f秒" % frz_left)
-		_fit_font(lbl_forge_sub, "最后免碎 · 建议按 S 落袋！" if frz_left <= 1.5 else "绝不会碎 · 只涨估值 · 空格快连锤！", 13, 10)
+		_fit_font(lbl_forge_sub, "最后免碎 · 建议按 S 出售！" if frz_left <= 1.5 else "绝不会碎 · 只涨估值 · 空格快连锤！", 13, 10)
 		_apply_skin(forge_btn, "gold", 40, 30, Color(1.12, 0.92, 0.80) if frz_left > 0.8 else Color(1.18, 0.80, 0.68))
 	else:
 		lbl_forge_main.add_theme_font_size_override("font_size", 30)
 		_set_lbl(lbl_forge_main, "锻造")
 		if econ.on_table and int(econ.level) >= int(Econ3.MAX_LEVEL):
-			_fit_font(lbl_forge_sub, "已至巅峰满级 · 点「落袋」收手！", 13, 10)
+			_fit_font(lbl_forge_sub, "已至巅峰满级 · 点【钱袋】出售！", 13, 10)
 		elif econ.on_table:
 			_fit_font(lbl_forge_sub, "升价至 %s · 暴到 %s" % [_fmt_money(float(econ.preview_up_value())), _fmt_money(float(econ.preview_great_value()))], 13, 10)
 		else:
@@ -3861,12 +4330,12 @@ func _refresh_ui() -> void:
 		var bonus_rate := (0.06 if bool(econ.owned_treasures[0]) else 0.0) + (0.08 if bool(econ.owned_treasures[3]) else 0.0) + (0.20 if bool(econ.owned_treasures[5]) else 0.0)
 		var pay_est := float(econ.value) * (1.0 + bonus_rate)
 		lbl_cash_main.add_theme_font_size_override("font_size", 30)
-		_set_lbl(lbl_cash_main, "落袋")
+		_set_lbl(lbl_cash_main, "出售")
 		_fit_font(lbl_cash_sub, "收手拿钱 +%s（清零疲劳）" % _fmt_money(pay_est), 13, 10)
 		_apply_skin(cash_btn, "jade", 38, 30)
 	else:
 		lbl_cash_main.add_theme_font_size_override("font_size", 30)
-		_set_lbl(lbl_cash_main, "落袋")
+		_set_lbl(lbl_cash_main, "出售")
 		_set_lbl(lbl_cash_sub, "收手拿钱 · 新炉上桌后可收")
 		_apply_skin(cash_btn, "jade", 38, 30, Color(0.76, 0.76, 0.76))
 	if (econ.in_frenzy() and frz_left <= 1.5) or (_frz_end_banner_t > 0.0 and not econ.in_frenzy()):
@@ -3897,6 +4366,10 @@ func _refresh_ui() -> void:
 	bet_pill_panel.visible = false
 	stake_box.visible = false
 
+	# 去掉「锻造」「出售」两颗大按钮（锻造点锤/点宝贝/空格，出售点左上钱袋/S）
+	forge_btn.visible = false
+	cash_btn.visible = false
+
 	# 底部铭牌（无框极淡快捷键行；狂暴或提示时自动变为醒目信息行）
 	bottom_pill.visible = not _modal_any_open() and not (tut_active and not _modal_any_open())
 	lbl_bottom.text = _bottom_line()
@@ -3910,20 +4383,20 @@ func _refresh_ui() -> void:
 			lbl_bottom.size = Vector2(784, 26)
 			lbl_bottom.add_theme_font_size_override("font_size", 13)
 			lbl_bottom.add_theme_color_override("font_color", Color(1.0, 0.88, 0.50))
-			lbl_bottom.text = ("尾声警报：仅剩 %.1f 秒！免碎将失效，按 S 或点「落袋」！" % frz_left) if frz_left <= 1.5 else ("狂暴免碎中 · 还剩 %.1f 秒（抓紧连锤冲估值！）" % frz_left)
+			lbl_bottom.text = ("尾声警报：仅剩 %.1f 秒！免碎将失效，按 S 或点左上【钱袋】出售！" % frz_left) if frz_left <= 1.5 else ("狂暴免碎中 · 还剩 %.1f 秒（抓紧连锤冲估值！）" % frz_left)
 			frenzy_bar_fill.size = Vector2(maxf(4.0, 700.0 * frz_frac), 4)
 			frenzy_bar_fill.position = Vector2.ZERO
 			var fill_c := Color(1.0, 0.52, 0.14) if frz_left > 0.8 else Color(1.0, 0.28, 0.10)
-			frenzy_bar_fill.add_theme_stylebox_override("panel", sb_clean(fill_c, 2))
-			frenzy_bar_bg.add_theme_stylebox_override("panel", sb_clean(Color(0.18, 0.10, 0.06), 2))
+			_set_panel_sb(frenzy_bar_fill, sb_clean(fill_c, 2))
+			_set_panel_sb(frenzy_bar_bg, sb_clean(Color(0.18, 0.10, 0.06), 2))
 			var border_c := Color(1.0, 0.42, 0.08) if frz_left > 0.8 or fmod(_t * 6.0, 1.0) < 0.55 else Color(1.0, 0.80, 0.40)
-			bottom_pill.add_theme_stylebox_override("panel", sb_style(Color(0.28, 0.07, 0.03, 0.88), border_c, 2, 12, false))
+			_set_panel_sb(bottom_pill, sb_style(Color(0.28, 0.07, 0.03, 0.88), border_c, 2, 12, false))
 		else:
 			lbl_bottom.position = Vector2(8, 0)
 			lbl_bottom.size = Vector2(784, 30)
 			lbl_bottom.add_theme_font_size_override("font_size", 13)
-			lbl_bottom.add_theme_color_override("font_color", Color(0.91, 0.90, 0.86))
-			bottom_pill.add_theme_stylebox_override("panel", sb_clean(Color(0, 0, 0, 0), 0))
+			lbl_bottom.add_theme_color_override("font_color", Color(1.0, 0.86, 0.46) if (econ.on_table and float(econ.profit()) > 0.5) else Color(0.91, 0.90, 0.86))
+			_set_panel_sb(bottom_pill, sb_clean(Color(0, 0, 0, 0), 0))
 	var mp := get_viewport().get_mouse_position()
 	if prob_bar != null and prob_bar.get_global_rect().grow(12.0).has_point(mp) and not _modal_any_open():
 		lbl_bottom.text = "碎=整炉报废(含疲劳+%d%%) · 伤=掉1级 · 稳=不变 · 升=+1级 · 暴=+2级" % roundi(float(econ.fatigue_pct()))
@@ -3945,7 +4418,7 @@ func _refresh_ui() -> void:
 			_set_lbl(lbl_relic_cap, "有 %d 张券 · 点我/B 抽卡" % int(econ.relic_tickets))
 		else:
 			_set_lbl(lbl_relic_cap, "攒券 %d/5 送 1 张券" % (int(econ.cashout_count) % 5))
-		_fit_font(lbl_relic_cap, lbl_relic_cap.text, 13, 10)
+		_fit_font(lbl_relic_cap, lbl_relic_cap.text, 11, 9)
 		_apply_skin(relic_cap_panel, "gold", 30, 22, Color(1.08, 1.03, 0.90) if has_rk else Color.WHITE)
 	var oi_j := 0
 	for r_i in Econ3.RELIC_POOL.size():
@@ -4007,7 +4480,7 @@ func _refresh_ui() -> void:
 		lbl_bg_skin.text = "背景：" + String(BG_SKIN_NAMES[clampi(_bg_idx, 0, BG_SKIN_NAMES.size() - 1)])
 	if lbl_help_restart != null and help_restart_btn != null:
 		_fit_font(lbl_help_restart, "再点一次确认重开" if _restart_arm_t > 0.0 else "重新开一局", 14, 11)
-		help_restart_btn.add_theme_stylebox_override("panel", sb_style(Color(0.45, 0.14, 0.08), GOLD, 2, 10, false) if _restart_arm_t > 0.0 else _pill_sb("danger"))
+		_set_panel_sb(help_restart_btn, sb_style(Color(0.45, 0.14, 0.08), GOLD, 2, 10, false) if _restart_arm_t > 0.0 else _pill_sb("danger"))
 		lbl_help_restart.add_theme_color_override("font_color", Color(1.0, 0.88, 0.62) if _restart_arm_t > 0.0 else Color(1.0, 0.67, 0.56))
 
 	if sys_overlay != null:
@@ -4017,7 +4490,7 @@ func _refresh_ui() -> void:
 			_set_lbl(lbl_sys_bg, "背景：" + String(BG_SKIN_NAMES[clampi(_bg_idx, 0, BG_SKIN_NAMES.size() - 1)]))
 			_set_lbl(lbl_sys_fs, "退出全屏" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "切换全屏")
 			_fit_font(lbl_sys_restart, "再点一次确认重开！" if _sys_arm_t > 0.0 else "重新开一局（清本局）", 14, 11)
-			sys_btn_restart.add_theme_stylebox_override("panel", sb_style(Color(0.45, 0.14, 0.08), GOLD, 2, 10, false) if _sys_arm_t > 0.0 else _pill_sb("danger"))
+			_set_panel_sb(sys_btn_restart, sb_style(Color(0.45, 0.14, 0.08), GOLD, 2, 10, false) if _sys_arm_t > 0.0 else _pill_sb("danger"))
 			lbl_sys_restart.add_theme_color_override("font_color", Color(1.0, 0.88, 0.62) if _sys_arm_t > 0.0 else Color(1.0, 0.67, 0.56))
 		if lbl_sys_vfx != null:
 			_set_lbl(lbl_sys_vfx, "特效：简洁（点击切华丽）" if vfx_simple else "特效：华丽（点击切简洁）")
@@ -4039,13 +4512,13 @@ func _sync_modal_labels() -> void:
 		var rl: Label = mat_refine_lbls[0]
 		if rk >= int(Econ3.MAX_RANK):
 			_set_lbl(rl, "已满最高档")
-			rb.add_theme_stylebox_override("panel", _pill_sb("dim"))
+			_set_panel_sb(rb, _pill_sb("dim"))
 			rl.add_theme_color_override("font_color", UI_SUB)
 			_set_lbl(lbl_refine_desc, "本钱倍率已达最高档（30 档）\n所有宝贝每炉押注均为 %s 文" % _fmt_money(stake_now))
 		elif not bool(econ.refine_unlocked):
 			_fit_font(rl, "收手 %d/5 解锁" % mini(5, int(econ.cashout_count)), 14, 11)
 			rl.add_theme_color_override("font_color", UI_SUB)
-			rb.add_theme_stylebox_override("panel", _pill_sb("dim"))
+			_set_panel_sb(rb, _pill_sb("dim"))
 			_set_lbl(lbl_refine_desc, "加注只翻倍每炉押注本钱，不改变任何概率\n收手满 5 次后解锁加注（所有器图谱共用）")
 		else:
 			var fee_r := float(econ.refine_fee(0))
@@ -4054,7 +4527,7 @@ func _sync_modal_labels() -> void:
 			if can_r:
 				_apply_skin(rb, "gold", 24, 16)
 			else:
-				rb.add_theme_stylebox_override("panel", _pill_sb("dim"))
+				_set_panel_sb(rb, _pill_sb("dim"))
 			rl.add_theme_color_override("font_color", UI_DARK_TX if can_r else UI_SUB)
 			_set_lbl(lbl_refine_desc, "加注后每炉押注翻倍至 %s 文（估值同步放大）\n只加本钱不加概率 · 也可按空格 / R 加注" % _fmt_money(stake_now * 2.0))
 		lbl_refine_desc.add_theme_color_override("font_color", UI_SUB)
@@ -4080,7 +4553,7 @@ func _sync_modal_labels() -> void:
 				_set_lbl(ul, "选用此谱")
 				_apply_skin(ub, "wood", 20, 13)
 				ul.add_theme_color_override("font_color", UI_IVORY)
-			(mat_row_panels[t] as Panel).add_theme_stylebox_override("panel", _ui_sb("card", 20, 20, -1.0, -1.0, Color(1.15, 1.08, 0.90) if cur_nt == t else Color.WHITE))
+			_apply_skin(mat_row_panels[t] as Panel, "card", 18, 18, Color(1.15, 1.08, 0.90) if cur_nt == t else Color.WHITE)
 			(mat_name_lbls[t] as Label).add_theme_color_override("font_color", UI_IVORY)
 			(mat_info_lbls[t] as Label).add_theme_color_override("font_color", UI_SUB)
 			(mat_tag_lbls[t] as Label).add_theme_color_override("font_color", UI_GOLD_HI)
@@ -4097,7 +4570,7 @@ func _sync_modal_labels() -> void:
 			_fit_font(bag_draw_info, "三选一抽符牌：收手满 20 次解锁（当前 %d/20）· 解锁赠 2 券 · 每种上限 3 级" % mini(20, int(econ.cashout_count)), 13, 10)
 			bag_draw_info.add_theme_color_override("font_color", UI_IVORY)
 			_fit_font(bag_draw_btn_lbl, "收手 %d/20 解锁" % mini(20, int(econ.cashout_count)), 13, 10)
-			bag_draw_btn.add_theme_stylebox_override("panel", _pill_sb("dim"))
+			_set_panel_sb(bag_draw_btn, _pill_sb("dim"))
 		else:
 			var tk_n := int(econ.relic_tickets)
 			_fit_font(bag_draw_info, "三选一抽符牌：现有 %d 张兑换券 · 攒券 %d/5（每收手满 5 次送 1 张，最多囤 4 张）" % [tk_n, int(econ.cashout_count) % 5], 13, 10)
@@ -4106,7 +4579,7 @@ func _sync_modal_labels() -> void:
 			if tk_n > 0:
 				_apply_skin(bag_draw_btn, "gold", 22, 14)
 			else:
-				bag_draw_btn.add_theme_stylebox_override("panel", _pill_sb("dim"))
+				_set_panel_sb(bag_draw_btn, _pill_sb("dim"))
 		bag_draw_btn_lbl.add_theme_color_override("font_color", UI_DARK_TX if (bool(econ.tickets_unlocked) and int(econ.relic_tickets) > 0) else UI_SUB)
 		for bi in mini(8, bag_card_panels.size()):
 			var bid := String(Econ3.RELIC_POOL[bi])
@@ -4122,16 +4595,16 @@ func _sync_modal_labels() -> void:
 			var bstp: Panel = bag_card_state_panels[bi]
 			if blv >= 3:
 				_set_lbl(bag_card_states[bi] as Label, "已满级 Lv.3 · 效果拉满")
-				bstp.add_theme_stylebox_override("panel", _pill_sb("gold"))
+				_set_panel_sb(bstp, _pill_sb("gold"))
 			elif blv > 0:
 				_set_lbl(bag_card_states[bi] as Label, "Lv.%d 生效中 · 还能升 %d 级" % [blv, 3 - blv])
-				bstp.add_theme_stylebox_override("panel", _pill_sb("jade"))
+				_set_panel_sb(bstp, _pill_sb("jade"))
 			else:
 				_set_lbl(bag_card_states[bi] as Label, "未获得 · 预览 1 级效果")
-				bstp.add_theme_stylebox_override("panel", _pill_sb("dim"))
+				_set_panel_sb(bstp, _pill_sb("dim"))
 			_fit_font(bag_card_states[bi] as Label, (bag_card_states[bi] as Label).text, 12, 10)
 			(bag_card_states[bi] as Label).add_theme_color_override("font_color", Color(1.0, 0.86, 0.48) if blv >= 3 else (UI_JADE_TX if blv > 0 else Color(0.64, 0.56, 0.46)))
-			(bag_card_panels[bi] as Panel).add_theme_stylebox_override("panel", _ui_sb("card", 20, 20, -1.0, -1.0, Color(1.18, 1.10, 0.90) if blv > 0 else Color.WHITE))
+			_apply_skin(bag_card_panels[bi] as Panel, "card", 18, 18, Color(1.18, 1.10, 0.90) if blv > 0 else Color.WHITE)
 		for i in CRAFT_ORDER.size():
 			var key := String(CRAFT_ORDER[i])
 			var info: Dictionary = Econ3.CRAFT_INFO[key]
@@ -4148,12 +4621,12 @@ func _sync_modal_labels() -> void:
 			var cbl: Label = craft_buy_lbls[i]
 			if not bool(econ.craft_unlocked):
 				_set_lbl(cbl, "收手 8 次解锁")
-				cb.add_theme_stylebox_override("panel", _pill_sb("dim"))
+				_set_panel_sb(cb, _pill_sb("dim"))
 				cbl.add_theme_color_override("font_color", UI_SUB)
 				_set_lbl(craft_hint_lbls[i] as Label, "收手 %d/8 解锁" % mini(8, int(econ.cashout_count)))
 			elif lv >= mx:
 				_set_lbl(cbl, "已满级")
-				cb.add_theme_stylebox_override("panel", _pill_sb("gold"))
+				_set_panel_sb(cb, _pill_sb("gold"))
 				cbl.add_theme_color_override("font_color", UI_GOLD_HI)
 				_set_lbl(craft_hint_lbls[i] as Label, "已臻化境")
 			else:
@@ -4163,7 +4636,7 @@ func _sync_modal_labels() -> void:
 				if can_b:
 					_apply_skin(cb, "gold", 20, 12)
 				else:
-					cb.add_theme_stylebox_override("panel", _pill_sb("dim"))
+					_set_panel_sb(cb, _pill_sb("dim"))
 				cbl.add_theme_color_override("font_color", UI_DARK_TX if can_b else UI_SUB)
 				_set_lbl(craft_hint_lbls[i] as Label, "按 %d 键升级" % (i + 1))
 			(craft_hint_lbls[i] as Label).add_theme_color_override("font_color", UI_SUB)
@@ -4177,6 +4650,10 @@ func _bottom_line() -> String:
 		return _toast_text
 	var mp := get_viewport().get_mouse_position()
 	if not _modal_any_open():
+		if bank_card != null and bank_card.visible and bank_card.get_global_rect().has_point(mp):
+			return "点钱袋出售收钱（或按 S / 回车）：把当前宝贝估值卖进钱袋、疲劳清零"
+		if (hammer_tex != null and hammer_tex.visible and _hammer_hit_rect().has_point(mp)) or (item_tex != null and item_tex.visible and _item_hit_rect().has_point(mp)):
+			return "点这里也能锻造一锤（或按空格）：赌下一锤升值、变出新器型！"
 		if relic_cap_panel != null and relic_cap_panel.visible and relic_cap_panel.get_global_rect().has_point(mp):
 			return "符牌与强化（F）：查看 8 张符牌与秘技说明；有券时按 B 直接抽三选一"
 		if _bogu_hit_at(mp):
@@ -4204,10 +4681,10 @@ func _bottom_line() -> String:
 	if econ.in_frenzy():
 		return "狂暴免碎中：绝不会碎，每锤都在涨估值，抓紧连锤！"
 	if int(econ.strikes_in_pot) >= 5 and econ.on_table:
-		return "本炉已连锤 %d 次，升温让碎率 +%d%%（落袋立即清零）" % [int(econ.strikes_in_pot), roundi(float(econ.fatigue_pct()))]
+		return "本炉已连锤 %d 次，升温让碎率 +%d%%（出售立即清零）" % [int(econ.strikes_in_pot), roundi(float(econ.fatigue_pct()))]
 	if int(econ.prob_percents()[0]) >= 22 and float(econ.profit()) > 0.0:
-		return "碎率不低了！按 S 或点「落袋」把钱收进钱袋，别贪心硬冲！"
-	return "空格 锻造　·　S / 回车 落袋　·　F 符牌　·　J 珍宝阁　·　P 图鉴　·　Esc 菜单"
+		return "碎率不低了！按 S 或点左上【钱袋】把钱收进钱袋，别贪心硬冲！"
+	return "空格/点宝贝/点锤 锻造　·　点左上【钱袋】或按 S 出售收钱　·　F 符牌　·　J 珍宝　·　P 图鉴"
 
 
 func _can_afford_craft_any() -> bool:
@@ -4276,8 +4753,8 @@ func _refresh_treasures() -> void:
 		if owned:
 			_set_lbl(treasure_price_lbls[i], "已入阁")
 			treasure_price_lbls[i].add_theme_color_override("font_color", UI_JADE_TX)
-			tp.add_theme_stylebox_override("panel", _ui_sb("card", 20, 20))
-			(treasure_price_panels[i] as Panel).add_theme_stylebox_override("panel", _pill_sb("jade"))
+			_apply_skin(tp, "card", 20, 20)
+			_set_panel_sb((treasure_price_panels[i] as Panel), _pill_sb("jade"))
 			treasure_icons[i].modulate = Color(1, 1, 1, 1)
 		else:
 			var seq_ok: bool = (idx == 0 or bool(econ.owned_treasures[idx - 1]))
@@ -4293,11 +4770,11 @@ func _refresh_treasures() -> void:
 				treasure_price_lbls[i].add_theme_color_override("font_color", Color(0.76, 0.68, 0.56))
 			_fit_font(treasure_price_lbls[i] as Label, treasure_price_lbls[i].text, 13, 10)
 			if afford:
-				tp.add_theme_stylebox_override("panel", _ui_sb("card", 20, 20, -1.0, -1.0, Color(1.2, 1.12, 0.92)))
+				_apply_skin(tp, "card", 20, 20, Color(1.2, 1.12, 0.92))
 				_apply_skin(treasure_price_panels[i] as Panel, "gold", 20, 13)
 			else:
-				tp.add_theme_stylebox_override("panel", _ui_sb("card", 20, 20))
-				(treasure_price_panels[i] as Panel).add_theme_stylebox_override("panel", _pill_sb("dim"))
+				_apply_skin(tp, "card", 20, 20)
+				_set_panel_sb((treasure_price_panels[i] as Panel), _pill_sb("dim"))
 			treasure_icons[i].modulate = Color(1, 1, 1, 1) if (afford or seq_ok) else Color(0.8, 0.8, 0.8, 0.72)
 
 
@@ -4376,26 +4853,39 @@ func _run_autotest() -> void:
 	_refresh_ui()
 	_scene_check(relic_cap_panel.visible and menu_btn_panel.visible and tujian_btn_panel.visible and not bag_entry_panel.visible and not treasure_cap_panel.visible and not right_panel.visible and not treasure_open and not fs_btn_panel.visible and not bg_skin_btn_panel.visible and not stake_box.visible and not frenzy_row.visible and not stance_box.visible and not craft_btn_panel.visible and not sys_open and bogu_root.visible, "V14 第一屏左上 F 金匾、右上菜单/图鉴、两侧博古架常驻，底部无胶囊")
 	_scene_check(String(lbl_title.text).replace(" ", "") == "千锤一注" and String(lbl_subtitle.text).contains("见好就收"), "顶栏游戏主标题已更名为千锤一注且副标题保留见好就收")
-	var layout_swap_ok: bool = not RECT_FORGE.intersects(RECT_CASH) and not RECT_FORGE.intersects(RECT_CAP_RELIC) and not RECT_CASH.intersects(RECT_CAP_RELIC)
-	layout_swap_ok = layout_swap_ok and not TUT_PANEL_R.intersects(RECT_FORGE.grow(6.0)) and not TUT_PANEL_R.intersects(RECT_CASH.grow(6.0))
-	layout_swap_ok = layout_swap_ok and not board_panel.get_global_rect().intersects(RECT_TUJIAN) and not board_panel.get_global_rect().intersects(RECT_MENU) and not board_panel.get_global_rect().intersects(bank_card.get_global_rect())
-	layout_swap_ok = layout_swap_ok and board_panel.get_global_rect().end.y < 210.0 and RECT_FORGE.position.y >= 580.0 and BOTTOM_PILL_R.position.y > RECT_FORGE.end.y
-	_scene_check(layout_swap_ok and bottom_pill.position == BOTTOM_PILL_R.position, "V14 双主按钮下移居中、左上 F 金匾、信息牌与四角按钮及引导卡互不遮挡")
-	# 尺寸曲线不缩水：全部 5 系列 31 级相邻外接框对角线严格 >=
+	var layout_swap_ok: bool = not RECT_CAP_RELIC.intersects(RECT_BANK) and not RECT_CAP_RELIC.intersects(BOGU_LEFT_R)
+	layout_swap_ok = layout_swap_ok and not TUT_PANEL_R.intersects(RECT_CAP_RELIC) and not TUT_PANEL_R.intersects(RECT_BANK) and not TUT_PANEL_R.intersects(RECT_TUJIAN) and not TUT_PANEL_R.intersects(RECT_MENU)
+	layout_swap_ok = layout_swap_ok and not board_panel.get_global_rect().intersects(RECT_TUJIAN) and not board_panel.get_global_rect().intersects(RECT_MENU) and not board_panel.get_global_rect().intersects(bank_card.get_global_rect()) and not board_panel.get_global_rect().intersects(BOGU_LEFT_R) and not board_panel.get_global_rect().intersects(BOGU_RIGHT_R)
+	layout_swap_ok = layout_swap_ok and board_panel.get_global_rect().position.y >= 500.0 and BOTTOM_PILL_R.position.y > board_panel.get_global_rect().end.y
+	_scene_check(layout_swap_ok and bottom_pill.position == BOTTOM_PILL_R.position, "V15 去掉双大按钮、信息牌落底排居中、左上钱袋/F金匾与四角及引导卡互不遮挡")
+	# 尺寸曲线不缩水：全部 5 系列 31 级屏幕对角线严格递增（后一级绝不比前一级小）
 	var mono_ok := true
 	for mt_i in 5:
 		var prev_dg := -1.0
 		for lv_i in 31:
 			var lay_i: Vector4 = INGOT_LAYOUT[mt_i * 31 + lv_i]
 			var dg_src := sqrt(lay_i.x * lay_i.x + lay_i.y * lay_i.y)
-			var want_dg := lerpf(215.0, 365.0, float(lv_i) / 30.0)
-			var fsz_i := minf(minf(292.0 / maxf(1.0, lay_i.y), 380.0 / maxf(1.0, lay_i.x)), want_dg / maxf(1.0, dg_src))
+			var want_dg: float = float(WANT_DIAG_BY_LV[lv_i])
+			var fsz_i := minf(minf(354.0 / maxf(1.0, lay_i.y), 424.0 / maxf(1.0, lay_i.x)), want_dg / maxf(1.0, dg_src))
 			var dg_now := sqrt(pow(lay_i.x * fsz_i, 2.0) + pow(lay_i.y * fsz_i, 2.0))
-			if dg_now < prev_dg - 0.001:
+			if dg_now <= prev_dg + 1.0:
 				mono_ok = false
 			prev_dg = dg_now
-	_scene_check(mono_ok, "V14 等级越高宝贝越大：全部 5 系列 155 件后一级尺寸 >= 前一级不缩水")
-	_scene_check(item_tex.visible and forge_btn.visible and cash_btn.visible, "第一屏仅中央器型与两个核心大按钮可见")
+	_scene_check(mono_ok, "V15 等级越高宝贝越大：全部 5 系列 155 件屏幕对角线严格递增、绝不缩水")
+	_scene_check(item_tex.visible and hammer_tex.visible and not forge_btn.visible and not cash_btn.visible and bank_card.visible, "V15 第一屏中央器物与锤子可见、锻造/出售两颗大按钮彻底移除、左上钱袋常驻")
+	_scene_check(not lbl_bank_cap.visible and not lbl_value_cap.visible and board_panel.get_node_or_null("SkinBox") is SkinBox and bank_card.get_node_or_null("SkinBox") is SkinBox and relic_cap_panel.get_node_or_null("SkinBox") is SkinBox and craft_panel.get_node_or_null("SkinBox") is SkinBox, "V15 钱袋只留金额、SkinBox 覆盖信息牌/钱袋/F金匾/弹窗根治九宫格拉伸")
+	var bsb_t: SkinBox = board_panel.get_meta("_skinbox") as SkinBox
+	var bsafe_g := Rect2(board_panel.get_global_rect().position + bsb_t.safe_local().position, bsb_t.safe_local().size)
+	var b_in_ok := true
+	for bl_o in [lbl_item_name, lbl_value, lbl_profit, lbl_strike_l1, lbl_strike_l2, level_badge_bg]:
+		if bl_o != null and (bl_o as Control).visible and not bsafe_g.encloses((bl_o as Control).get_global_rect()):
+			b_in_ok = false
+	for pl_o in prob_labels:
+		if not bsafe_g.encloses((pl_o as Label).get_global_rect()):
+			b_in_ok = false
+	if prob_bar != null and not bsafe_g.encloses(prob_bar.get_global_rect()):
+		b_in_ok = false
+	_scene_check(b_in_ok, "V15 底部信息牌全部文字与概率条严格位于 SkinBox 内金线安全区内（零压线）")
 
 	# 1b. 未解锁功能快捷键/右键防绕过（留存体验包修复项）
 	tut_active = false
@@ -4414,18 +4904,30 @@ func _run_autotest() -> void:
 	_unhandled_input(rmb_ev)
 	_scene_check(int(econ.stance) == 0 and int(econ.bet_mode) == 1, "锤势已删除：按 Tab/Q/左右键/右键均不再改变概率姿态")
 
-	# 2. 真实点击锻造与收手
+	# 2. 真实点击中央宝贝锻造、点击锤子锻造、点击左上钱袋出售收钱
 	econ.force_queue.append("up")
-	_click_at(RECT_FORGE.get_center())
+	_click_at(item_tex.get_global_rect().get_center())
 	var ok1 := await _wait_until(func() -> bool: return float(econ.swing_t) <= 0.0 and int(econ.level) >= 1, 300)
 	_drain_events()
-	_scene_check(ok1 and float(econ.value) > float(econ.stake), "点击锻造按钮后胚子估值上涨")
+	_scene_check(ok1 and float(econ.value) > float(econ.stake), "点击中央宝贝本体真实触发锻造且估值上涨")
+	_ensure_test_pot()
+	econ.swing_t = 0.0
+	econ.force_queue.append("up")
+	_click_at(_hammer_test_point())
+	_scene_check(float(econ.swing_t) > 0.0, "点击右侧锤子本体真实触发挥锤（点锤子或按键都能砸）")
+	for i_wait in 80:
+		econ.tick(0.016)
+		_drain_events()
+		if float(econ.swing_t) <= 0.0:
+			break
+	econ.swing_t = 0.0
+	_drain_events()
 	_refresh_ui()
-	_scene_check((String(lbl_strike_l1.text).contains("上一锤")) and String(lbl_strike_l2.text).length() > 4 and String(lbl_cash_main.text) == "落袋", "上一锤结果与涨幅实时写入顶部信息牌、主按钮显示锻造/落袋两字词")
-	_click_at(RECT_CASH.get_center())
+	_scene_check((String(lbl_strike_l1.text).contains("上一锤")) and String(lbl_strike_l2.text).length() > 4 and String(lbl_cash_main.text) == "出售", "上一锤结果与涨幅实时写入底部信息牌、出售主按钮文案已更名为出售")
+	_click_at(bank_card.get_global_rect().get_center())
 	await _wait_frames(3)
 	_refresh_ui()
-	_scene_check(int(econ.cashout_count) == 1 and not stance_box.visible and not stake_box.visible, "首次收手落袋，锤势胶囊与材料胶囊均不再出现在底部")
+	_scene_check(int(econ.cashout_count) == 1 and not stance_box.visible and not stake_box.visible and not forge_btn.visible and not cash_btn.visible, "首次点击左上钱袋成功出售收钱，底部双大按钮与旧胶囊不再出现")
 
 	var st_b: int = int(econ.stance)
 	_click_at(RECT_STANCE.get_center())
@@ -4835,6 +5337,8 @@ func _run_autotest() -> void:
 	_scene_check(all_mat_ok and art_paths_set.size() == 155, "5 大器图谱各有 31 张互不相同且可用的独立立绘（155 个立绘文件路径全不重复）")
 
 	var exact_lv_ok := true
+	_shake = 0.0
+	_stage_shake_off = Vector2.ZERO
 	for test_lv in range(31):
 		_ensure_test_pot()
 		econ.level = int(test_lv)
@@ -4845,7 +5349,7 @@ func _run_autotest() -> void:
 		var lay_now: Vector4 = INGOT_LAYOUT[clampi(int(econ.sel_tier) * 31 + test_lv, 0, 154)]
 		var bottom_y := item_tex.position.y + lay_now.w
 		var center_x := item_tex.position.x + lay_now.z
-		if item_tex.texture != _get_ingot_tex(0, test_lv) or _count_visible_ornaments() != 0 or absf(bottom_y - INGOT_GROUND_Y) > 0.5 or absf(center_x - INGOT_CX) > 0.5:
+		if item_tex.texture != _get_ingot_tex(0, test_lv) or _count_visible_ornaments() != 0 or absf(bottom_y - (INGOT_GROUND_Y + _bob_y)) > 0.5 or absf(center_x - INGOT_CX) > 0.5:
 			exact_lv_ok = false
 	_scene_check(exact_lv_ok, "+0 到 +30 每一级显示立绘都与该级独立立绘精确一致且无代码叠加件")
 
@@ -5096,7 +5600,7 @@ func _run_autotest() -> void:
 	help_overlay.visible = true
 	_click_at(HELP_REPLAY_TUT_R.get_center())
 	_refresh_ui()
-	_scene_check(tut_active and tut_step == 0 and not help_open and tut_card.visible and absf(tut_ring.position.x - RECT_FORGE.grow(6.0).position.x) < 2.0, "玩法说明点击重玩新手引导立即开启第1步并框住锻造按钮")
+	_scene_check(tut_active and tut_step == 0 and not help_open and tut_card.visible and absf(tut_ring.position.x - _tut_target_rect(0).position.x) < 2.0 and not tut_ring.get_global_rect().intersects(tut_card.get_global_rect()), "玩法说明点击重玩新手引导立即开启第1步并框住宝贝且光圈不碰顶部引导卡")
 	# 步骤0：真实锤一锤（必定升级保底队列生效）
 	_ensure_test_pot()
 	econ.force_queue.clear()
@@ -5106,7 +5610,7 @@ func _run_autotest() -> void:
 	econ.tick(0.5)
 	_drain_events()
 	_refresh_ui()
-	_scene_check(tut_step == 1 and absf(tut_ring.position.x - RECT_CASH.grow(6.0).position.x) < 2.0, "第1步锤出结果后自动进入第2步收手教学且光圈转向绿色收手按钮")
+	_scene_check(tut_step == 1 and absf(tut_ring.position.x - bank_card.get_global_rect().grow(6.0).position.x) < 2.0, "第1步锤出结果后自动进入第2步出售教学且光圈转向左上钱袋")
 	# 步骤1：真实收手
 	econ.cash_out()
 	_drain_events()
@@ -5123,12 +5627,11 @@ func _run_autotest() -> void:
 	# 步骤3：自由练习收手一次自动进入第 5 步「认识符牌」（光圈框住左栏 8 符牌列表）
 	econ.cashout_count = tut_base_cashouts + 1
 	_refresh_ui()
-	_scene_check(tut_step == 4 and tut_next_btn.visible and tut_ring.visible and relic_cap_panel.visible and absf(tut_ring.position.x - RECT_CAP_RELIC.grow(6.0).position.x) < 2.0 and absf(tut_ring.position.y - RECT_CAP_RELIC.grow(6.0).position.y) < 2.0, "进入第 5 步符牌讲解且亮橙光圈准确框住左上 F 金匾、提示卡移至右侧不遮挡")
+	_scene_check(tut_step == 4 and tut_next_btn.visible and tut_ring.visible and relic_cap_panel.visible and absf(tut_ring.position.x - RECT_CAP_RELIC.grow(6.0).position.x) < 2.0 and absf(tut_ring.position.y - RECT_CAP_RELIC.grow(6.0).position.y) < 2.0, "进入第 5 步符牌讲解且亮橙光圈准确框住左上 F 金匾、提示卡固定顶部不遮挡")
 	# 符牌讲解步按空格只推进到毕业步不误锤
 	econ.swing_t = 0.0
 	_key_press(KEY_SPACE)
 	_scene_check(tut_step == 5 and tut_next_btn.visible and not tut_ring.visible and econ.swing_t <= 0.0, "符牌讲解步按空格推进到第 6 步毕业总结且不误锤")
-	tut_next_btn.position = Vector2(556, 32)
 	_click_at(tut_next_btn.get_global_rect().get_center())
 	_scene_check(not tut_active and tut_done_flag and not tut_card.visible, "毕业步点击开始正式玩完成 6 步引导并记录已完成标记")
 	# 重开再测跳过按钮直接关闭
@@ -5194,16 +5697,16 @@ func _run_autotest() -> void:
 	econ.swing_t = 0.0
 	econ.restart_cd = 0.0
 	_refresh_ui()
-	_click_at(RECT_FORGE.get_center())
-	_scene_check(tut_active and float(econ.swing_t) > 0.0, "新手引导开启中点击橙色锻造按钮真实进入挥锤锻造分支（不被引导分支吞掉）")
+	_click_at(item_tex.get_global_rect().get_center())
+	_scene_check(tut_active and float(econ.swing_t) > 0.0, "新手引导开启中点击中央宝贝真实进入挥锤锻造分支（不被引导分支吞掉）")
 	econ.tick(0.5)
 	_drain_events()
 	_refresh_ui()
 	var tj_co0 := int(econ.cashout_count)
-	_click_at(RECT_CASH.get_center())
+	_click_at(bank_card.get_global_rect().get_center())
 	_drain_events()
 	_refresh_ui()
-	_scene_check(int(econ.cashout_count) == tj_co0 + 1 and tut_step == 2, "引导第2步点击绿色收手按钮真实落袋增加收手次数并推进到第3步")
+	_scene_check(int(econ.cashout_count) == tj_co0 + 1 and tut_step == 2, "引导第2步点击左上钱袋真实出售收钱并推进到第3步")
 	_tut_finish()
 	_refresh_ui()
 	var tj_fs0 := _fs_toggles
@@ -5284,13 +5787,13 @@ func _run_autotest() -> void:
 	_refresh_ui()
 
 	# 20. V14 布局与狂暴炉火预热 UI 专项
-	var cap_rects: Array = [RECT_CAP_RELIC, RECT_FORGE, RECT_CASH, BOTTOM_PILL_R, BOGU_LEFT_R, BOGU_RIGHT_R]
+	var cap_rects: Array = [RECT_CAP_RELIC, RECT_BANK, RECT_BOARD, BOTTOM_PILL_R, BOGU_LEFT_R, BOGU_RIGHT_R]
 	var cap_no_overlap := true
 	for ci1 in cap_rects.size():
 		for cj1 in cap_rects.size():
 			if ci1 != cj1 and (cap_rects[ci1] as Rect2).intersects(cap_rects[cj1] as Rect2):
 				cap_no_overlap = false
-	_scene_check(cap_no_overlap and RECT_CAP_RELIC.position == Vector2(24, 86) and RECT_FORGE.position == Vector2(306, 580) and RECT_CASH.position == Vector2(654, 580), "V14 左上 F 金匾 (24,86)、双主按钮 (306/654,580)、底部提示行与两侧博古架矩形互不重叠")
+	_scene_check(cap_no_overlap and RECT_CAP_RELIC.position == Vector2(24, 86) and RECT_BANK.position == Vector2(24, 14) and RECT_BOARD.position == Vector2(286, 528), "V15 左上钱袋 (24,14)、F 金匾 (24,86)、底部中央信息牌 (286,528)、提示行与博古架互不重叠")
 
 	help_open = false; mat_open = false; craft_open = false; tujian_open = false; sys_open = false; treasure_open = false
 	econ.offer_open = false
@@ -5380,6 +5883,8 @@ func _run_capture() -> void:
 	_step_fx(0.016)
 	_step_fx(0.016)
 	capture_freeze = true
+	for _ck_imp in 5:
+		_step_fx(0.016)
 	await _save_shot("v5_04_impact.png")
 
 	# 3. 中期大金料 +14 摇钱宝树（第 14 级独立完整立绘）+ 全功能栏
@@ -6071,10 +6576,10 @@ func _build_tujian_overlay() -> void:
 		if i < 31:
 			var cp := add_panel(tp, Rect2(cpos, csz), PAPER_WARM, BORDER_SOFT, 12, false)
 			tujian_card_panels.append(cp)
-			var lvl := add_lbl(cp, Vector2(9, 6), Vector2(40, 18), "+%d" % i, 11, UI_GOLD_HI, true, HORIZONTAL_ALIGNMENT_LEFT)
-			var ckl := add_lbl(cp, Vector2(94, 5), Vector2(18, 18), "", 11, UI_JADE_TX, true)
-			var ic := add_tex(cp, Vector2(9, 21), Vector2(100, 56), _get_ingot_tex(0, 0))
-			var nm := add_lbl(cp, Vector2(2, 80), Vector2(114, 22), "", 12, INK, true)
+			var lvl := add_lbl(cp, Vector2(12, 9), Vector2(38, 16), "+%d" % i, 11, UI_GOLD_HI, true, HORIZONTAL_ALIGNMENT_LEFT)
+			var ckl := add_lbl(cp, Vector2(86, 9), Vector2(18, 16), "", 11, UI_JADE_TX, true)
+			var ic := add_tex(cp, Vector2(9, 22), Vector2(100, 54), _get_ingot_tex(0, 0))
+			var nm := add_lbl(cp, Vector2(6, 78), Vector2(106, 18), "", 12, INK, true)
 			lvl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tujian_card_nm_lbls.append(nm)
 			tujian_card_ck_lbls.append(ckl)
@@ -6084,9 +6589,9 @@ func _build_tujian_overlay() -> void:
 			# 第 32 格：本卷集齐豪赏说明卡
 			var rp := add_panel(tp, Rect2(cpos, csz), Color(1.0, 0.93, 0.70), GOLD_BORDER, 12, false)
 			add_tex(rp, Vector2(41, 3), Vector2(36, 32), tex_icons["star_badge"])
-			var r1 := add_lbl(rp, Vector2(2, 35), Vector2(114, 20), "本卷豪赏", 12, GOLD_DARK, true)
-			var r2 := add_lbl(rp, Vector2(2, 55), Vector2(114, 20), "", 12, INK, true)
-			var r3 := add_lbl(rp, Vector2(2, 76), Vector2(114, 22), "", 11, INK_SOFT, false)
+			var r1 := add_lbl(rp, Vector2(2, 34), Vector2(114, 18), "本卷豪赏", 12, GOLD_DARK, true)
+			var r2 := add_lbl(rp, Vector2(2, 53), Vector2(114, 18), "", 12, INK, true)
+			var r3 := add_lbl(rp, Vector2(2, 73), Vector2(114, 18), "", 11, INK_SOFT, false)
 			tujian_reward_card = rp
 			tujian_reward_lbls.append(r1)
 			tujian_reward_lbls.append(r2)
@@ -6179,7 +6684,7 @@ func _sync_tujian() -> void:
 			(tujian_card_nm_lbls[i] as Label).add_theme_color_override("font_color", UI_IVORY if seen else UI_SUB)
 			(tujian_card_ck_lbls[i] as Label).text = "✓" if seen else ""
 			(tujian_card_ck_lbls[i] as Label).add_theme_color_override("font_color", UI_JADE_TX)
-			(tujian_card_panels[i] as Panel).add_theme_stylebox_override("panel", _ui_sb("card", 18, 18, -1.0, -1.0, Color(1.14, 1.08, 0.92) if seen else Color(0.86, 0.84, 0.82)))
+			_apply_skin(tujian_card_panels[i] as Panel, "card", 18, 18, Color(1.14, 1.08, 0.92) if seen else Color(0.86, 0.84, 0.82))
 
 		var vol_full := _tujian_mask_count(mask) >= 31
 		(tujian_reward_lbls[1] as Label).text = "+%s 文" % _fmt_money(_tujian_vol_bonus(cur_t))
@@ -6199,10 +6704,10 @@ func _sync_tujian() -> void:
 			var wic: TextureRect = _wh_icons[wi]
 			wic.texture = tex_hammers[wi]
 			wic.modulate = Color(1, 1, 1, 1) if w_un else Color(0.46, 0.38, 0.25, 0.82)
-			(_wh_panels[wi] as Panel).add_theme_stylebox_override("panel", _ui_sb("card", 20, 20, -1.0, -1.0, Color(1.18, 1.12, 0.92) if w_eq else Color.WHITE))
+			_apply_skin(_wh_panels[wi] as Panel, "card", 18, 18, Color(1.18, 1.12, 0.92) if w_eq else Color.WHITE)
 			(_wh_tags[wi] as Label).text = String(HAMMER_SKIN_TAGS[wi]) + ("（已解锁）" if w_un else "")
 			(_wh_btns[wi] as Panel).visible = true
-			(_wh_btns[wi] as Panel).add_theme_stylebox_override("panel", _pill_sb("jade" if w_eq else ("gold" if w_un else "dim")))
+			_set_panel_sb((_wh_btns[wi] as Panel), _pill_sb("jade" if w_eq else ("gold" if w_un else "dim")))
 			(_wh_btn_lbls[wi] as Label).text = "当前装备中" if w_eq else ("点击装备此锤" if w_un else "未解锁")
 			(_wh_btn_lbls[wi] as Label).add_theme_color_override("font_color", UI_JADE_TX if w_eq else (UI_DARK_TX if w_un else UI_SUB))
 			if w_un:
@@ -6304,35 +6809,35 @@ func _step_frenzy_fx(dt: float) -> void:
 			var blink := 0.5 + 0.5 * sin(_frz_anim_t * 30.0)
 			_set_lbl(lbl_frz_banner_main, "快收手！仅剩 %.1f 秒" % frz_left)
 			lbl_frz_banner_main.add_theme_font_size_override("font_size", 29)
-			_set_lbl(lbl_frz_banner_sub, "免碎保护即将结束！准备按 S / 回车落袋！")
+			_set_lbl(lbl_frz_banner_sub, "免碎保护即将结束！按 S 或点左上钱袋出售！")
 			lbl_frz_banner_sub.add_theme_color_override("font_color", Color(1.0, 0.86, 0.72))
-			frz_banner_panel.add_theme_stylebox_override("panel", sb_style(Color(0.86, 0.09, 0.05).lerp(Color(0.62, 0.04, 0.03), blink * 0.45), Color(1.0, 0.90, 0.36), 4, 22, true, 5))
+			_set_panel_sb(frz_banner_panel, sb_style(Color(0.86, 0.09, 0.05).lerp(Color(0.62, 0.04, 0.03), blink * 0.45), Color(1.0, 0.90, 0.36), 4, 22, true, 5))
 			var pulse_s := 1.0 + 0.035 * sin(_frz_anim_t * 32.0)
 			frz_banner_panel.scale = Vector2(pulse_s, pulse_s)
 			for ic in frz_banner_icons:
 				(ic as TextureRect).modulate = Color(1.0, 0.45, 0.25)
 			frz_b_bar_fill.size = Vector2(maxf(4.0, 452.0 * clampf(frz_left / maxf(0.5, float(econ.frenzy_duration())), 0.0, 1.0)), 8)
-			frz_b_bar_fill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.30, 0.12), Color(1.0, 0.55, 0.30), 1, 4, false))
+			_set_panel_sb(frz_b_bar_fill, sb_style(Color(1.0, 0.30, 0.12), Color(1.0, 0.55, 0.30), 1, 4, false))
 		else:
 			_set_lbl(lbl_frz_banner_main, "狂暴免碎  %.1f 秒" % frz_left)
 			lbl_frz_banner_main.add_theme_font_size_override("font_size", 30)
 			_set_lbl(lbl_frz_banner_sub, "全场免碎 · 只涨估值 · 空格快连锤！")
 			lbl_frz_banner_sub.add_theme_color_override("font_color", Color(1.0, 0.92, 0.78))
-			frz_banner_panel.add_theme_stylebox_override("panel", sb_style(Color(0.62, 0.11, 0.04), Color(1.0, 0.82, 0.32), 3, 22, true, 5))
+			_set_panel_sb(frz_banner_panel, sb_style(Color(0.62, 0.11, 0.04), Color(1.0, 0.82, 0.32), 3, 22, true, 5))
 			frz_banner_panel.scale = Vector2.ONE
 			for ic in frz_banner_icons:
 				(ic as TextureRect).modulate = Color(1, 1, 1)
 			frz_b_bar_fill.size = Vector2(maxf(4.0, 452.0 * clampf(frz_left / maxf(0.5, float(econ.frenzy_duration())), 0.0, 1.0)), 8)
-			frz_b_bar_fill.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.78, 0.24), Color(1.0, 0.90, 0.45), 1, 4, false))
+			_set_panel_sb(frz_b_bar_fill, sb_style(Color(1.0, 0.78, 0.24), Color(1.0, 0.90, 0.45), 1, 4, false))
 	elif show_end:
 		frz_b_bar_bg.visible = false
 		frz_banner_panel.scale = Vector2.ONE
 		_set_lbl(lbl_frz_banner_main, "狂暴已结束 · 快收手！")
 		lbl_frz_banner_main.add_theme_font_size_override("font_size", 28)
-		_set_lbl(lbl_frz_banner_sub, "免碎保护已消失、碎率恢复！按 S / 回车落袋")
+		_set_lbl(lbl_frz_banner_sub, "免碎保护已消失、碎率恢复！按 S 或点左上钱袋出售")
 		lbl_frz_banner_sub.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
 		var glow := 0.5 + 0.5 * sin(_frz_anim_t * 12.0)
-		frz_banner_panel.add_theme_stylebox_override("panel", sb_style(Color(0.55, 0.26, 0.04), Color(1.0, 0.88, 0.36).lerp(Color(1.0, 0.98, 0.70), glow), 3, 22, true, 5))
+		_set_panel_sb(frz_banner_panel, sb_style(Color(0.55, 0.26, 0.04), Color(1.0, 0.88, 0.36).lerp(Color(1.0, 0.98, 0.70), glow), 3, 22, true, 5))
 		for ic in frz_banner_icons:
 			(ic as TextureRect).modulate = Color(0.85, 1.0, 0.95)
 	else:
@@ -6462,13 +6967,13 @@ func _tut_advance() -> void:
 func _tut_step_text(st: int) -> String:
 	match st:
 		0:
-			return "【1/6 锻造】点橙色【锻造】或按空格锤一锤！\n看看宝贝器型和估值怎么变，涨了就算赚。"
+			return "【1/6 锻造】点锤子、点宝贝，或按空格都能砸！\n宝贝会微浮发光，每锤都可能变样升级、估值上涨。"
 		1:
-			return "【2/6 落袋为安】涨啦！没收手的估值爆掉就没啦。\n点翡翠绿【落袋】或按 S，把钱收进钱袋！"
+			return "【2/6 出售收钱】涨啦！点左上发光的【钱袋】，或按 S / 回车！\n卖钱后钱进钱袋、疲劳清零；想继续搏也能再点宝贝。"
 		2:
-			return "【3/6 看懂概率】碎=爆炉、伤=掉1级、稳=不变\n升=+1级、暴=+2级；连锤升温加碎，落袋清零。"
+			return "【3/6 看懂概率】碎=爆炉、伤=掉1级、稳=不变\n升=+1级、暴=+2级；连锤升温加碎，出售清零。"
 		3:
-			return "【4/6 亲手试一炉】轮到你啦！连锤几锤看概率变。\n觉得赚够了，按 S 或点「落袋」收钱。"
+			return "【4/6 亲手试一炉】点宝贝、点锤子或按空格连锤几锤。\n觉得赚够了，点左上【钱袋】或按 S 出售收钱。"
 		4:
 			return "【5/6 认识符牌】点左上【符牌与强化 F】或按 F 打开！\n8 张符牌都有白话说明，收手满 20 次抽三选一。"
 		5:
@@ -6479,17 +6984,19 @@ func _tut_step_text(st: int) -> String:
 func _tut_target_rect(st: int) -> Rect2:
 	match st:
 		0:
-			return RECT_FORGE.grow(6.0)
+			return item_tex.get_global_rect().grow(4.0) if item_tex != null and item_tex.visible else Rect2(480, 200, 300, 240)
 		1:
-			return RECT_CASH.grow(6.0)
+			return bank_card.get_global_rect().grow(6.0)
 		2:
-			if prob_bar != null:
-				return prob_bar.get_global_rect().grow(6.0)
-			return Rect2(316, 192, 648, 36)
+			if prob_bar != null and prob_labels.size() > 0:
+				var pr_top: float = (prob_labels[0] as Label).get_global_rect().position.y - 6.0
+				var pr_bot: float = prob_bar.get_global_rect().end.y + 5.0
+				return Rect2(prob_bar.get_global_rect().position.x - 5.0, pr_top, prob_bar.get_global_rect().size.x + 10.0, pr_bot - pr_top)
+			return Rect2(316, 624, 648, 40)
 		3:
 			if int(econ.level) >= 1:
-				return RECT_CASH.grow(6.0)
-			return RECT_FORGE.grow(6.0)
+				return bank_card.get_global_rect().grow(6.0)
+			return item_tex.get_global_rect().grow(4.0) if item_tex != null and item_tex.visible else Rect2(480, 200, 300, 240)
 		4:
 			return RECT_CAP_RELIC.grow(6.0)
 	return Rect2(-100, -100, 2, 2)
@@ -6505,41 +7012,34 @@ func _sync_tutorial() -> void:
 		_tut_dirty = true
 	if show_tut:
 		bottom_pill.visible = false
-		if tut_step == 4:
-			tut_card.position = Vector2(290, 214)
-			tut_card.size = Vector2(700, 72)
-			tut_text.size = Vector2(506, 64)
-			tut_text.position = Vector2(14, 4)
-			tut_next_btn.position = Vector2(552, 30)
-			tut_next_btn.size = Vector2(130, 32)
-			tut_skip_btn.position = Vector2(586, 3)
-		else:
-			tut_card.position = TUT_PANEL_R.position
-			tut_card.size = TUT_PANEL_R.size
-			tut_text.position = Vector2(16, 4)
-			tut_text.size = Vector2(526, 60)
-			tut_next_btn.position = Vector2(552, 30)
-			tut_next_btn.size = Vector2(138, 30)
-			tut_skip_btn.position = Vector2(630, 3)
-			tut_skip_btn.size = Vector2(66, 21)
+		# 所有步骤固定在顶部中央同一张卡，不跳动、不挡宝贝与按钮
+		tut_card.position = TUT_PANEL_R.position
+		tut_card.size = TUT_PANEL_R.size
+		tut_next_btn.position = Vector2(468, 21)
+		tut_next_btn.size = Vector2(122, 32)
+		tut_next_btn.visible = (tut_step == 2 or tut_step == 4 or tut_step == 5)
+		tut_skip_btn.position = Vector2(602, 25)
+		tut_skip_btn.size = Vector2(62, 24)
+		tut_skip_btn.visible = true
+		tut_text.position = Vector2(18, 13)
+		tut_text.size = Vector2(438 if tut_next_btn.visible else 572, 46)
 		var rr := _tut_target_rect(tut_step)
 		var r_key := str(rr)
 		if r_key != _tut_ring_key:
 			_tut_ring_key = r_key
-			tut_ring.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.62, 0.08, 0.10), Color(1.0, 0.42, 0.0, 1.0), 5, 22, true))
+			_set_panel_sb(tut_ring, sb_style(Color(1.0, 0.62, 0.08, 0.10), Color(1.0, 0.42, 0.0, 1.0), 5, 22, true))
 		tut_ring.position = rr.position
 		tut_ring.size = rr.size
 		tut_ring.visible = (tut_step != 5)
 		if tut_step == 4 and relic_cap_panel != null:
 			relic_cap_panel.visible = true
 		tut_ring.modulate.a = 0.86 + 0.14 * sin(_t * 6.0)
-		tut_next_btn.visible = (tut_step == 2 or tut_step == 4 or tut_step == 5)
 		if tut_next_btn.visible:
 			var nl: Label = tut_next_btn.get_meta("lbl") as Label
 			nl.text = "开始正式玩" if tut_step == 5 else "下一步 →"
 		if _tut_dirty:
 			tut_text.text = _tut_step_text(tut_step)
-			tut_text.add_theme_font_size_override("font_size", 15 if _is_touch else 14)
+			tut_text.add_theme_font_size_override("font_size", 13)
 			_tut_dirty = false
 	else:
 		if tut_ring != null:
