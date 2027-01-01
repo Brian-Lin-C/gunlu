@@ -12,10 +12,10 @@ const TIER_NAMES := ["粗铜坯", "精银锭", "大金坯", "赤金玺胚", "帝
 const TIER_UNLOCK_FEE := [0, 2000, 18000, 135000, 850000]
 
 const TREASURES := [
-	{"name": "金算盘", "price": 10000, "perk": "收手额外 +8% 赏钱，附赠自动锻打", "art": "res://art/treasure_1.png"},
-	{"name": "金貔貅", "price": 80000, "perk": "碎裂铜渣回收比例 +12%", "art": "res://art/treasure_2.png"},
-	{"name": "珊瑚树", "price": 600000, "perk": "大暴击概率 +5%", "art": "res://art/treasure_3.png"},
-	{"name": "传国金玺", "price": 5500000, "perk": "买下即盘下金铺 · 通关", "art": "res://art/treasure_4.png"},
+	{"name": "金算盘", "price": 10000, "perk": "收手额外 +8% 赏钱，附赠自动锻打", "art": "res://art/treasure_1.webp"},
+	{"name": "金貔貅", "price": 80000, "perk": "碎裂铜渣回收比例 +12%", "art": "res://art/treasure_2.webp"},
+	{"name": "珊瑚树", "price": 600000, "perk": "大暴击概率 +5%", "art": "res://art/treasure_3.webp"},
+	{"name": "传国金玺", "price": 5500000, "perk": "买下即盘下金铺 · 通关", "art": "res://art/treasure_4.webp"},
 ]
 
 const SWING_TIME := 0.30

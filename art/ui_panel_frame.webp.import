@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cca3h6w1ylskk"
-path="res://.godot/imported/treasure_7.png-1da067129c72ca26631587ebd27b2ba6.ctex"
+uid="uid://c8etls8fk4d2i"
+path="res://.godot/imported/ui_panel_frame.webp-86b3523200a94846a126c9fc06affa81.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/treasure_7.png"
-dest_files=["res://.godot/imported/treasure_7.png-1da067129c72ca26631587ebd27b2ba6.ctex"]
+source_file="res://art/ui_panel_frame.webp"
+dest_files=["res://.godot/imported/ui_panel_frame.webp-86b3523200a94846a126c9fc06affa81.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -39,5 +39,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=340
+process/size_limit=0
 detect_3d/compress_to=1
