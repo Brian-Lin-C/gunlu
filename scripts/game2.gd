@@ -7,15 +7,22 @@ const Econ3 = preload("res://scripts/econ3.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
 
 # 5 档材质 x 31 级独立生成完整立绘 = 155 张精修统一画风立绘（WebP 小体积，无代码贴件叠加）
+# 5 大器图谱 x 31 级独立立绘 = 155 张真正不同的宝物（金玉谱沿用精修纯金 31 件，其余 4 卷全新独立生成）
 const INGOT_ART: Array = [
-	["res://art/ing31_m0_lv00.webp", "res://art/ing31_m0_lv01.webp", "res://art/ing31_m0_lv02.webp", "res://art/ing31_m0_lv03.webp", "res://art/ing31_m0_lv04.webp", "res://art/ing31_m0_lv05.webp", "res://art/ing31_m0_lv06.webp", "res://art/ing31_m0_lv07.webp", "res://art/ing31_m0_lv08.webp", "res://art/ing31_m0_lv09.webp", "res://art/ing31_m0_lv10.webp", "res://art/ing31_m0_lv11.webp", "res://art/ing31_m0_lv12.webp", "res://art/ing31_m0_lv13.webp", "res://art/ing31_m0_lv14.webp", "res://art/ing31_m0_lv15.webp", "res://art/ing31_m0_lv16.webp", "res://art/ing31_m0_lv17.webp", "res://art/ing31_m0_lv18.webp", "res://art/ing31_m0_lv19.webp", "res://art/ing31_m0_lv20.webp", "res://art/ing31_m0_lv21.webp", "res://art/ing31_m0_lv22.webp", "res://art/ing31_m0_lv23.webp", "res://art/ing31_m0_lv24.webp", "res://art/ing31_m0_lv25.webp", "res://art/ing31_m0_lv26.webp", "res://art/ing31_m0_lv27.webp", "res://art/ing31_m0_lv28.webp", "res://art/ing31_m0_lv29.webp", "res://art/ing31_m0_lv30.webp"],
-	["res://art/ing31_m1_lv00.webp", "res://art/ing31_m1_lv01.webp", "res://art/ing31_m1_lv02.webp", "res://art/ing31_m1_lv03.webp", "res://art/ing31_m1_lv04.webp", "res://art/ing31_m1_lv05.webp", "res://art/ing31_m1_lv06.webp", "res://art/ing31_m1_lv07.webp", "res://art/ing31_m1_lv08.webp", "res://art/ing31_m1_lv09.webp", "res://art/ing31_m1_lv10.webp", "res://art/ing31_m1_lv11.webp", "res://art/ing31_m1_lv12.webp", "res://art/ing31_m1_lv13.webp", "res://art/ing31_m1_lv14.webp", "res://art/ing31_m1_lv15.webp", "res://art/ing31_m1_lv16.webp", "res://art/ing31_m1_lv17.webp", "res://art/ing31_m1_lv18.webp", "res://art/ing31_m1_lv19.webp", "res://art/ing31_m1_lv20.webp", "res://art/ing31_m1_lv21.webp", "res://art/ing31_m1_lv22.webp", "res://art/ing31_m1_lv23.webp", "res://art/ing31_m1_lv24.webp", "res://art/ing31_m1_lv25.webp", "res://art/ing31_m1_lv26.webp", "res://art/ing31_m1_lv27.webp", "res://art/ing31_m1_lv28.webp", "res://art/ing31_m1_lv29.webp", "res://art/ing31_m1_lv30.webp"],
+	["res://art/fam0_lv00.webp", "res://art/fam0_lv01.webp", "res://art/fam0_lv02.webp", "res://art/fam0_lv03.webp", "res://art/fam0_lv04.webp", "res://art/fam0_lv05.webp", "res://art/fam0_lv06.webp", "res://art/fam0_lv07.webp", "res://art/fam0_lv08.webp", "res://art/fam0_lv09.webp", "res://art/fam0_lv10.webp", "res://art/fam0_lv11.webp", "res://art/fam0_lv12.webp", "res://art/fam0_lv13.webp", "res://art/fam0_lv14.webp", "res://art/fam0_lv15.webp", "res://art/fam0_lv16.webp", "res://art/fam0_lv17.webp", "res://art/fam0_lv18.webp", "res://art/fam0_lv19.webp", "res://art/fam0_lv20.webp", "res://art/fam0_lv21.webp", "res://art/fam0_lv22.webp", "res://art/fam0_lv23.webp", "res://art/fam0_lv24.webp", "res://art/fam0_lv25.webp", "res://art/fam0_lv26.webp", "res://art/fam0_lv27.webp", "res://art/fam0_lv28.webp", "res://art/fam0_lv29.webp", "res://art/fam0_lv30.webp"],
 	["res://art/ing31_m2_lv00.webp", "res://art/ing31_m2_lv01.webp", "res://art/ing31_m2_lv02.webp", "res://art/ing31_m2_lv03.webp", "res://art/ing31_m2_lv04.webp", "res://art/ing31_m2_lv05.webp", "res://art/ing31_m2_lv06.webp", "res://art/ing31_m2_lv07.webp", "res://art/ing31_m2_lv08.webp", "res://art/ing31_m2_lv09.webp", "res://art/ing31_m2_lv10.webp", "res://art/ing31_m2_lv11.webp", "res://art/ing31_m2_lv12.webp", "res://art/ing31_m2_lv13.webp", "res://art/ing31_m2_lv14.webp", "res://art/ing31_m2_lv15.webp", "res://art/ing31_m2_lv16.webp", "res://art/ing31_m2_lv17.webp", "res://art/ing31_m2_lv18.webp", "res://art/ing31_m2_lv19.webp", "res://art/ing31_m2_lv20.webp", "res://art/ing31_m2_lv21.webp", "res://art/ing31_m2_lv22.webp", "res://art/ing31_m2_lv23.webp", "res://art/ing31_m2_lv24.webp", "res://art/ing31_m2_lv25.webp", "res://art/ing31_m2_lv26.webp", "res://art/ing31_m2_lv27.webp", "res://art/ing31_m2_lv28.webp", "res://art/ing31_m2_lv29.webp", "res://art/ing31_m2_lv30.webp"],
-	["res://art/ing31_m3_lv00.webp", "res://art/ing31_m3_lv01.webp", "res://art/ing31_m3_lv02.webp", "res://art/ing31_m3_lv03.webp", "res://art/ing31_m3_lv04.webp", "res://art/ing31_m3_lv05.webp", "res://art/ing31_m3_lv06.webp", "res://art/ing31_m3_lv07.webp", "res://art/ing31_m3_lv08.webp", "res://art/ing31_m3_lv09.webp", "res://art/ing31_m3_lv10.webp", "res://art/ing31_m3_lv11.webp", "res://art/ing31_m3_lv12.webp", "res://art/ing31_m3_lv13.webp", "res://art/ing31_m3_lv14.webp", "res://art/ing31_m3_lv15.webp", "res://art/ing31_m3_lv16.webp", "res://art/ing31_m3_lv17.webp", "res://art/ing31_m3_lv18.webp", "res://art/ing31_m3_lv19.webp", "res://art/ing31_m3_lv20.webp", "res://art/ing31_m3_lv21.webp", "res://art/ing31_m3_lv22.webp", "res://art/ing31_m3_lv23.webp", "res://art/ing31_m3_lv24.webp", "res://art/ing31_m3_lv25.webp", "res://art/ing31_m3_lv26.webp", "res://art/ing31_m3_lv27.webp", "res://art/ing31_m3_lv28.webp", "res://art/ing31_m3_lv29.webp", "res://art/ing31_m3_lv30.webp"],
-	["res://art/ing31_m4_lv00.webp", "res://art/ing31_m4_lv01.webp", "res://art/ing31_m4_lv02.webp", "res://art/ing31_m4_lv03.webp", "res://art/ing31_m4_lv04.webp", "res://art/ing31_m4_lv05.webp", "res://art/ing31_m4_lv06.webp", "res://art/ing31_m4_lv07.webp", "res://art/ing31_m4_lv08.webp", "res://art/ing31_m4_lv09.webp", "res://art/ing31_m4_lv10.webp", "res://art/ing31_m4_lv11.webp", "res://art/ing31_m4_lv12.webp", "res://art/ing31_m4_lv13.webp", "res://art/ing31_m4_lv14.webp", "res://art/ing31_m4_lv15.webp", "res://art/ing31_m4_lv16.webp", "res://art/ing31_m4_lv17.webp", "res://art/ing31_m4_lv18.webp", "res://art/ing31_m4_lv19.webp", "res://art/ing31_m4_lv20.webp", "res://art/ing31_m4_lv21.webp", "res://art/ing31_m4_lv22.webp", "res://art/ing31_m4_lv23.webp", "res://art/ing31_m4_lv24.webp", "res://art/ing31_m4_lv25.webp", "res://art/ing31_m4_lv26.webp", "res://art/ing31_m4_lv27.webp", "res://art/ing31_m4_lv28.webp", "res://art/ing31_m4_lv29.webp", "res://art/ing31_m4_lv30.webp"],
+	["res://art/fam2_lv00.webp", "res://art/fam2_lv01.webp", "res://art/fam2_lv02.webp", "res://art/fam2_lv03.webp", "res://art/fam2_lv04.webp", "res://art/fam2_lv05.webp", "res://art/fam2_lv06.webp", "res://art/fam2_lv07.webp", "res://art/fam2_lv08.webp", "res://art/fam2_lv09.webp", "res://art/fam2_lv10.webp", "res://art/fam2_lv11.webp", "res://art/fam2_lv12.webp", "res://art/fam2_lv13.webp", "res://art/fam2_lv14.webp", "res://art/fam2_lv15.webp", "res://art/fam2_lv16.webp", "res://art/fam2_lv17.webp", "res://art/fam2_lv18.webp", "res://art/fam2_lv19.webp", "res://art/fam2_lv20.webp", "res://art/fam2_lv21.webp", "res://art/fam2_lv22.webp", "res://art/fam2_lv23.webp", "res://art/fam2_lv24.webp", "res://art/fam2_lv25.webp", "res://art/fam2_lv26.webp", "res://art/fam2_lv27.webp", "res://art/fam2_lv28.webp", "res://art/fam2_lv29.webp", "res://art/fam2_lv30.webp"],
+	["res://art/fam3_lv00.webp", "res://art/fam3_lv01.webp", "res://art/fam3_lv02.webp", "res://art/fam3_lv03.webp", "res://art/fam3_lv04.webp", "res://art/fam3_lv05.webp", "res://art/fam3_lv06.webp", "res://art/fam3_lv07.webp", "res://art/fam3_lv08.webp", "res://art/fam3_lv09.webp", "res://art/fam3_lv10.webp", "res://art/fam3_lv11.webp", "res://art/fam3_lv12.webp", "res://art/fam3_lv13.webp", "res://art/fam3_lv14.webp", "res://art/fam3_lv15.webp", "res://art/fam3_lv16.webp", "res://art/fam3_lv17.webp", "res://art/fam3_lv18.webp", "res://art/fam3_lv19.webp", "res://art/fam3_lv20.webp", "res://art/fam3_lv21.webp", "res://art/fam3_lv22.webp", "res://art/fam3_lv23.webp", "res://art/fam3_lv24.webp", "res://art/fam3_lv25.webp", "res://art/fam3_lv26.webp", "res://art/fam3_lv27.webp", "res://art/fam3_lv28.webp", "res://art/fam3_lv29.webp", "res://art/fam3_lv30.webp"],
+	["res://art/fam4_lv00.webp", "res://art/fam4_lv01.webp", "res://art/fam4_lv02.webp", "res://art/fam4_lv03.webp", "res://art/fam4_lv04.webp", "res://art/fam4_lv05.webp", "res://art/fam4_lv06.webp", "res://art/fam4_lv07.webp", "res://art/fam4_lv08.webp", "res://art/fam4_lv09.webp", "res://art/fam4_lv10.webp", "res://art/fam4_lv11.webp", "res://art/fam4_lv12.webp", "res://art/fam4_lv13.webp", "res://art/fam4_lv14.webp", "res://art/fam4_lv15.webp", "res://art/fam4_lv16.webp", "res://art/fam4_lv17.webp", "res://art/fam4_lv18.webp", "res://art/fam4_lv19.webp", "res://art/fam4_lv20.webp", "res://art/fam4_lv21.webp", "res://art/fam4_lv22.webp", "res://art/fam4_lv23.webp", "res://art/fam4_lv24.webp", "res://art/fam4_lv25.webp", "res://art/fam4_lv26.webp", "res://art/fam4_lv27.webp", "res://art/fam4_lv28.webp", "res://art/fam4_lv29.webp", "res://art/fam4_lv30.webp"],
 ]
 const LEVEL_NAMES: Array = ["粗料原条", "切方正坯", "八棱晶柱", "束腰飞边", "鎏金方牌", "方孔通宝", "素面元宝", "鎏金法铃", "玲珑金葫", "如意金杖", "八卦手镜", "天子宝剑", "菱纹宝匣", "仙鹤衔芝", "海棠宝花", "兽首衔环", "金蟾献宝", "三足宝鼎", "瑞兽貔貅", "四扉宝尊", "摇钱宝树", "玲珑宝塔", "丹凤朝阳", "雷纹方鼎", "浑天星仪", "玄武镇海", "莲座宝盏", "九龙宝座", "蟠龙戏珠", "金帆宝船", "混元镇国天玺"]
-const MAT_PREFIX: Array = ["铜·", "银·", "金·", "赤·", "翠·"]
+const FAMILY_LEVEL_NAMES: Array = [
+	["铁剑粗胚", "环首开山刀", "青铜柳叶剑", "八面精钢剑", "错金云纹剑", "青锋碧玉剑", "龙吞唐横刀", "双环重砍刀", "七星镇岳剑", "寒霜玄冰刀", "赤焰偃月刃", "凤鸣金翼斧", "雷神震岳锤", "玄铁镇山重剑", "龙泉玉柄剑", "盘龙赤金枪", "鎏金竹节锏", "混天金画戟", "冰魄琉璃剑", "烈焰赤金刀", "龙渊太阿剑", "九环天龙刀", "紫宸降魔杵", "方天紫金戟", "倚天青釭剑", "屠龙烈阳刀", "诛仙四象剑", "虎魄吞天斧", "轩辕夏禹剑", "九天应龙剑", "天帝混元神锋"],
+	["粗料原条", "切方正坯", "八棱晶柱", "束腰飞边", "鎏金方牌", "方孔通宝", "素面元宝", "鎏金法铃", "玲珑金葫", "如意金杖", "八卦手镜", "天子宝剑", "菱纹宝匣", "仙鹤衔芝", "海棠宝花", "兽首衔环", "金蟾献宝", "三足宝鼎", "瑞兽貔貅", "四扉宝尊", "摇钱宝树", "玲珑宝塔", "丹凤朝阳", "雷纹方鼎", "浑天星仪", "玄武镇海", "莲座宝盏", "九龙宝座", "蟠龙戏珠", "金帆宝船", "混元镇国天玺"],
+	["符纹玉坯", "朱砂符卷", "五帝通宝", "清心铜铃", "云纹玉磬", "紫金葫芦", "宝莲灯", "乾坤圈", "翡翠灵芝", "太极八卦盘", "琉璃宫灯", "白玉如意", "紫金金刚杵", "山河折扇", "九转金丹炉", "雷纹法印", "九品金莲", "华盖宝伞", "须弥法螺", "甘露宝瓶", "鎏金转经轮", "三清金道冠", "五彩补天石", "千机天机匣", "九龙紫金葫", "昊天玲珑塔", "金蛟双剪", "混天九霄铃", "河图洛书版", "混元金斗", "混元无极道印"],
+	["瑞兽金胚", "小锦鲤", "三足金蟾", "招财猫", "白玉兔", "吉象如意", "灵鹤延年", "福鹿衔芝", "金福猪", "镇宅石狮", "三足金乌", "金蟾献珠", "白泽幼崽", "灵猴献桃", "碧羽鸾鸟", "朝天瑞犼", "九尾灵狐", "踏云貔貅", "碧玉麒麟", "火凤朝阳", "东方青龙", "西方白虎", "南方朱雀", "北方玄武", "瑞兽白泽", "孔雀明王", "金翅大鹏", "穷奇", "应龙", "五爪金龙", "太初祖龙"],
+	["石斧铜柄", "青铜短戈", "青铜钺", "青铜爵", "青铜宝舟", "青铜方斝", "虎符", "青铜高足杯", "青铜编钟", "青铜鸡首壶", "青铜龙虎尊", "错金犀尊", "四羊方尊", "鸮卣", "蟠龙铜盘", "扶桑神树", "纵目铜面具", "青铜大鼎", "莲鹤方壶", "青铜冰鉴", "兽首衔环铺首", "青铜雁鱼灯", "青铜方罍", "错金博山炉", "人面纹方鼎", "错金铜神兽", "天鸡尊", "司母戊大方鼎", "铜奔马", "太阳神鸟金盘", "九鼎归一"],
+]
 const STAGE_MIN_LV := [0, 6, 11, 16, 21, 26]
 const STAGE_NAMES := ["粗坯开炉", "百炼成珍", "灵宝生辉", "匠心传世", "瑞兽祥器", "镇国神工"]
 
@@ -33,68 +40,68 @@ static func _stage_for_level(lv: int) -> int:
 	return 0
 
 static func _ingot_label(t_idx: int, lv: int) -> String:
-	return String(MAT_PREFIX[clampi(t_idx, 0, 4)]) + String(LEVEL_NAMES[clampi(lv, 0, 30)])
+	return String(FAMILY_LEVEL_NAMES[clampi(t_idx, 0, 4)][clampi(lv, 0, 30)])
 
-# INGOT_LAYOUT_BEGIN（离线生成：155 项 Vector4(box_w, box_h, pv_x, pv_y)，无底座纯本体可见底落 y=468、主体中心 x=632）
+# INGOT_LAYOUT_BEGIN（离线按真实像素主体框生成：155 项 Vector4(box_w, box_h, pv_x, pv_y)，可见底落 y=INGOT_GROUND_Y、中心 x=INGOT_CX）
 const INGOT_LAYOUT := [
-	Vector4(139.17, 113.99, 69.75, 112.99), Vector4(131.12, 117.39, 65.56, 116.14), Vector4(135.13, 120.97, 67.40, 119.69), Vector4(122.19, 123.96, 61.10, 122.78), Vector4(128.16, 127.24, 63.93, 126.02),
-	Vector4(128.93, 130.49, 64.47, 129.24), Vector4(178.91, 133.76, 89.24, 132.48), Vector4(78.89, 136.35, 39.44, 135.05), Vector4(72.77, 138.92, 36.38, 137.93), Vector4(141.14, 142.84, 70.57, 141.48),
-	Vector4(128.27, 146.80, 64.14, 145.40), Vector4(150.06, 149.34, 75.57, 148.27), Vector4(163.22, 153.51, 81.61, 151.95), Vector4(81.32, 158.12, 40.66, 154.73), Vector4(166.30, 159.97, 83.15, 158.38),
-	Vector4(219.61, 164.18, 109.80, 162.09), Vector4(187.79, 166.78, 93.90, 164.99), Vector4(155.92, 169.22, 77.96, 167.61), Vector4(160.91, 173.74, 80.66, 172.08), Vector4(123.31, 173.21, 61.66, 172.80),
-	Vector4(168.72, 179.85, 84.36, 177.28), Vector4(81.38, 181.80, 40.69, 180.07), Vector4(182.40, 185.04, 91.86, 184.16), Vector4(169.62, 186.49, 84.81, 186.49), Vector4(125.10, 192.47, 62.55, 190.63),
-	Vector4(199.60, 196.75, 99.56, 193.90), Vector4(200.45, 199.02, 100.22, 197.11), Vector4(144.33, 202.74, 72.17, 200.81), Vector4(175.79, 204.52, 87.90, 203.06), Vector4(196.41, 207.27, 97.96, 205.79),
-	Vector4(196.89, 212.04, 98.45, 210.02), Vector4(123.14, 114.35, 61.57, 113.17), Vector4(131.12, 117.07, 65.56, 116.14), Vector4(124.63, 120.77, 62.32, 119.59), Vector4(115.11, 123.96, 57.55, 122.78),
+	Vector4(160.90, 139.06, 80.45, 137.53), Vector4(292.88, 109.48, 146.79, 107.39), Vector4(143.69, 143.00, 71.67, 140.95), Vector4(152.96, 145.31, 76.66, 144.22), Vector4(157.67, 147.16, 78.84, 146.03),
+	Vector4(158.35, 149.68, 79.37, 148.55), Vector4(157.82, 152.18, 79.10, 151.05), Vector4(162.96, 154.81, 81.48, 153.65), Vector4(164.42, 155.81, 82.41, 154.63), Vector4(168.43, 160.01, 84.22, 158.81),
+	Vector4(170.75, 161.81, 85.17, 160.59), Vector4(168.28, 162.27, 84.14, 161.07), Vector4(172.26, 164.47, 86.34, 162.42), Vector4(173.22, 168.68, 86.40, 166.62), Vector4(177.26, 168.40, 89.05, 167.13),
+	Vector4(178.18, 171.39, 89.09, 170.12), Vector4(186.08, 173.23, 93.26, 171.91), Vector4(185.99, 176.25, 93.44, 174.92), Vector4(186.38, 178.84, 93.19, 176.18), Vector4(189.63, 181.05, 95.04, 179.69),
+	Vector4(192.41, 182.33, 96.43, 180.96), Vector4(195.71, 184.99, 97.62, 183.60), Vector4(190.18, 186.56, 95.09, 184.74), Vector4(199.30, 189.34, 100.13, 187.91), Vector4(201.60, 191.52, 101.04, 189.60),
+	Vector4(204.42, 193.71, 101.97, 192.25), Vector4(201.04, 197.21, 100.76, 193.86), Vector4(209.57, 197.09, 105.03, 195.60), Vector4(210.79, 202.76, 105.39, 198.24), Vector4(213.63, 202.95, 106.82, 201.43),
+	Vector4(213.74, 205.09, 106.62, 202.54), Vector4(123.14, 114.35, 61.57, 113.17), Vector4(131.12, 117.07, 65.56, 116.14), Vector4(124.63, 120.77, 62.32, 119.59), Vector4(115.11, 123.96, 57.55, 122.78),
 	Vector4(130.39, 127.28, 65.19, 126.04), Vector4(132.74, 130.53, 66.37, 129.26), Vector4(182.46, 133.81, 91.45, 132.50), Vector4(90.35, 135.04, 45.18, 134.72), Vector4(77.30, 139.93, 38.48, 138.60),
 	Vector4(141.14, 142.15, 70.40, 140.80), Vector4(128.62, 146.80, 64.31, 145.40), Vector4(154.17, 149.77, 77.45, 148.67), Vector4(172.12, 153.68, 86.06, 152.04), Vector4(68.86, 158.90, 34.43, 157.00),
 	Vector4(159.46, 159.84, 79.54, 158.32), Vector4(190.91, 163.64, 95.45, 161.82), Vector4(176.66, 166.99, 88.33, 164.88), Vector4(163.57, 169.63, 81.79, 168.02), Vector4(167.95, 173.31, 83.97, 170.84),
 	Vector4(124.20, 174.46, 62.10, 174.05), Vector4(180.29, 180.29, 89.93, 178.15), Vector4(90.04, 184.47, 45.02, 182.71), Vector4(185.96, 186.85, 92.98, 184.62), Vector4(164.24, 186.94, 82.34, 186.49),
 	Vector4(148.93, 192.47, 74.47, 190.63), Vector4(197.66, 198.13, 99.30, 195.30), Vector4(204.45, 199.09, 102.22, 197.15), Vector4(133.23, 201.28, 66.61, 199.84), Vector4(167.76, 203.05, 83.88, 202.57),
-	Vector4(204.31, 206.77, 100.92, 205.78), Vector4(180.37, 211.01, 89.93, 211.01), Vector4(131.03, 114.50, 65.52, 113.25), Vector4(129.37, 117.66, 64.68, 116.43), Vector4(120.41, 120.12, 60.63, 118.97),
-	Vector4(104.48, 123.96, 52.09, 122.78), Vector4(129.74, 126.96, 64.87, 126.04), Vector4(137.49, 130.62, 68.75, 129.31), Vector4(163.03, 133.92, 81.71, 132.75), Vector4(87.33, 136.35, 43.66, 135.37),
-	Vector4(85.21, 139.26, 42.61, 138.26), Vector4(150.86, 144.03, 75.07, 142.24), Vector4(131.13, 146.09, 65.57, 145.04), Vector4(146.85, 148.97, 73.78, 147.91), Vector4(161.14, 153.09, 80.57, 151.55),
-	Vector4(106.66, 157.73, 53.33, 154.35), Vector4(166.30, 159.97, 83.15, 158.38), Vector4(189.83, 163.16, 94.92, 161.81), Vector4(183.76, 167.14, 91.88, 164.95), Vector4(159.13, 169.63, 79.36, 168.02),
-	Vector4(172.90, 173.31, 86.45, 171.25), Vector4(139.41, 175.30, 69.70, 174.05), Vector4(178.98, 178.98, 90.56, 176.85), Vector4(93.76, 184.02, 46.88, 182.71), Vector4(185.49, 185.49, 92.97, 184.17),
-	Vector4(178.43, 188.29, 89.21, 186.94), Vector4(150.30, 194.83, 75.38, 191.58), Vector4(192.46, 194.78, 96.23, 192.93), Vector4(202.43, 200.02, 101.21, 198.09), Vector4(140.35, 199.83, 70.18, 199.35),
-	Vector4(151.44, 204.52, 75.97, 202.57), Vector4(211.86, 208.33, 105.68, 206.31), Vector4(161.55, 212.04, 80.78, 210.52), Vector4(123.46, 114.35, 61.73, 113.18), Vector4(130.42, 117.68, 65.21, 116.44),
-	Vector4(117.83, 120.70, 58.91, 119.55), Vector4(113.98, 123.07, 56.99, 122.19), Vector4(130.06, 127.59, 65.03, 126.04), Vector4(127.69, 130.49, 63.84, 129.24), Vector4(195.40, 134.46, 97.70, 133.06),
-	Vector4(80.19, 136.35, 40.09, 135.37), Vector4(76.11, 139.59, 37.89, 138.26), Vector4(148.96, 142.57, 73.95, 141.51), Vector4(129.81, 145.38, 64.90, 144.00), Vector4(147.20, 148.62, 73.78, 147.55),
-	Vector4(154.44, 152.97, 77.22, 151.87), Vector4(79.62, 157.73, 39.81, 154.73), Vector4(177.51, 160.18, 88.75, 158.49), Vector4(232.53, 163.32, 116.26, 161.66), Vector4(192.00, 166.86, 96.00, 165.03),
-	Vector4(159.13, 169.63, 79.36, 168.02), Vector4(166.29, 173.74, 82.94, 171.67), Vector4(134.77, 173.63, 67.59, 172.80), Vector4(172.58, 179.42, 86.29, 177.28), Vector4(83.92, 183.57, 41.96, 181.82),
-	Vector4(179.32, 184.60, 89.66, 183.28), Vector4(173.97, 187.84, 86.99, 187.39), Vector4(154.51, 192.00, 77.26, 190.17), Vector4(195.75, 196.68, 97.64, 193.87), Vector4(205.99, 199.12, 102.75, 197.16),
-	Vector4(151.30, 199.83, 75.65, 199.83), Vector4(160.21, 204.52, 80.10, 203.06), Vector4(203.31, 209.28, 101.65, 207.29), Vector4(163.46, 212.55, 81.73, 210.53), Vector4(117.89, 114.25, 58.95, 113.12),
-	Vector4(120.66, 117.50, 60.33, 116.35), Vector4(119.26, 120.99, 59.63, 119.84), Vector4(121.89, 123.66, 61.09, 122.48), Vector4(133.04, 127.33, 66.52, 126.07), Vector4(125.21, 130.17, 62.61, 128.93),
-	Vector4(207.16, 134.65, 103.58, 133.17), Vector4(83.55, 136.02, 41.78, 135.05), Vector4(68.80, 138.92, 34.57, 138.26), Vector4(151.24, 143.68, 75.44, 142.24), Vector4(119.94, 146.44, 59.97, 145.05),
-	Vector4(153.03, 149.75, 76.88, 148.66), Vector4(157.13, 153.02, 78.38, 151.52), Vector4(92.16, 157.35, 46.08, 155.10), Vector4(164.64, 159.94, 82.32, 158.37), Vector4(211.99, 163.53, 106.25, 161.51),
-	Vector4(184.26, 166.71, 92.35, 164.95), Vector4(160.76, 169.22, 80.18, 167.61), Vector4(166.34, 171.23, 83.37, 170.01), Vector4(150.06, 173.63, 75.03, 173.21), Vector4(178.12, 178.12, 89.06, 177.27),
-	Vector4(82.57, 184.47, 41.29, 182.71), Vector4(178.43, 185.49, 89.21, 183.72), Vector4(169.05, 187.84, 84.08, 186.49), Vector4(165.43, 192.47, 82.94, 190.63), Vector4(197.65, 196.71, 98.59, 193.88),
-	Vector4(213.50, 199.27, 106.75, 197.23), Vector4(139.65, 202.25, 69.83, 200.33), Vector4(156.42, 204.03, 77.97, 203.06), Vector4(206.29, 208.27, 103.14, 206.29), Vector4(185.68, 213.07, 92.84, 213.07),
+	Vector4(204.31, 206.77, 100.92, 205.78), Vector4(180.37, 211.01, 89.93, 211.01), Vector4(127.11, 138.31, 63.55, 136.99), Vector4(161.16, 140.44, 80.39, 139.28), Vector4(139.93, 142.99, 70.13, 141.97),
+	Vector4(137.91, 145.17, 68.78, 143.78), Vector4(137.93, 145.92, 68.79, 144.88), Vector4(145.96, 149.15, 72.98, 147.73), Vector4(163.60, 151.53, 81.80, 150.36), Vector4(158.88, 153.96, 79.44, 152.45),
+	Vector4(154.92, 156.04, 77.65, 154.55), Vector4(157.08, 157.83, 78.73, 156.70), Vector4(125.79, 159.61, 62.90, 158.47), Vector4(165.78, 162.62, 83.09, 161.05), Vector4(160.42, 164.74, 80.21, 163.17),
+	Vector4(168.14, 167.34, 84.07, 165.73), Vector4(166.66, 166.66, 83.53, 166.26), Vector4(160.33, 169.62, 79.96, 169.21), Vector4(173.44, 173.44, 86.72, 171.79), Vector4(171.85, 174.76, 86.13, 173.51),
+	Vector4(183.12, 179.63, 91.56, 176.14), Vector4(159.98, 178.23, 79.99, 177.38), Vector4(165.66, 182.14, 83.05, 180.40), Vector4(179.92, 184.76, 89.96, 183.00), Vector4(174.50, 186.49, 87.25, 184.71),
+	Vector4(187.30, 187.75, 93.87, 186.41), Vector4(185.39, 189.91, 92.92, 188.10), Vector4(133.92, 193.95, 66.96, 192.10), Vector4(200.04, 195.28, 100.02, 193.37), Vector4(146.95, 195.93, 73.24, 194.53),
+	Vector4(195.73, 199.53, 97.63, 197.63), Vector4(206.21, 201.79, 103.35, 199.83), Vector4(198.55, 203.39, 99.52, 202.42), Vector4(136.99, 138.64, 68.50, 137.32), Vector4(148.00, 140.60, 73.82, 139.54),
+	Vector4(160.09, 142.93, 80.04, 141.41), Vector4(134.14, 144.46, 67.07, 143.43), Vector4(116.19, 146.98, 60.89, 145.58), Vector4(159.59, 149.33, 79.79, 147.81), Vector4(140.89, 150.96, 70.45, 149.88),
+	Vector4(103.17, 153.12, 51.59, 152.03), Vector4(154.55, 156.04, 77.28, 154.55), Vector4(144.01, 156.69, 72.00, 155.57), Vector4(153.92, 159.23, 77.15, 158.85), Vector4(162.17, 162.17, 81.08, 160.63),
+	Vector4(164.74, 164.74, 82.57, 163.17), Vector4(147.63, 164.91, 74.01, 164.52), Vector4(166.67, 167.87, 83.33, 166.27), Vector4(152.54, 170.85, 76.47, 169.63), Vector4(174.28, 173.45, 87.14, 171.79),
+	Vector4(174.78, 176.04, 87.39, 173.94), Vector4(173.14, 176.50, 86.36, 175.24), Vector4(179.10, 179.96, 89.55, 178.25), Vector4(173.96, 179.52, 86.77, 179.09), Vector4(185.66, 184.34, 92.83, 182.13),
+	Vector4(185.58, 185.58, 93.01, 184.26), Vector4(185.52, 188.66, 92.98, 186.86), Vector4(185.85, 189.00, 93.37, 187.65), Vector4(179.25, 192.54, 89.85, 190.71), Vector4(193.31, 193.31, 96.88, 192.39),
+	Vector4(195.94, 196.88, 97.97, 195.01), Vector4(199.06, 199.53, 99.53, 197.16), Vector4(198.83, 201.71, 99.17, 199.79), Vector4(201.93, 202.90, 102.17, 200.97), Vector4(135.67, 137.97, 67.67, 136.66),
+	Vector4(139.80, 140.14, 69.90, 139.13), Vector4(139.93, 142.30, 69.79, 141.28), Vector4(146.23, 145.19, 73.11, 143.79), Vector4(141.73, 146.98, 70.87, 145.58), Vector4(146.67, 148.79, 73.33, 147.73),
+	Vector4(197.15, 152.09, 98.81, 150.68), Vector4(153.86, 153.13, 76.93, 152.03), Vector4(118.60, 155.66, 59.30, 154.55), Vector4(158.99, 158.23, 79.68, 157.09), Vector4(160.78, 160.01, 80.58, 158.86),
+	Vector4(165.78, 162.23, 82.69, 161.05), Vector4(164.74, 164.74, 82.57, 163.17), Vector4(156.60, 166.51, 78.30, 164.92), Vector4(169.50, 168.69, 84.95, 167.08), Vector4(169.22, 170.43, 84.61, 168.81),
+	Vector4(190.04, 173.75, 95.25, 171.94), Vector4(172.68, 175.19, 86.34, 173.52), Vector4(165.09, 177.79, 82.33, 176.09), Vector4(179.53, 179.53, 89.98, 177.82), Vector4(191.43, 181.86, 95.71, 180.03),
+	Vector4(163.89, 182.10, 81.73, 181.67), Vector4(186.94, 186.05, 93.47, 184.71), Vector4(173.86, 188.20, 86.93, 186.86), Vector4(184.95, 189.00, 92.70, 188.10), Vector4(193.95, 192.57, 96.74, 190.72),
+	Vector4(193.79, 195.18, 97.13, 193.33), Vector4(200.77, 196.95, 100.39, 195.03), Vector4(199.53, 199.53, 99.77, 197.63), Vector4(212.00, 201.90, 105.75, 199.89), Vector4(203.40, 203.88, 101.70, 201.94),
 ]
 # INGOT_LAYOUT_END
 
-# INGOT_BODY_W_BEGIN（离线生成：155 项每件立绘主体可见宽度 px，用于贴合投影）
+# INGOT_BODY_W_BEGIN（离线按真实像素主体框生成：155 项主体可见宽度 px，贴合投影用）
 const INGOT_BODY_W := [
-	137.51, 129.25, 132.88, 119.83, 126.02, 126.45, 175.93, 76.29, 70.12, 138.42,
-	125.48, 146.13, 160.12, 78.31, 163.14, 215.42, 184.21, 153.51, 158.02, 120.01,
-	165.29, 77.91, 180.20, 166.06, 121.44, 196.28, 196.63, 140.47, 171.90, 191.97,
-	192.85, 120.80, 129.87, 122.26, 112.75, 127.90, 130.21, 179.42, 87.78, 74.96,
+	157.84, 288.00, 141.29, 149.68, 154.67, 155.72, 155.19, 160.63, 161.68, 166.03,
+	167.90, 165.08, 169.39, 170.33, 174.73, 173.94, 182.98, 181.57, 182.83, 186.47,
+	188.29, 193.38, 186.56, 195.51, 197.28, 201.01, 196.73, 206.07, 206.77, 209.57,
+	210.18, 120.80, 129.87, 122.26, 112.75, 127.90, 130.21, 179.42, 87.78, 74.96,
 	138.09, 125.83, 150.50, 168.84, 65.83, 156.80, 187.27, 173.29, 160.34, 165.47,
 	120.05, 177.29, 86.53, 183.29, 161.12, 144.35, 194.83, 200.55, 129.39, 163.89,
-	197.91, 175.85, 128.53, 126.90, 118.97, 102.42, 127.89, 134.87, 161.09, 84.73,
-	82.56, 148.70, 128.35, 143.30, 158.84, 103.65, 163.14, 186.21, 180.26, 156.30,
-	169.60, 136.07, 175.15, 90.26, 183.28, 174.84, 144.27, 189.68, 198.57, 136.55,
-	148.03, 208.33, 157.51, 121.11, 127.93, 115.53, 111.64, 127.59, 125.20, 191.68,
-	77.59, 73.12, 147.18, 127.04, 144.02, 151.50, 76.61, 174.13, 228.10, 188.34,
-	156.30, 163.40, 131.05, 169.17, 80.42, 175.81, 170.39, 150.86, 192.47, 202.56,
-	147.49, 156.31, 199.32, 159.42, 115.65, 118.36, 116.96, 119.83, 130.50, 122.73,
-	205.18, 80.96, 66.48, 148.72, 117.15, 149.39, 154.52, 89.16, 161.50, 208.45,
-	181.19, 157.94, 163.48, 146.76, 175.58, 79.06, 174.89, 165.47, 159.47, 194.35,
-	209.43, 135.80, 153.02, 202.32, 181.62,
+	197.91, 175.85, 124.47, 158.47, 137.54, 135.49, 135.50, 143.12, 160.49, 155.85,
+	152.32, 154.45, 122.75, 163.02, 158.07, 166.54, 165.47, 157.50, 170.96, 168.94,
+	179.63, 156.59, 162.62, 175.52, 170.94, 184.17, 182.23, 130.22, 196.23, 143.68,
+	192.41, 202.78, 195.16, 134.35, 145.53, 157.04, 132.08, 107.79, 156.55, 138.02,
+	100.26, 151.58, 141.02, 151.27, 159.08, 161.99, 144.89, 164.27, 149.69, 170.96,
+	172.27, 170.20, 176.53, 170.97, 183.89, 183.38, 182.37, 183.15, 176.04, 191.01,
+	192.19, 196.21, 195.47, 197.58, 133.37, 137.13, 137.56, 143.44, 139.63, 143.83,
+	194.80, 151.67, 115.63, 156.34, 158.10, 163.02, 161.99, 153.43, 168.29, 165.97,
+	186.88, 169.35, 162.12, 177.39, 188.69, 159.99, 183.38, 170.28, 181.80, 190.72,
+	190.54, 197.90, 195.73, 210.49, 199.51,
 ]
 # INGOT_BODY_W_END
 
 const HAMMER_SKIN_ART := ["res://art/hammer_v4.png", "res://art/hammer_skin_1.webp", "res://art/hammer_skin_2.webp", "res://art/hammer_skin_3.webp", "res://art/hammer_skin_4.webp", "res://art/hammer_skin_5.webp"]
 const HAMMER_SKIN_NAMES := ["原配·工匠雕花锤", "赤铜百炼锤", "寒霜白银锤", "鎏金宝石战锤", "赤玉龙晶锤", "混元九天龙皇锤"]
-const HAMMER_SKIN_REQ := [0, 8, 12, 20, 35, 65]  # 典藏锤纯外观门槛（前 10 分钟实测点亮曲线校准：首把 8 件必达）
+const HAMMER_SKIN_REQ := [0, 35, 60, 95, 125, 145]  # 典藏锤纯外观门槛（V6 连续点亮曲线模拟标定）
 const HAMMER_SKIN_TAGS := ["原配", "精良 · 铜韵", "稀有 · 寒霜", "史诗 · 鎏金", "传说 · 赤玉", "神话 · 九龙"]
 const HAMMER_SKIN_DESC := ["金铺老师傅起家的老伙计", "百炼赤铜缠铜丝，温厚红韵", "冰蓝寒晶镶银骨，霜花凝光", "纯金重锤嵌双宝，帝王贵气", "赤玉龙晶为锤心，凤羽金辉", "金龙盘翠聚星核，万锤之尊"]
 const FRZ_TICK_AT := [1.5, 1.25, 1.02, 0.80, 0.60, 0.42, 0.25]
@@ -270,11 +277,11 @@ void fragment() {
 
 # 5 档胚料专属视觉主题色（火花 / 名称 / 徽章 / 台面环色，克制点缀不糊屏）
 const TIER_FX := [
-	{"star": Color(1.0, 0.60, 0.16), "star2": Color(1.0, 0.86, 0.36), "label": Color(0.66, 0.30, 0.05), "name": Color(0.50, 0.25, 0.12), "ring": Color(0.88, 0.52, 0.22)},
-	{"star": Color(0.24, 0.56, 1.0), "star2": Color(0.72, 0.88, 1.0), "label": Color(0.14, 0.34, 0.66), "name": Color(0.18, 0.33, 0.50), "ring": Color(0.50, 0.68, 0.92)},
+	{"star": Color(0.32, 0.66, 1.0), "star2": Color(0.80, 0.92, 1.0), "label": Color(0.14, 0.36, 0.70), "name": Color(0.15, 0.32, 0.58), "ring": Color(0.46, 0.70, 0.98)},
 	{"star": Color(1.0, 0.72, 0.06), "star2": Color(1.0, 0.92, 0.48), "label": Color(0.78, 0.48, 0.04), "name": Color(0.62, 0.39, 0.05), "ring": Color(0.92, 0.70, 0.22)},
-	{"star": Color(0.96, 0.20, 0.20), "star2": Color(1.0, 0.56, 0.10), "label": Color(0.78, 0.16, 0.16), "name": Color(0.66, 0.17, 0.17), "ring": Color(0.88, 0.36, 0.28)},
+	{"star": Color(0.62, 0.34, 1.0), "star2": Color(1.0, 0.80, 0.36), "label": Color(0.44, 0.18, 0.72), "name": Color(0.42, 0.18, 0.62), "ring": Color(0.66, 0.44, 0.94)},
 	{"star": Color(0.06, 0.76, 0.42), "star2": Color(0.46, 0.96, 0.66), "label": Color(0.05, 0.56, 0.32), "name": Color(0.07, 0.45, 0.28), "ring": Color(0.26, 0.76, 0.48)},
+	{"star": Color(1.0, 0.56, 0.16), "star2": Color(1.0, 0.82, 0.34), "label": Color(0.66, 0.28, 0.04), "name": Color(0.52, 0.26, 0.10), "ring": Color(0.86, 0.50, 0.20)},
 ]
 
 const INK := Color(0.18, 0.16, 0.20)
@@ -301,8 +308,8 @@ const RECT_AUTO_SWITCH := Rect2(1018, 560, 186, 38)
 const RECT_AUTO_TARGET := Rect2(1018, 602, 186, 36)
 
 
-const TREASURE_SHORT_PERKS := ["赏钱+6%·自动", "铜渣回收+6%", "大暴+2.5%", "小成·赏+8%", "碎率-8%", "赏钱+20%", "狂暴9格·抗疲", "大通关神器"]
-const CRAFT_ORDER := ["start", "value", "fatigue", "salvage", "frz_ext"]
+const TREASURE_SHORT_PERKS := ["赏钱+6%·自动", "铜渣回收+6%", "大暴+2.5%", "小成·赏+8%", "碎率-8%", "赏钱+20%", "狂暴9格·抗热", "大暴3%·通关"]
+const CRAFT_ORDER := ["value", "fatigue", "frz_ext"]
 
 # 顶部按钮
 const RECT_TUJIAN := Rect2(830, 22, 88, 42)
@@ -328,7 +335,7 @@ const HELP_REPLAY_TUT_R := Rect2(292, 558, 210, 44)
 const HELP_RESTART_GLOBAL_R := Rect2(774, 558, 216, 44)
 const TUT_PANEL_R := Rect2(286, 600, 708, 74)  # 引导提示卡与日常提示牌左上角对齐（y=600，避免位置跳动，引导时下方胶囊隐藏）
 
-const MAT_PANEL_R := Rect2(170, 44, 940, 650)
+const MAT_PANEL_R := Rect2(150, 36, 980, 648)
 const MAT_TRIAL_LOCAL_R := Rect2(24, 564, 892, 70)  # 材料库底部「小注试新料」横条（5 行材料底 552，下留 16px 底边距）
 const TUJIAN_PANEL_R := Rect2(100, 42, 1080, 636)
 const TUJIAN_CLOSE_LOCAL_R := Rect2(928, 14, 124, 38)
@@ -339,7 +346,7 @@ const MAT_USE_GLOBAL_X := 732.0   # 170 + 562
 const MAT_REFINE_GLOBAL_X := 888.0 # 170 + 718
 const MAT_BTN_GLOBAL_Y_OFF := 20.0
 
-const CRAFT_PANEL_R := Rect2(210, 68, 860, 584)
+const CRAFT_PANEL_R := Rect2(210, 148, 860, 424)
 const CRAFT_CLOSE_R := Rect2(930, 120, 116, 36)
 const CRAFT_ROW_Y0 := 182.0
 const CRAFT_ROW_STEP := 92.0
@@ -471,6 +478,15 @@ var mat_use_panels: Array = []
 var mat_use_lbls: Array = []
 var mat_refine_panels: Array = []
 var mat_refine_lbls: Array = []
+var mat_tag_lbls: Array = []
+var mat_icons: Array = []
+var mat_prog_lbls: Array = []
+var mat_prog_fills: Array = []
+var lbl_refine_title: Label = null
+var lbl_refine_desc: Label = null
+var refine_bar_panel: Panel = null
+var heat_badge_panel: Panel = null
+var lbl_heat_badge: Label = null
 var mat_open := false
 var mat_close_panel: Panel = null
 var mat_trial_panel: Panel = null
@@ -859,7 +875,7 @@ func _load_textures() -> void:
 	tex_lock = load("res://art/icon_lock.png")
 	tex_bolt = load("res://art/icon_bolt.png")
 	tex_gift = load("res://art/icon_gift.png")
-	tex_icons = {"star_badge": load("res://art/icon_star_badge.png"), "shield": load("res://art/icon_shield.png"), "clover": load("res://art/icon_clover.png"), "coin": tex_coin, "copper": load("res://art/icon_coin_copper.png"), "flame": load("res://art/icon_flame.png")}
+	tex_icons = {"star_badge": load("res://art/icon_star_badge.png"), "shield": load("res://art/icon_shield.png"), "clover": load("res://art/icon_clover.png"), "coin": tex_coin, "copper": load("res://art/icon_coin_copper.png"), "flame": load("res://art/icon_flame.png"), "bolt": tex_bolt, "lock": tex_lock, "frost_star": load("res://art/icon_frost_star.png"), "rage_shield": load("res://art/icon_rage_shield.png")}
 	for i in 8:
 		tex_treasures.append(load(String(Econ3.TREASURES[i]["art"])))
 
@@ -1008,7 +1024,10 @@ func _build_scene() -> void:
 	# 品阶小印章底衬（中式品鉴小钤印感）
 	var cap_seal := add_panel(board_panel, Rect2(274, 9, 112, 28), Color(0.97, 0.90, 0.70), Color(0.86, 0.70, 0.36), 8, false)
 	cap_seal.add_theme_stylebox_override("panel", sb_style(Color(0.97, 0.90, 0.70), Color(0.86, 0.70, 0.36), 1, 8, false))
-	lbl_val_cap = add_lbl(board_panel, Vector2(276, 10), Vector2(108, 26), "凡品料", 13, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_CENTER)
+	lbl_val_cap = add_lbl(board_panel, Vector2(276, 10), Vector2(108, 26), "凡品炉", 13, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_CENTER)
+	heat_badge_panel = add_panel(board_panel, Rect2(392, 10, 118, 26), Color(1.0, 0.92, 0.70), Color(0.94, 0.52, 0.10), 8, false)
+	lbl_heat_badge = add_lbl(heat_badge_panel, Vector2.ZERO, heat_badge_panel.size, "传火护胚 0锤", 12, Color(0.76, 0.30, 0.02), true)
+	heat_badge_panel.visible = false
 
 	frenzy_row = Control.new()
 	frenzy_row.position = Vector2(516, 8)
@@ -1130,7 +1149,7 @@ func _build_scene() -> void:
 	lbl_stake.visible = false
 
 	mat_entry_panel = add_panel(stake_box, RECT_MAT, Color(1.0, 0.95, 0.82), GOLD_BORDER, 19, false)
-	lbl_mat_entry = add_lbl(mat_entry_panel, Vector2(10, 0), Vector2(166, 38), "粗铜料·凡品", 14, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl_mat_entry = add_lbl(mat_entry_panel, Vector2(10, 0), Vector2(166, 38), "神兵谱·凡品", 14, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
 	var mat_cap := add_panel(mat_entry_panel, Rect2(RECT_MAT.size.x - 40, 7, 32, 24), Color(1, 1, 1, 0.88), GOLD_BORDER, 7, false)
 	add_lbl(mat_cap, Vector2.ZERO, mat_cap.size, "M", 12, GOLD_DARK, true)
 	stake_box.visible = false
@@ -1303,12 +1322,12 @@ func _build_overlays() -> void:
 	add_lbl(hp, Vector2(0, 14), Vector2(780, 42), "怎 么 玩？六句话上手", 28, INK, true)
 	add_lbl(hp, Vector2(0, 58), Vector2(780, 24), "赌的是胆识，更是收手的时机", 14, INK_SOFT)
 	var rules := [
-		"1. 空格（或橙钮）锤它冲级；回车 / S（或绿钮）收手落袋。",
-		"2. 概率条：碎=碎裂亏本钱、伤=掉1级、稳=不变、升=+1级、暴=+2级！",
-		"3. Tab / 右键切锤势：搏锤冲得快，稳锤更抗碎。",
-		"4. M 换材料（换料就是换本钱！料越好本钱越高、估值越猛）。",
-		"5. 狂暴只让「碎」变0、其余照常！G 秘技里「狂暴延烧」可加秒数。",
-		"6. 集齐8宝大通关！诀窍：M精炼升品翻倍本钱滚大钱，留够本钱再请宝。",
+		"1. 空格锤它冲级、回车/S 收手落袋；没收手的估值，碎掉就亏光了。",
+		"2. 概率条：碎=爆炉、伤=掉1级、稳=不变、升=+1级、暴=+2级；同炉连锤会升温涨碎率。",
+		"3. Tab / 右键切锤势：搏锤冲级快大暴多，稳锤碎率低更抗揍。",
+		"4. M 器图谱：神兵/金玉/法宝/瑞兽/重器 5 类宝贝免费换，只换造型不加战力。",
+		"5. 器图谱里「升炉品」翻倍本钱；图鉴 P 收 155 件宝物，打到几级连亮几级。",
+		"6. 买齐 8 件镇店之宝大通关！诀窍：狂暴只免「碎」，G 秘技可加狂暴秒数。",
 	]
 	help_rule_lbls.clear()
 	for i in rules.size():
@@ -1317,7 +1336,7 @@ func _build_overlays() -> void:
 		rl.custom_minimum_size = Vector2.ZERO
 		rl.size = Vector2(708, 48)
 		help_rule_lbls.append(rl)
-	var foot_tip := add_lbl(hp, Vector2(16, 430), Vector2(748, 26), "快捷键：空格锻造 · S/回车收手 · Tab 锤势 · M 材料 · G 秘技 · P 图鉴", 13, INK_SOFT)
+	var foot_tip := add_lbl(hp, Vector2(16, 430), Vector2(748, 26), "快捷键：空格锻造 · S/回车收手 · Tab 锤势 · M 器图谱 · G 秘技 · P 图鉴", 13, INK_SOFT)
 	foot_tip.size = Vector2(748, 26)
 	var hcl_pos := HELP_CLOSE_R.position - HELP_PANEL_R.position
 	var hb2 := add_panel(hp, Rect2(hcl_pos.x, hcl_pos.y, HELP_CLOSE_R.size.x, HELP_CLOSE_R.size.y), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 14, false)
@@ -1327,7 +1346,7 @@ func _build_overlays() -> void:
 	help_restart_btn = add_panel(hp, Rect2(524, 474, 216, 44), Color(1.0, 0.91, 0.80), Color(0.80, 0.34, 0.16), 12, false)
 	lbl_help_restart = add_lbl(help_restart_btn, Vector2.ZERO, help_restart_btn.size, "重新开一局", 14, Color(0.72, 0.20, 0.10), true)
 
-	# 3) 材料库弹窗（选用材料 / 解锁新材料 / 精炼升品）
+	# 3) 器图谱弹窗（顶部唯一炉品本钱线 + 下方 5 张器图谱卡，免费选图谱，1~5 快捷键）
 	mat_overlay = Control.new()
 	mat_overlay.position = Vector2.ZERO; mat_overlay.size = Vector2(1280, 720)
 	mat_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; mat_overlay.visible = false
@@ -1337,38 +1356,51 @@ func _build_overlays() -> void:
 	mv.color = Color(0.08, 0.22, 0.18, 0.45); mv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mat_overlay.add_child(mv)
 	mat_panel = add_panel(mat_overlay, MAT_PANEL_R, PAPER, GOLD_BORDER, 24)
-	add_lbl(mat_panel, Vector2(24, 12), Vector2(740, 38), "材料库 · 好料与精炼升品", 26, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-	add_lbl(mat_panel, Vector2(26, 50), Vector2(880, 24), "升品使该料每炉本钱翻倍、品质提升并换品阶称号（15 品后品质圆满，继续翻倍本钱，上限 30 品混元）", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
-	mat_close_panel = add_panel(mat_panel, Rect2(800, 16, 116, 36), PAPER, BORDER_SOFT, 10, false)
+	add_lbl(mat_panel, Vector2(24, 10), Vector2(760, 38), "打造图谱 · 选你想打的宝贝", 26, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	add_lbl(mat_panel, Vector2(24, 50), Vector2(806, 24), "5 类宝贝免费换着打、共用一条本钱炉品线！数字键 1～5 选图谱 · 空格升炉品 · M/Esc 关窗", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+	mat_close_panel = add_panel(mat_panel, Rect2(840, 14, 116, 36), PAPER, BORDER_SOFT, 10, false)
 	add_lbl(mat_close_panel, Vector2.ZERO, mat_close_panel.size, "关闭 Esc", 14, INK, true)
 
+	# 顶部唯一「炉品本钱线」横条
+	refine_bar_panel = add_panel(mat_panel, Rect2(24, 84, 932, 98), Color(1.0, 0.95, 0.78), GOLD_BORDER, 16, false)
+	lbl_refine_title = add_lbl(refine_bar_panel, Vector2(20, 10), Vector2(676, 30), "", 19, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl_refine_desc = add_lbl(refine_bar_panel, Vector2(20, 44), Vector2(676, 46), "", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+	var rb_top := add_panel(refine_bar_panel, Rect2(712, 25, 200, 48), Color(1.0, 0.84, 0.34), GOLD_DARK, 12, false)
+	var rl_top := add_lbl(rb_top, Vector2(4, 0), Vector2(192, 48), "升品", 15, Color(0.25, 0.15, 0.02), true)
+	mat_refine_panels.clear(); mat_refine_lbls.clear()
+	mat_refine_panels.append(rb_top); mat_refine_lbls.append(rl_top)
+
 	mat_row_panels.clear(); mat_name_lbls.clear(); mat_info_lbls.clear()
-	mat_use_panels.clear(); mat_use_lbls.clear(); mat_refine_panels.clear(); mat_refine_lbls.clear()
+	mat_use_panels.clear(); mat_use_lbls.clear()
+	mat_tag_lbls.clear(); mat_icons.clear(); mat_prog_lbls.clear(); mat_prog_fills.clear()
+	var fam_tints := [Color(0.94, 0.97, 1.0), Color(1.0, 0.97, 0.86), Color(0.97, 0.93, 1.0), Color(0.92, 0.99, 0.94), Color(1.0, 0.95, 0.89)]
 	for t in 5:
-		var rp := add_panel(mat_panel, Rect2(24, 92 + t * 94, 892, 84), PAPER_WARM, BORDER_SOFT, 14, false)
-		add_tex(rp, Vector2(10, 12), Vector2(62, 60), _get_ingot_tex(t, 0))
-		var nl := add_lbl(rp, Vector2(80, 6), Vector2(468, 28), "粗铜料 · 凡品", 18, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-		var il := add_lbl(rp, Vector2(80, 34), Vector2(470, 44), "", 12, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
-		il.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-		var ub := add_panel(rp, Rect2(562, 20, 146, 44), PAPER, GOLD_BORDER, 11, false)
+		var rp := add_panel(mat_panel, Rect2(24 + t * 188, 194, 180, 428), fam_tints[t], BORDER_SOFT, 14, false)
+		var kcap := add_panel(rp, Rect2(148, 10, 22, 22), Color(1, 1, 1, 0.9), BORDER_SOFT, 6, false)
+		add_lbl(kcap, Vector2.ZERO, kcap.size, "%d" % (t + 1), 11, INK_SOFT, true)
+		var nl := add_lbl(rp, Vector2(8, 8), Vector2(138, 28), String(Econ3.TIER_FULL_NAMES[t]), 17, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+		_fit_font(nl, String(Econ3.TIER_FULL_NAMES[t]), 17, 13)
+		var tag_bg := add_panel(rp, Rect2(10, 40, 160, 26), Color(1.0, 0.92, 0.66), GOLD_BORDER, 13, false)
+		var tagl := add_lbl(tag_bg, Vector2.ZERO, tag_bg.size, String(Econ3.LINE_INFO[t]["tag"]), 13, Color(0.56, 0.32, 0.04), true)
+		var ibox := add_panel(rp, Rect2(14, 74, 152, 140), PAPER, BORDER_SOFT, 12, false)
+		var ic := add_tex(ibox, Vector2(10, 8), Vector2(132, 124), _get_ingot_tex(t, int(Econ3.LINE_INFO[t]["show_lv"])))
+		var il := add_lbl(rp, Vector2(8, 222), Vector2(164, 48), String(Econ3.LINE_INFO[t]["sub"]), 12, INK_SOFT, false, HORIZONTAL_ALIGNMENT_CENTER)
+		var pl := add_lbl(rp, Vector2(10, 278), Vector2(160, 24), "图鉴 0/31", 13, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+		var pbb := add_panel(rp, Rect2(12, 306, 156, 8), Color(0.88, 0.85, 0.78), BORDER_SOFT, 4, false)
+		var pbf := add_panel(pbb, Rect2(0, 0, 0, 8), TIER_FX[t]["ring"], TIER_FX[t]["ring"], 4, false)
+		var ub := add_panel(rp, Rect2(14, 332, 152, 44), PAPER, GOLD_BORDER, 11, false)
 		var ul := add_lbl(ub, Vector2.ZERO, ub.size, "选用", 15, INK, true)
-		var rb := add_panel(rp, Rect2(720, 20, 158, 44), Color(1.0, 0.88, 0.50), GOLD_BORDER, 11, false)
-		var rl2 := add_lbl(rb, Vector2.ZERO, rb.size, "升品", 14, INK, true)
+		var foot_l := add_lbl(rp, Vector2(8, 384), Vector2(164, 24), "每炉本钱与炉品相同", 11, INK_SOFT, false)
+		foot_l.text = "纯换造型 · 概率相同"
+
 		mat_row_panels.append(rp)
-		mat_name_lbls.append(nl); mat_info_lbls.append(il)
+		mat_name_lbls.append(nl); mat_tag_lbls.append(tagl); mat_info_lbls.append(il)
+		mat_icons.append(ic); mat_prog_lbls.append(pl); mat_prog_fills.append(pbf)
 		mat_use_panels.append(ub); mat_use_lbls.append(ul)
-		mat_refine_panels.append(rb); mat_refine_lbls.append(rl2)
+	mat_trial_panel = null
+	mat_trial_btn = null
 
-	# 材料库底部「一键试新料」横条：一键解锁/换用下一档好料（无注额概念，直接写清新料每炉本钱）
-	mat_trial_panel = add_panel(mat_panel, MAT_TRIAL_LOCAL_R, Color(1.0, 0.95, 0.80), GOLD_BORDER, 14, false)
-	var mt_badge := add_panel(mat_trial_panel, Rect2(14, 15, 40, 40), Color(1.0, 0.86, 0.45), GOLD_DARK, 20, false)
-	add_lbl(mt_badge, Vector2.ZERO, mt_badge.size, "料", 18, Color(0.45, 0.24, 0.02), true)
-	mat_trial_lbl_t = add_lbl(mat_trial_panel, Vector2(66, 8), Vector2(506, 28), "一键试新料", 16, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-	mat_trial_lbl_d = add_lbl(mat_trial_panel, Vector2(66, 36), Vector2(506, 26), "", 12, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
-	mat_trial_btn = add_panel(mat_trial_panel, Rect2(584, 13, 288, 44), Color(1.0, 0.80, 0.28), GOLD_DARK, 11, false)
-	mat_trial_lbl_btn = add_lbl(mat_trial_btn, Vector2(6, 0), Vector2(276, 44), "试锻", 14, Color(0.25, 0.15, 0.02), true)
-
-	# 4) 工坊秘技弹窗（4 项永久秘技）
+	# 4) 工坊秘技弹窗（精简为 3 项永久秘技，数字键 1～3）
 	craft_overlay = Control.new()
 	craft_overlay.position = Vector2.ZERO; craft_overlay.size = Vector2(1280, 720)
 	craft_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; craft_overlay.visible = false
@@ -1379,7 +1411,7 @@ func _build_overlays() -> void:
 	craft_overlay.add_child(cv)
 	craft_panel = add_panel(craft_overlay, CRAFT_PANEL_R, PAPER, GOLD_BORDER, 24)
 	add_lbl(craft_panel, Vector2(24, 12), Vector2(680, 38), "工坊秘技 · 永久强化", 26, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-	add_lbl(craft_panel, Vector2(26, 52), Vector2(780, 24), "花文钱永久强化手艺与狂暴时长 · 弹窗内直接按数字键 1～5 升级对应秘技", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+	add_lbl(craft_panel, Vector2(24, 52), Vector2(780, 24), "花文钱永久强化锤法、炉膛与狂暴时长 · 弹窗内直接按数字键 1～3 升级", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
 	craft_close_panel = add_panel(craft_panel, Rect2(720, 16, 116, 36), PAPER, BORDER_SOFT, 10, false)
 	add_lbl(craft_close_panel, Vector2.ZERO, craft_close_panel.size, "关闭 Esc", 14, INK, true)
 
@@ -1388,22 +1420,18 @@ func _build_overlays() -> void:
 	for i in CRAFT_ORDER.size():
 		var key := String(CRAFT_ORDER[i])
 		var info: Dictionary = Econ3.CRAFT_INFO[key]
-		var crp := add_panel(craft_panel, Rect2(24, 82 + i * 96, 812, 86), PAPER_WARM, BORDER_SOFT, 14, false)
-		var hd := add_panel(crp, Rect2(12, 16, 54, 54), Color(1.0, 0.96, 0.82), GOLD_BORDER, 27, false)
-		var ico_tex: Texture2D = tex_icons.get("flame")
+		var crp := add_panel(craft_panel, Rect2(24, 88 + i * 106, 812, 94), PAPER_WARM, BORDER_SOFT, 14, false)
+		var hd := add_panel(crp, Rect2(12, 20, 54, 54), Color(1.0, 0.96, 0.82), GOLD_BORDER, 27, false)
+		var ico_tex: Texture2D = tex_bolt
 		if i == 1:
-			ico_tex = tex_bolt
-		elif i == 2:
 			ico_tex = tex_icons.get("shield")
-		elif i == 3:
-			ico_tex = tex_coin
-		elif i == 4:
+		elif i == 2:
 			ico_tex = tex_icons.get("flame")
 		add_tex(hd, Vector2(7, 7), Vector2(40, 40), ico_tex)
-		var cn := add_lbl(crp, Vector2(78, 6), Vector2(484, 28), String(info["name"]), 18, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-		var cd := add_lbl(crp, Vector2(78, 36), Vector2(486, 44), String(info["desc"]), 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+		var cn := add_lbl(crp, Vector2(78, 8), Vector2(484, 28), String(info["name"]), 18, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+		var cd := add_lbl(crp, Vector2(78, 40), Vector2(486, 46), String(info["desc"]), 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
 		cd.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-		var cb := add_panel(crp, Rect2(574, 21, 220, 44), Color(1.0, 0.80, 0.28), GOLD_DARK, 11, false)
+		var cb := add_panel(crp, Rect2(574, 25, 220, 44), Color(1.0, 0.80, 0.28), GOLD_DARK, 11, false)
 		var cbl := add_lbl(cb, Vector2.ZERO, cb.size, "升级", 14, Color(0.25, 0.15, 0.02), true)
 		craft_row_panels.append(crp)
 		craft_name_lbls.append(cn); craft_desc_lbls.append(cd)
@@ -1528,26 +1556,13 @@ func _click_at(p: Vector2) -> void:
 			mat_open = false
 			mat_overlay.visible = false
 			return
-		for t in 5:
-			if (mat_use_panels[t] as Panel).get_global_rect().has_point(p):
-				if bool(econ.tier_unlocked[t]):
-					econ.select_tier(t)
-				else:
-					econ.select_tier(t)
-				_press_feedback("mat_use")
-				_drain_events()
-				return
-			if (mat_refine_panels[t] as Panel).get_global_rect().has_point(p):
-				if not bool(econ.refine_unlocked):
-					econ.events.append({"type": "notice", "text": "收手满 6 次解锁【精炼升品】后再来升品！"})
-				else:
-					econ.refine_tier(t)
-				_press_feedback("mat_refine")
-				_drain_events()
-				return
-		if mat_trial_btn != null and (mat_trial_btn as Panel).get_global_rect().has_point(p):
-			_press_mat_trial()
+		if mat_refine_panels.size() > 0 and (mat_refine_panels[0] as Panel).get_global_rect().has_point(p):
+			_press_refine_from_ui()
 			return
+		for t in 5:
+			if (mat_row_panels[t] as Panel).get_global_rect().has_point(p) or (mat_use_panels[t] as Panel).get_global_rect().has_point(p):
+				_select_family_from_ui(t)
+				return
 		return
 	if craft_open:
 		if craft_close_panel.get_global_rect().has_point(p) or not CRAFT_PANEL_R.has_point(p):
@@ -1688,15 +1703,20 @@ func _key_press(key: int) -> void:
 			help_overlay.visible = false
 		return
 	if mat_open:
-		if key in [KEY_ENTER, KEY_SPACE, KEY_M]:
+		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_M]:
 			mat_open = false
 			mat_overlay.visible = false
+		elif key in [KEY_SPACE, KEY_R]:
+			_press_refine_from_ui()
+		elif key >= KEY_1 and key <= KEY_5:
+			_select_family_from_ui(int(key - KEY_1))
+		_refresh_ui()
 		return
 	if craft_open:
 		if key in [KEY_ENTER, KEY_SPACE, KEY_G]:
 			craft_open = false
 			craft_overlay.visible = false
-		elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
+		elif key >= KEY_1 and key <= KEY_3:
 			var idx := int(key - KEY_1)
 			econ.buy_craft(String(CRAFT_ORDER[idx]))
 			_drain_events()
@@ -1755,7 +1775,7 @@ func _key_press(key: int) -> void:
 				craft_open = true
 				craft_overlay.visible = true
 			else:
-				_toast_text = "收手满 8 次或解锁精银料后，解锁【工坊秘技】（快捷键 G）。"
+				_toast_text = "收手满 8 次后解锁【工坊秘技】（快捷键 G）。"
 				_toast_t = 3.0
 		KEY_T:
 			econ.toggle_auto()
@@ -1829,7 +1849,7 @@ func _handle_event(ev: Dictionary) -> void:
 					_shake = 8.0
 				"hold":
 					sfx.play_tier_strike(t_idx, "hold")
-					_spawn_float(Vector2(640, 300), "稳住火候 · 没涨没跌", GREY.darkened(0.2), 22)
+					_spawn_float(Vector2(640, 300), "稳稳接住 · 没涨没跌", GREY.darkened(0.2), 22)
 				"hold_up":
 					sfx.play_tier_strike(t_idx, "hold")
 					_spawn_stars(4, fx["star"])
@@ -1856,14 +1876,14 @@ func _handle_event(ev: Dictionary) -> void:
 			sfx.play_fanfare()
 			_spawn_sparks(24, TIER_FX[new_t]["star"], TIER_FX[new_t]["star2"])
 			_spawn_stars(18, TIER_FX[new_t]["star"])
-			_toast_text = "解锁好料【%s】！已选为下炉用料，每炉本钱更高、估值上限也更高！" % String(ev["name"])
+			_toast_text = "已选用器图谱【%s】！免费换谱系，下炉开打。" % String(ev["name"])
 			_toast_t = 3.8
 		"tier_refined":
 			sfx.play_cash()
 			sfx.play_stamp()
 			_spawn_stars(22, GOLD)
 			_polish_sweep_t = 0.40
-			_toast_text = "精炼升品成功！【%s】臻至 %s，每炉本钱翻倍、品质更优！" % [String(ev["name"]), String(ev["title"])]
+			_toast_text = "炉品升至【%s】！每炉本钱翻倍到 %s 文，估值产能大涨！" % [String(ev["title"]), _fmt_money(econ.raw_stake_for(0))]
 			_toast_t = 3.6
 		"craft_upgraded":
 			sfx.play_stamp()
@@ -1902,8 +1922,15 @@ func _handle_event(ev: Dictionary) -> void:
 			for i in mini(12, 5 + int(back_v / 5000.0)):
 				particles.append({"kind": "coin", "pos": Vector2(640, 430), "vel": Vector2(randf_range(-140, 140), randf_range(-260, -80)), "age": 0.0, "delay": 0.35 + i * 0.025, "dur": 0.55, "start": Vector2(640, 430), "target": Vector2(78, 45), "size": 13.0, "mode": "fly", "alpha": 1.0})
 			_spawn_float(Vector2(640, 300), "碎啦！捡回铜渣 +%s" % _fmt_money(back_v), RED, 26)
-			_toast_text = "碎了一炉！浮盈没啦，只捡回铜渣 %s 文（火候也烧光了）。" % _fmt_money(back_v)
-			_toast_t = 2.8
+			var hc_n := int(ev.get("heat_c", 0))
+			var hg_n := int(ev.get("heat_g", 0))
+			if hc_n > 0:
+				_toast_text = "爆炉传火点燃！下一炉自带 +%d 格狂暴充能、前 %d 锤不掉级！" % [hc_n, hg_n]
+				_spawn_stars(28, Color(1.0, 0.72, 0.16))
+				_toast_t = 4.2
+			else:
+				_toast_text = "碎了一炉！浮盈没啦，只捡回铜渣 %s 文（狂暴充能已清空）。" % _fmt_money(back_v)
+				_toast_t = 2.8
 		"bounty":
 			sfx.play_coin(true)
 			_spawn_float(Vector2(180, 150), "新纪录悬赏 +%s" % _fmt_money(float(ev["amount"])), Color(0.12, 0.58, 0.85), 22)
@@ -2455,7 +2482,7 @@ func _refresh_ui() -> void:
 		var t_now := clampi(int(econ.sel_tier), 0, 4)
 		_fit_font(lbl_item_name, _ingot_label(t_now, int(econ.level)), 20, 13)
 		_set_lbl(lbl_level_badge, "+%d" % int(econ.level))
-		_set_lbl(lbl_val_cap, "%s料" % String(econ.fmt_rank_title(t_now)))
+		_set_lbl(lbl_val_cap, "%s炉" % String(econ.fmt_rank_title(0)))
 		_fit_font(lbl_value, "%s 文" % _fmt_money(_value_shown), 38, 19)
 		var pf := float(econ.profit())
 		_set_lbl(lbl_profit, "本钱 %s\n%s" % [_fmt_money(float(econ.stake)), ("+" + _fmt_money(pf)) if pf > 0.5 else "未涨"])
@@ -2466,7 +2493,20 @@ func _refresh_ui() -> void:
 		lbl_val_cap.text = ""
 		lbl_value.text = "马上开新炉"
 		lbl_value.add_theme_font_size_override("font_size", 32)
-		lbl_profit.text = "稍等片刻\n新料上桌"
+		lbl_profit.text = "稍等片刻\n新胚上桌"
+	if heat_badge_panel != null:
+		var show_heat: bool = bool(econ.on_table) and int(econ.heat_guard_hits) > 0
+		var show_combo: bool = bool(econ.on_table) and not show_heat and int(econ.relic("stack_edge")) > 0 and int(econ.combo_streak) >= 2
+		heat_badge_panel.visible = show_heat or show_combo
+		if heat_badge_panel.visible and lbl_heat_badge != null:
+			if show_heat:
+				_set_lbl(lbl_heat_badge, "传火护胚 %d锤" % int(econ.heat_guard_hits))
+				lbl_heat_badge.add_theme_color_override("font_color", Color(0.76, 0.30, 0.02))
+				heat_badge_panel.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.92, 0.70), Color(0.94, 0.52, 0.10), 1, 8, false))
+			else:
+				_set_lbl(lbl_heat_badge, "叠锋连升 x%d" % int(econ.combo_streak))
+				lbl_heat_badge.add_theme_color_override("font_color", Color(0.06, 0.46, 0.26))
+				heat_badge_panel.add_theme_stylebox_override("panel", sb_style(Color(0.86, 0.98, 0.88), Color(0.16, 0.66, 0.38), 1, 8, false))
 
 	var cur_tier: int = clampi(int(econ.sel_tier), 0, 4)
 	if not econ.on_table:
@@ -2521,7 +2561,7 @@ func _refresh_ui() -> void:
 		elif econ.on_table:
 			_fit_font(lbl_forge_sub, "升价至 %s · 暴到 %s" % [_fmt_money(float(econ.preview_up_value())), _fmt_money(float(econ.preview_great_value()))], 14, 11)
 		else:
-			_set_lbl(lbl_forge_sub, "新铜料准备中")
+			_set_lbl(lbl_forge_sub, "新胚准备中")
 		forge_btn.add_theme_stylebox_override("panel", _sb("forge_lux", Color(0.97, 0.53, 0.14), Color(0.72, 0.31, 0.04), 2, 20, true, 7))
 	lbl_forge_main.modulate.a = 1.0 if econ.can_strike() else 0.75
 
@@ -2554,8 +2594,8 @@ func _refresh_ui() -> void:
 	stake_box.visible = bool(econ.stake_unlocked) and not _modal_any_open()
 	if econ.stake_unlocked:
 		var nt_next := clampi(int(econ.next_tier), 0, 4)
-		_fit_font(lbl_mat_entry, "%s·%s" % [String(Econ3.TIER_NAMES[nt_next]), String(econ.fmt_rank_title(nt_next))], 14, 11)
-		if _can_afford_next_tier_trial():
+		_fit_font(lbl_mat_entry, "%s·%s" % [String(Econ3.TIER_NAMES[nt_next]), String(econ.fmt_rank_title(0))], 14, 11)
+		if _can_afford_refine_now():
 			mat_entry_panel.add_theme_stylebox_override("panel", _sb("mat_ent_hi", Color(1.0, 0.88, 0.50), GOLD_DARK, 2, 19, false))
 		else:
 			mat_entry_panel.add_theme_stylebox_override("panel", _sb("mat_ent_norm", Color(1.0, 0.95, 0.82), GOLD_BORDER, 2, 19, false))
@@ -2563,6 +2603,7 @@ func _refresh_ui() -> void:
 	# 底部铭牌
 	bottom_pill.visible = not _modal_any_open()
 	lbl_bottom.text = _bottom_line()
+	lbl_bottom.clip_text = true
 	if frenzy_bar_bg != null:
 		var is_frz_now: bool = econ.in_frenzy()
 		frenzy_bar_bg.visible = is_frz_now and bottom_pill.visible
@@ -2590,8 +2631,10 @@ func _refresh_ui() -> void:
 	elif stance_box.visible and RECT_STANCE.has_point(mp):
 		lbl_bottom.text = "搏锤：冲级快、大暴多｜稳锤：碎率大幅降低、但更求稳。右键 / Tab 切换！"
 	elif stake_box.visible and RECT_MAT.has_point(mp):
-		lbl_bottom.text = "材料库（按 M）：换料就是换每炉本钱！下炉本钱 %s 文——想省本钱换低档料，想冲估值换好料" % _fmt_money(econ.raw_stake_for(int(econ.next_tier)))
+		lbl_bottom.text = "器图谱（M）：5 类宝贝免费换造型（概率完全相同）；上方可升炉品翻倍本钱"
 
+	if lbl_bottom.text != "":
+		_fit_font(lbl_bottom, lbl_bottom.text, int(lbl_bottom.get_theme_font_size("font_size")), 10)
 	# 左栏
 	left_panel.visible = bool(econ.tickets_unlocked) and not _modal_any_open()
 	if left_panel.visible:
@@ -2635,68 +2678,51 @@ func _sync_modal_labels() -> void:
 		hrl.size = Vector2(708, 48)
 	mat_overlay.visible = mat_open
 	if mat_open:
+		var rk := int(econ.tier_rank[0])
+		var stake_now := float(econ.raw_stake_for(0, 1))
+		_fit_font(lbl_refine_title, "炉品本钱：%s（%d/30 品）· 每炉 %s 文" % [String(econ.fmt_rank_title(0)), rk, _fmt_money(stake_now)], 19, 14)
+		var rb: Panel = mat_refine_panels[0]
+		var rl: Label = mat_refine_lbls[0]
+		if rk >= int(Econ3.MAX_RANK):
+			_set_lbl(rl, "已满混元满阶")
+			rb.add_theme_stylebox_override("panel", sb_style(Color(0.92, 0.90, 0.85), BORDER_SOFT, 1, 12, false))
+			_set_lbl(lbl_refine_desc, "炉品已臻至混元满阶（30 品）\n所有器图谱每炉本钱均为 %s 文" % _fmt_money(stake_now))
+		elif not bool(econ.refine_unlocked):
+			_fit_font(rl, "收手 %d/5 解锁" % mini(5, int(econ.cashout_count)), 14, 11)
+			rl.add_theme_color_override("font_color", INK_SOFT)
+			rb.add_theme_stylebox_override("panel", sb_style(Color(0.93, 0.91, 0.86), BORDER_SOFT, 1, 12, false))
+			_set_lbl(lbl_refine_desc, "升品可使每炉本钱翻倍（当前 %s → %s 文）\n收手满 5 次后解锁升品，所有器图谱共用炉品" % [_fmt_money(stake_now), _fmt_money(stake_now * 2.0)])
+		else:
+			var fee_r := float(econ.refine_fee(0))
+			_fit_font(rl, "升品 · %s" % _fmt_money(fee_r), 16, 11)
+			var can_r: bool = float(econ.bank) >= fee_r
+			rb.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.82, 0.32) if can_r else Color(0.93, 0.90, 0.84), GOLD_DARK if can_r else BORDER_SOFT, 2, 12, false))
+			rl.add_theme_color_override("font_color", Color(0.28, 0.16, 0.02) if can_r else INK_SOFT)
+			var q_note := "15 品内品质同步提升，减碎加暴" if rk < 15 else "15 品后品质圆满，升品继续翻倍本钱"
+			_set_lbl(lbl_refine_desc, "升品后每炉本钱翻倍至 %s 文（估值同步放大）\n%s · 也可按空格 / R 升品" % [_fmt_money(stake_now * 2.0), q_note])
+
 		for t in 5:
-			var rank := int(econ.tier_rank[t])
-			mat_name_lbls[t].text = "%s · %s" % [String(Econ3.TIER_NAMES[t]), String(econ.fmt_rank_title(t))]
-			var cur_use_mark := "（当前选用）" if int(econ.next_tier) == t else ""
-			var info1 := "每炉本钱 %s%s · 已精炼 %d 品" % [_fmt_money(econ.raw_stake_for(t, 1)), cur_use_mark, rank]
-			var info2 := "升品：每炉本钱翻倍、碎率降低、大暴更易" if rank < 15 else "15 品品质圆满，升品继续翻倍本钱"
-			mat_info_lbls[t].text = info1 + "\n" + info2
+			var cnt_t := _tujian_mask_count(int(tujian_masks[t]))
+			_set_lbl(mat_prog_lbls[t] as Label, "图鉴 %d/31" % cnt_t)
+			(mat_prog_fills[t] as Panel).size = Vector2(maxf(0.0, 156.0 * float(cnt_t) / 31.0), 8)
 			var ub: Panel = mat_use_panels[t]
 			var ul: Label = mat_use_lbls[t]
-			if not bool(econ.tier_unlocked[t]):
-				var fee := float(econ.fee_of(t))
-				_fit_font(ul, "解锁 %s" % _fmt_money(fee), 13, 10)
-				var can_f: bool = econ.bank >= fee and (t == 0 or bool(econ.tier_unlocked[t - 1]))
-				ub.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.84, 0.32) if can_f else Color(0.92, 0.89, 0.82), GOLD_DARK if can_f else BORDER_SOFT, 1, 11, false))
-				ul.add_theme_color_override("font_color", Color(0.3, 0.18, 0.02) if can_f else INK_SOFT)
-			elif int(econ.next_tier) == t:
-				ul.text = "✓ 当前选用"
-				ub.add_theme_stylebox_override("panel", sb_style(Color(0.88, 0.98, 0.90), GREEN, 1, 11, false))
+			var cur_nt := clampi(int(econ.next_tier), 0, 4)
+			var on_cur := (int(econ.sel_tier) == t and bool(econ.on_table))
+			if cur_nt == t:
+				_set_lbl(ul, "✓ 当前选用" if not bool(econ.on_table) or cur_nt == int(econ.sel_tier) else "✓ 下炉打此谱")
+				ub.add_theme_stylebox_override("panel", sb_style(Color(0.88, 0.98, 0.90), GREEN, 2, 11, false))
 				ul.add_theme_color_override("font_color", GREEN.darkened(0.18))
-			else:
-				ul.text = "选用此料"
+			elif on_cur and cur_nt != t:
+				_set_lbl(ul, "下炉换此谱")
 				ub.add_theme_stylebox_override("panel", sb_style(PAPER, GOLD_BORDER, 1, 11, false))
 				ul.add_theme_color_override("font_color", INK)
-
-			var rb: Panel = mat_refine_panels[t]
-			var rl: Label = mat_refine_lbls[t]
-			if rank >= int(Econ3.MAX_RANK):
-				rl.text = "已满混元阶"
-				rb.add_theme_stylebox_override("panel", sb_style(Color(0.92, 0.9, 0.85), BORDER_SOFT, 1, 11, false))
-			elif not bool(econ.refine_unlocked):
-				rl.text = "收手6次解锁"
-				rb.add_theme_stylebox_override("panel", sb_style(Color(0.93, 0.91, 0.86), BORDER_SOFT, 1, 11, false))
 			else:
-				var fee_r := float(econ.refine_fee(t))
-				_fit_font(rl, "升品 %s" % _fmt_money(fee_r), 13, 10)
-				var can_r: bool = econ.bank >= fee_r and bool(econ.tier_unlocked[t])
-				rb.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.82, 0.32) if can_r else Color(0.93, 0.90, 0.84), GOLD_DARK if can_r else BORDER_SOFT, 1, 11, false))
-				rl.add_theme_color_override("font_color", Color(0.28, 0.16, 0.02) if can_r else INK_SOFT)
-
-		# 底部「小注试新料」横条状态刷新（文字统一用 _fit_font 自适应宽度，杜绝溢出）
-		if mat_trial_panel != null:
-			var ti := _mat_trial_info()
-			var t_name := String(ti.get("name", ""))
-			if String(ti["reason"]) == "top":
-				_set_lbl(mat_trial_lbl_t, "一键试新料 · 已是最高档材料")
-				_set_lbl(mat_trial_lbl_d, "当前已是【翡翠料】顶档；想省本钱可点上方低档材料切回")
-				_fit_font(mat_trial_lbl_btn, "已至最高档", 14, 11)
-				mat_trial_btn.add_theme_stylebox_override("panel", _sb("mt_btn_off", Color(0.92, 0.90, 0.84), BORDER_SOFT, 2, 11, false))
-				mat_trial_lbl_btn.add_theme_color_override("font_color", INK_SOFT)
-			elif not bool(ti["ok"]):
-				var lack := maxf(0.0, float(ti["fee"]) - float(econ.bank))
-				_set_lbl(mat_trial_lbl_t, "一键试新料：解锁下一档【%s】" % t_name)
-				_set_lbl(mat_trial_lbl_d, "解锁费 %s 文（还差 %s）｜新料每炉本钱 %s 文" % [_fmt_money(float(ti["fee"])), _fmt_money(lack), _fmt_money(float(ti["small_stake"]))])
-				_fit_font(mat_trial_lbl_btn, "解锁费还差 %s" % _fmt_money(lack), 14, 10)
-				mat_trial_btn.add_theme_stylebox_override("panel", _sb("mt_btn_lack", Color(0.93, 0.90, 0.82), BORDER_SOFT, 2, 11, false))
-				mat_trial_lbl_btn.add_theme_color_override("font_color", INK_SOFT)
-			else:
-				_set_lbl(mat_trial_lbl_t, ("一键试新料：解锁并换用【%s】" % t_name) if bool(ti["locked"]) else ("一键试新料：换用【%s】试试" % t_name))
-				_set_lbl(mat_trial_lbl_d, "换用后每炉本钱为 %s 文（本钱更高、估值上限更高），想省本钱可切回低档料" % _fmt_money(float(ti["small_stake"])))
-				_fit_font(mat_trial_lbl_btn, ("解锁（%s）并换用" % _fmt_money(float(ti["fee"]))) if bool(ti["locked"]) else ("换用【%s】" % t_name), 14, 10)
-				mat_trial_btn.add_theme_stylebox_override("panel", _sb("mt_btn_hi", Color(1.0, 0.80, 0.28), GOLD_DARK, 2, 11, false))
-				mat_trial_lbl_btn.add_theme_color_override("font_color", Color(0.25, 0.15, 0.02))
+				_set_lbl(ul, "选用此谱")
+				ub.add_theme_stylebox_override("panel", sb_style(PAPER, GOLD_BORDER, 1, 11, false))
+				ul.add_theme_color_override("font_color", INK)
+			var base_tint: Color = [Color(0.94, 0.97, 1.0), Color(1.0, 0.97, 0.86), Color(0.97, 0.93, 1.0), Color(0.92, 0.99, 0.94), Color(1.0, 0.95, 0.89)][t]
+			(mat_row_panels[t] as Panel).add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.94, 0.72) if cur_nt == t else base_tint, GOLD_DARK if cur_nt == t else (GREEN if on_cur else BORDER_SOFT), 2 if cur_nt == t else 1, 14, false))
 
 	craft_overlay.visible = craft_open
 	if craft_open:
@@ -2752,22 +2778,24 @@ func _bottom_line() -> String:
 		if econ.auto_unlocked and (RECT_AUTO_SWITCH.has_point(mp) or RECT_AUTO_TARGET.has_point(mp)):
 			return "自动锻打：小锤替你连砸，到设定等级或高碎率自动收手（快捷键 T）。"
 	if RECT_TUJIAN.has_point(mp):
-		return "百炼图鉴（P）：5 卷 x 31 件宝物收集册，点亮自动存档，集齐一卷领文钱豪赏！"
+		return "百炼图鉴（P）：5 卷器图谱 x 31 件 = 155 件独立宝物！打到几级就连续点亮到几级。"
 	if bool(econ.craft_unlocked) and RECT_CRAFT.has_point(mp):
-		return "工坊秘技（G）：永久升级抢火、降碎、控温、回炉四大手艺。"
+		return "工坊秘技（G）：永久升级千锤精锻、恒温炉膛与狂暴延烧三大手艺。"
+	if int(econ.heat_guard_hits) > 0 and econ.on_table and not econ.in_frenzy():
+		return "断剑传火护胚中：还剩 %d 锤「伤」已变「稳」（不跌级），抓紧连锤！" % int(econ.heat_guard_hits)
 	if bool(econ.tickets_unlocked) and left_panel.visible and int(econ.relic_tickets) > 0:
 		return "有 %d 张兑换券未使用！点左侧发光的「赌具箱」三选一强化符牌" % int(econ.relic_tickets)
-	if _can_afford_next_tier_trial():
-		return "可试新料啦！点右下材料胶囊或按 M，用底部「一键试新料」换更高档好料"
+	if _can_afford_refine_now():
+		return "炉品可升品啦！按 M 打开器图谱点上方「升品」，每炉本钱翻倍"
 	if _can_afford_craft_any():
-		return "秘技可以升级啦！点右上金色「秘技 G」永久强化降碎手艺"
+		return "秘技可以升级啦！点右上金色「秘技 G」永久强化手艺"
 	if econ.in_frenzy():
 		return "狂暴免碎中：绝不会碎，每锤都在加估值，狠狠砸！"
 	if int(econ.strikes_in_pot) >= 5 and econ.on_table:
-		return "本炉已锤 %d 次，连锤疲劳让碎率 +%d%%（收手立即清零）" % [int(econ.strikes_in_pot), roundi(float(econ.fatigue_pct()))]
+		return "本炉已连锤 %d 次，升温让碎率 +%d%%（收手立即清零）" % [int(econ.strikes_in_pot), roundi(float(econ.fatigue_pct()))]
 	if int(econ.prob_percents()[0]) >= 22 and float(econ.profit()) > 0.0:
 		return "碎率不低了！按回车/S 收手落袋为安，或者右键切稳锤。"
-	return "空格=锻造 · 回车/S=收手 · Tab=锤势 · M=材料库 · G=秘技"
+	return "空格=锻造 · 回车/S=收手 · Tab=锤势 · M=器图谱 · G=秘技 · P=图鉴"
 
 func _can_afford_craft_any() -> bool:
 	if not bool(econ.craft_unlocked):
@@ -2778,67 +2806,38 @@ func _can_afford_craft_any() -> bool:
 			return true
 	return false
 
+func _can_afford_refine_now() -> bool:
+	return bool(econ.refine_unlocked) and int(econ.tier_rank[0]) < int(Econ3.MAX_RANK) and float(econ.bank) >= float(econ.refine_fee(0))
 
-func _can_afford_next_tier_trial() -> bool:
-	if not bool(econ.stake_unlocked):
+
+func _select_family_from_ui(t: int) -> bool:
+	if t < 0 or t >= 5:
 		return false
-	var nl := int(econ.next_locked_tier())
-	if nl < 1 or nl >= 5 or not bool(econ.tier_unlocked[nl - 1]):
-		return false
-	var fee := float(econ.fee_of(nl))
-	var small_s := float(econ.raw_stake_for(nl, 0))
-	return float(econ.bank) >= fee + small_s
-
-
-# 「小注试新料」统一目标与状态计算（UI 文案与实际点击执行共用同一逻辑，杜绝显示与实际不一致）
-func _mat_trial_info() -> Dictionary:
-	var cur_nt := clampi(int(econ.next_tier), 0, 4)
-	var target_t := -1
-	var nxt_locked := int(econ.next_locked_tier())
-	for t in range(cur_nt + 1, 5):
-		if bool(econ.tier_unlocked[t]) or t == nxt_locked:
-			target_t = t
-			break
-	if target_t < 0:
-		return {"ok": false, "target": cur_nt, "locked": false, "fee": 0.0, "small_stake": float(econ.raw_stake_for(cur_nt, 0)), "reason": "top", "name": String(Econ3.TIER_NAMES[cur_nt])}
-	var locked := not bool(econ.tier_unlocked[target_t])
-	var fee := float(econ.fee_of(target_t))
-	var small_s := float(econ.raw_stake_for(target_t, 0))
-	var ok := true
-	var reason := ""
-	if locked and (target_t != nxt_locked or float(econ.bank) < fee):
-		ok = false
-		reason = "fee"
-	return {"ok": ok, "target": target_t, "locked": locked, "fee": fee, "small_stake": small_s, "reason": reason, "name": String(Econ3.TIER_NAMES[target_t])}
-
-
-func _press_mat_trial() -> bool:
-	_press_feedback("mat_trial")
-	var info := _mat_trial_info()
-	if not bool(info["ok"]):
-		if String(info["reason"]) != "top":
-			_toast_text = "试新料：解锁费还差 %s 文，先在当前料上稳几炉吧！" % _fmt_money(maxf(0.0, float(info["fee"]) - float(econ.bank)))
-			_toast_t = 3.5
-		return false
-	var target_t := int(info["target"])
-	var was_locked := bool(info["locked"])
-	var r: Dictionary = econ.select_tier(target_t)
+	var was_on_table := bool(econ.on_table)
+	var r: Dictionary = econ.select_tier(t)
 	if not bool(r.get("ok", false)):
 		_drain_events()
 		return false
-	econ.set_bet_mode(1)
 	mat_open = false
 	mat_overlay.visible = false
+	_press_feedback("mat_use")
 	_drain_events()
-	# 在事件 drain 之后写入提示，避免被 tier_unlocked 事件 toast 覆盖
-	_toast_text = "试新料已换用【%s】！下炉每炉本钱 %s 文（想省本钱可在材料库切回低档）" % [String(Econ3.TIER_NAMES[target_t]), _fmt_money(float(econ.raw_stake_for(target_t, 1)))]
-	_toast_t = 4.5
-	if was_locked:
-		sfx.play_fanfare()
+	sfx.play_tier_strike(t, "up")
+	if was_on_table:
+		_toast_text = "已选【%s】：本炉收手后下一炉开打（只换宝贝造型，概率相同）！" % String(Econ3.TIER_FULL_NAMES[t])
 	else:
-		sfx.play_cash()
+		_toast_text = "已开炉打造【%s】！本炉概率与其他器图谱相同，纯粹换个心头好。" % String(Econ3.TIER_FULL_NAMES[t])
+	_toast_t = 4.0
 	_refresh_ui()
 	return true
+
+
+func _press_refine_from_ui() -> bool:
+	_press_feedback("mat_refine")
+	var ok: bool = econ.refine_tier(0)
+	_drain_events()
+	_refresh_ui()
+	return ok
 
 
 func _fill_relic_slots() -> void:
@@ -3027,70 +3026,76 @@ func _run_autotest() -> void:
 	_click_at(Rect2(482, 644, 262, 38).get_center())
 	_scene_check(int(econ.bet_mode) == 1 and not mat_open, "移除注额后按 B 或点击旧注额区域不再产生下注切换")
 
-	# 4. 材料库弹窗：开关、文字不越界、解锁/选用、精炼升品翻倍
+	# 4. 器图谱弹窗：开关、文字不越界不重叠、免费换图谱、统一炉品升品与快捷键
 	_key_press(KEY_M)
 	_drain_events()
 	_refresh_ui()
-	_scene_check(mat_open and mat_overlay.visible, "按 M 打开材料库弹窗（游戏计时暂停）")
-	_check_labels_inside(mat_name_lbls + mat_info_lbls + mat_use_lbls + mat_refine_lbls, mat_panel, "材料库所有文字标签均在材料面板内部无错位越界")
+	_scene_check(mat_open and mat_overlay.visible, "按 M 打开器图谱弹窗（游戏计时暂停）")
+	_check_labels_inside(mat_name_lbls + mat_info_lbls + mat_use_lbls + mat_tag_lbls + mat_prog_lbls + [lbl_refine_title, lbl_refine_desc], mat_panel, "器图谱所有文字标签均在面板内部无越界")
+	_check_labels_inside([lbl_refine_title, lbl_refine_desc, mat_refine_lbls[0]], refine_bar_panel, "炉品精炼横条文字均在横条内部")
 	var rows_in_ok := true
+	var card_rects_ok := true
+	var multiline_ok := true
+	var mf_font: Font = (mat_info_lbls[0] as Label).get_theme_font("font")
 	for t in 5:
 		var rr := (mat_row_panels[t] as Panel).get_global_rect()
-		for l in [mat_name_lbls[t], mat_info_lbls[t], mat_use_lbls[t], mat_refine_lbls[t]]:
+		for l in [mat_name_lbls[t], mat_info_lbls[t], mat_use_lbls[t], mat_tag_lbls[t], mat_prog_lbls[t]]:
 			if not rr.encloses((l as Label).get_global_rect()):
 				rows_in_ok = false
-	_scene_check(rows_in_ok, "材料库每行文字与按钮均在行卡矩形内不串行")
+		if rr.intersects(refine_bar_panel.get_global_rect()):
+			card_rects_ok = false
+		for t2 in 5:
+			if t != t2 and rr.intersects((mat_row_panels[t2] as Panel).get_global_rect()):
+				card_rects_ok = false
+		var il := mat_info_lbls[t] as Label
+		if mf_font != null and mf_font.get_multiline_string_size(il.text, HORIZONTAL_ALIGNMENT_CENTER, il.size.x, 12).y > il.size.y + 3.0:
+			multiline_ok = false
+		if not _text_fits(mat_name_lbls[t] as Label) or not _text_fits(mat_tag_lbls[t] as Label) or not _text_fits(mat_use_lbls[t] as Label):
+			multiline_ok = false
+	_scene_check(rows_in_ok, "器图谱每卡文字均在卡片矩形内不串行")
+	_scene_check(card_rects_ok and not refine_bar_panel.get_global_rect().intersects(mat_close_panel.get_global_rect()), "5 张器图谱卡互不重叠且不与顶部精炼条/关闭键重叠")
+	_scene_check(multiline_ok, "器图谱专长说明换行高度与卡片标题/标签/按钮文字自适应不溢出")
 
-	econ.bank = float(econ.fee_of(1)) + 5000.0
-	_click_at((mat_use_panels[1] as Panel).get_global_rect().get_center())
+	# 未解锁升品时点击拒绝
+	econ.refine_unlocked = false
+	econ.bank = 1.0e8
+	_click_at((mat_refine_panels[0] as Panel).get_global_rect().get_center())
 	_drain_events()
-	_scene_check(bool(econ.tier_unlocked[1]) and int(econ.next_tier) == 1, "在材料库点击解锁精银并自动设为下炉材料")
+	_scene_check(int(econ.tier_rank[0]) == 0 and String(_toast_text).contains("收手满 5 次"), "未解锁升品时点击升品按钮被拒绝并提示收手 5 次解锁")
 
+	# 点击器图谱卡片：本炉不打断、下炉生效、免费不加价、弹窗自动关闭
+	var t_before_sel := int(econ.sel_tier)
+	_click_at((mat_row_panels[2] as Panel).get_global_rect().get_center())
+	_drain_events()
+	_refresh_ui()
+	_scene_check(not mat_open and int(econ.next_tier) == 2 and int(econ.sel_tier) == t_before_sel and String(_toast_text).contains("下一炉"), "点击法宝谱卡片后设为下一炉图谱、不打断本炉、自动关窗并明确提示")
+	_ensure_test_pot()
+	econ.cash_out()
+	_drain_events()
+	_scene_check(int(econ.sel_tier) == 2 and int(econ.fatigue_need()) == 12, "收手后新炉使用所选法宝谱立绘且充能格数与其他谱系一致（无谱系战力差）")
+
+	# 升品按钮 + 弹窗快捷键 1~5 选谱与空格升品
 	econ.refine_unlocked = true
 	econ.bank = 1.0e8
-	var st_before_ref := float(econ.raw_stake_for(1, 1))
-	_click_at((mat_refine_panels[1] as Panel).get_global_rect().get_center())
-	_drain_events()
-	_scene_check(int(econ.tier_rank[1]) == 1 and absf(float(econ.raw_stake_for(1, 1)) - st_before_ref * 2.0) < 0.01, "在材料库点击升品使精银品阶 +1 且胚价翻倍")
-	_refresh_ui()
-	_key_press(KEY_ESCAPE)
-	_scene_check(not mat_open and not mat_overlay.visible, "按 Esc 关闭材料库弹窗")
-
-	# 4b. 「小注试新料」横条：排版不重叠不溢出、点击一键解锁并切小注、差钱正确拒绝
-	econ.select_tier(1)
-	econ.set_bet_mode(1)
-	econ.bank = 30000.0
 	_key_press(KEY_M)
 	_drain_events()
 	_refresh_ui()
-	var mt_in_ok := true
-	var mt_r := mat_trial_panel.get_global_rect()
-	if not mat_panel.get_global_rect().encloses(mt_r):
-		mt_in_ok = false
-	for row_p in mat_row_panels:
-		if (row_p as Panel).get_global_rect().intersects(mt_r):
-			mt_in_ok = false
-	for ml in [mat_trial_lbl_t, mat_trial_lbl_d, mat_trial_lbl_btn]:
-		if not mt_r.encloses((ml as Label).get_global_rect()) or not _text_fits(ml as Label):
-			mt_in_ok = false
-	_scene_check(mt_in_ok and _can_afford_next_tier_trial(), "材料库「一键试新料」横条与行卡零重叠、文字不溢出且可试态正确")
-	_click_at(mat_trial_btn.get_global_rect().get_center())
-	await _wait_frames(2)
-	_scene_check(bool(econ.tier_unlocked[2]) and int(econ.next_tier) == 2 and int(econ.bet_mode) == 1 and not mat_open and String(_toast_text).contains("试新料") and absf(float(econ.raw_stake_for(2)) - 5000.0 * pow(2.0, float(econ.tier_rank[2]))) < 0.01, "点击一键试新料成功解锁大金并换用、保持标准本钱无注额倍率且提示清楚")
-	# 差钱置灰拒绝测试
-	econ.bank = 100.0
-	econ.select_tier(2)
-	_key_press(KEY_M)
+	var st_before_ref := float(econ.raw_stake_for(0, 1))
+	_click_at((mat_refine_panels[0] as Panel).get_global_rect().get_center())
 	_drain_events()
-	_refresh_ui()
-	_click_at(mat_trial_btn.get_global_rect().get_center())
-	await _wait_frames(2)
-	_scene_check(not bool(econ.tier_unlocked[3]) and int(econ.next_tier) == 2 and String(_toast_text).contains("解锁费还差"), "钱袋不足时一键试新料不扣费不解锁并提示差额")
+	_scene_check(int(econ.tier_rank[0]) == 1 and int(econ.tier_rank[4]) == 1 and absf(float(econ.raw_stake_for(0, 1)) - st_before_ref * 2.0) < 0.01, "器图谱上方点击升品使全局炉品 +1 且所有图谱每炉本钱同步翻倍")
+	_key_press(KEY_3)
+	_scene_check(not mat_open and int(econ.next_tier) == 2, "器图谱弹窗按数字键 3 选用第 3 张（法宝谱）并关窗")
+	_key_press(KEY_M)
+	_key_press(KEY_SPACE)
+	_drain_events()
+	_scene_check(mat_open and int(econ.tier_rank[0]) == 2, "器图谱弹窗内按空格直接升炉品且弹窗保持打开")
 	_key_press(KEY_ESCAPE)
-	econ.select_tier(0)
-	econ.set_bet_mode(1)
-	econ.bank = 5000.0
-	_refresh_ui()
+	_scene_check(not mat_open and not mat_overlay.visible, "按 Esc 关闭器图谱弹窗")
+	_key_press(KEY_M)
+	_key_press(KEY_1)
+	_scene_check(not mat_open and int(econ.next_tier) == 0, "器图谱按数字键 1 切回神兵谱并关窗")
+	econ.next_tier = 0
 
 	# 5. 狂暴解锁与符牌三选一
 	econ.max_level_reached = maxi(int(econ.max_level_reached), 5)
@@ -3115,9 +3120,9 @@ func _run_autotest() -> void:
 	_scene_check(not bool(econ.offer_open) and econ.relics.size() >= 1, "选择第一张符牌成功装上")
 
 	# 5b. 符牌大白话表述与等级进阶提示：标签、名字、已有等级→选后等级、描述均在框内不压按钮
-	econ.relics["guard"] = 1
+	econ.relics["cap_sh"] = 1
 	econ.relics["frenzy"] = 0
-	econ.offer_choices = ["guard", "frenzy", "great"]
+	econ.offer_choices = ["cap_sh", "frenzy", "great"]
 	econ.offer_open = true
 	_sync_offer_overlay()
 	_refresh_ui()
@@ -3131,6 +3136,47 @@ func _run_autotest() -> void:
 	econ.offer_open = false
 	econ.offer_choices.clear()
 	_sync_offer_overlay()
+
+	# 5c. V7 新 8 符牌池图标齐全、三张原创规则牌卡片文字不越界不压按钮、叠锋层数徽章显示
+	var icon_ok := true
+	for rid_new in Econ3.RELIC_POOL:
+		if _icon_for_relic(String(rid_new)) == null:
+			icon_ok = false
+	_scene_check(icon_ok and Econ3.RELIC_POOL.size() == 8 and Econ3.RELIC_POOL.has("forge_cold") and Econ3.RELIC_POOL.has("steel_core") and Econ3.RELIC_POOL.has("stack_edge"), "新 8 符牌池图标全部有效加载且三张原创规则牌在池内")
+
+	econ.relics["forge_cold"] = 1
+	econ.relics["stack_edge"] = 1
+	econ.relics["steel_core"] = 0
+	econ.offer_choices = ["forge_cold", "steel_core", "stack_edge"]
+	econ.offer_open = true
+	_sync_offer_overlay()
+	_refresh_ui()
+	var nfit := true
+	for oi2 in 3:
+		var ndl := offer_desc_lbls[oi2] as Label
+		var nfnt: Font = ndl.get_theme_font("font")
+		if nfnt == null or nfnt.get_multiline_string_size(ndl.text, HORIZONTAL_ALIGNMENT_LEFT, ndl.size.x, 15).y > ndl.size.y + 2.0:
+			nfit = false
+		if not _text_fits(offer_name_lbls[oi2] as Label) or not _text_fits(offer_tag_lbls[oi2] as Label):
+			nfit = false
+	_scene_check(nfit and String(offer_name_lbls[0].text) == "寒铁淬火" and String(offer_name_lbls[1].text) == "百炼钢骨" and String(offer_name_lbls[2].text) == "百炼叠锋", "三张原创规则牌名称、标签与两行大白话描述完整显示在卡片内")
+	econ.offer_open = false
+	econ.offer_choices.clear()
+	_sync_offer_overlay()
+
+	_ensure_test_pot()
+	econ.heat_guard_hits = 0
+	econ.combo_streak = 4
+	_refresh_ui()
+	_scene_check(heat_badge_panel.visible and String(lbl_heat_badge.text).contains("4"), "百炼叠锋达到 4 层连升时信息牌显示连升层数徽章")
+	econ.heat_guard_hits = 5
+	_refresh_ui()
+	_scene_check(heat_badge_panel.visible and String(lbl_heat_badge.text).contains("5") and String(lbl_heat_badge.text).contains("护胚"), "传火护胚激活时优先显示剩余护胚锤数徽章")
+	econ.heat_guard_hits = 0
+	econ.combo_streak = 0
+	econ.relics["stack_edge"] = 0
+	_refresh_ui()
+	_scene_check(not heat_badge_panel.visible, "无传火护胚且无连锋层数时小徽章自动隐藏不占画面")
 
 	# 6. 珍宝阁与自动锻打
 	econ.cashout_count = maxi(int(econ.cashout_count), 10)
@@ -3164,17 +3210,18 @@ func _run_autotest() -> void:
 			if not rr.encloses((l as Label).get_global_rect()):
 				craft_rows_ok = false
 	_scene_check(craft_rows_ok, "秘技每行文字与购买按钮均在行卡内不串行")
+	_scene_check(craft_row_panels.size() == 3 and craft_buy_panels.size() == 3, "秘技已精简为 3 项且行卡与按钮数量一致")
 	_click_at((craft_buy_panels[0] as Panel).get_global_rect().get_center())
 	_drain_events()
-	_scene_check(int(econ.craft["start"]) == 1, "点击购买秘制抢火升级成功")
+	_scene_check(int(econ.craft["value"]) == 1, "点击购买千锤精锻升级成功")
 	_key_press(KEY_2)
 	_drain_events()
-	_scene_check(int(econ.craft["value"]) == 1, "在秘技弹窗按数字键 2 购买淬火锋锐成功")
+	_scene_check(int(econ.craft["fatigue"]) == 1, "在秘技弹窗按数字键 2 购买恒温炉膛成功")
 	var dur_before_ext := float(econ.frenzy_duration())
-	_key_press(KEY_5)
+	_key_press(KEY_3)
 	_drain_events()
 	_refresh_ui()
-	_scene_check(int(econ.craft.get("frz_ext", 0)) == 1 and absf(float(econ.frenzy_duration()) - (dur_before_ext + 0.4)) < 0.01 and String(craft_desc_lbls[4].text).contains("→"), "数字键 5 购买狂暴延烧成功且狂暴时长进阶 +0.4 秒")
+	_scene_check(int(econ.craft.get("frz_ext", 0)) == 1 and absf(float(econ.frenzy_duration()) - (dur_before_ext + 0.4)) < 0.01 and String(craft_desc_lbls[2].text).contains("→"), "数字键 3 购买狂暴延烧成功且狂暴时长进阶 +0.4 秒")
 	_key_press(KEY_ESCAPE)
 	_scene_check(not craft_open and not craft_overlay.visible, "Esc 关闭秘技弹窗")
 
@@ -3237,7 +3284,11 @@ func _run_autotest() -> void:
 	for m_u in range(5):
 		if tex_ingots[m_u].size() != 31 or not _all_textures_distinct(m_u):
 			all_mat_ok = false
-	_scene_check(all_mat_ok, "全部 5 种材质各有 31 张互不相同且可用的独立立绘（共 155 张）")
+	var art_paths_set := {}
+	for row_p in INGOT_ART:
+		for pth in row_p:
+			art_paths_set[String(pth)] = true
+	_scene_check(all_mat_ok and art_paths_set.size() == 155, "5 大器图谱各有 31 张互不相同且可用的独立立绘（155 个立绘文件路径全不重复）")
 
 	var exact_lv_ok := true
 	for test_lv in range(31):
@@ -3261,12 +3312,16 @@ func _run_autotest() -> void:
 	_last_tier = -1
 	_last_indep_lv = -1
 	_step_visuals(0.016)
-	_scene_check(item_tex.texture == _get_ingot_tex(4, 30) and _ingot_label(4, 30).contains("天玺"), "翡翠满级 +30 精确显示翡翠专属天玺立绘与器型名")
+	_scene_check(item_tex.texture == _get_ingot_tex(4, 30) and _ingot_label(4, 30) == "九鼎归一", "重器谱满级 +30 精确显示重器专属九鼎归一立绘与独立器型名")
 	_scene_check(_ingot_label(2, 14) != _ingot_label(2, 15) and _ingot_label(1, 3) != _ingot_label(1, 4), "相邻 +1 等级的器型名称各不相同")
-	var names_set := {}
-	for lv_n in range(31):
-		names_set[_ingot_label(2, lv_n)] = true
-	_scene_check(names_set.size() == 31, "同一材质 31 个等级的宝物专属名称 31 个全部互不相同（跨品类宝物谱系）")
+	var names_all := {}
+	for t_nm in 5:
+		var names_set := {}
+		for lv_n in range(31):
+			names_set[_ingot_label(t_nm, lv_n)] = true
+			names_all[_ingot_label(t_nm, lv_n)] = true
+		_scene_check(names_set.size() == 31, "器图谱 %d 的 31 个等级专属宝物名称全部互不相同" % t_nm)
+	_scene_check(names_all.size() == 155, "5 大器图谱 155 件宝物名称全局 155 个全部唯一")
 
 	# 抛光扫掠触发检查
 	econ.force_queue.clear()
@@ -3337,7 +3392,7 @@ func _run_autotest() -> void:
 	_key_press(KEY_P)
 	_scene_check(tujian_open and tujian_overlay.visible, "按 P 键打开百炼图鉴弹窗")
 	_key_press(KEY_5)
-	_scene_check(tujian_tier == 4, "图鉴内按数字键 5 切到翡翠卷")
+	_scene_check(tujian_tier == 4, "图鉴内按数字键 5 切到重器卷")
 	_key_press(KEY_RIGHT)
 	_scene_check(tujian_tier == 0, "图鉴内按右方向键循环切回第 1 卷")
 	_check_labels_inside([tujian_lbl_total, tujian_lbl_hint, tujian_lbl_sub], tujian_panel_node, "图鉴总数/副标题/底部提示标签均在面板内部")
@@ -3354,7 +3409,7 @@ func _run_autotest() -> void:
 	_tujian_record(0, 5)
 	_tujian_dirty_ui = true
 	_sync_tujian()
-	_scene_check(String((tujian_card_nm_lbls[5] as Label).text) == String(LEVEL_NAMES[5]) and (tujian_card_icons[5] as TextureRect).modulate.r > 0.99 and String((tujian_card_nm_lbls[4] as Label).text) == "？？？" and (tujian_card_icons[4] as TextureRect).modulate.r < 0.3, "已点亮的等级显示立绘原名，未点亮的等级只显示暗影剪影与问号")
+	_scene_check(String((tujian_card_nm_lbls[5] as Label).text) == _ingot_label(0, 5) and (tujian_card_icons[5] as TextureRect).modulate.r > 0.99 and String((tujian_card_nm_lbls[4] as Label).text) != "？？？" and String((tujian_card_nm_lbls[6] as Label).text) == "？？？", "连续点亮：已点亮的等级显示独立器型名，未达最高级的格子只显示剪影与问号")
 
 	# 集齐一卷豪赏只发一次
 	tujian_masks[0] = (1 << 31) - 1 - (1 << 30)
@@ -3367,14 +3422,14 @@ func _run_autotest() -> void:
 	_scene_check(bool(tujian_claimed[0]) and tj_bank1 - tj_bank0 >= 5999.0 and absf(float(econ.bank) - tj_bank1) < 0.01, "集齐单卷自动发放一次性文钱豪赏且不重复发放")
 	_set_tujian(false)
 
-	# 台面上真实锻造等级自动点亮
+	# 台面上真实锻造等级自动连续点亮 0..lv（打到几级连亮几级，中间无空洞）
 	tujian_masks = [0, 0, 0, 0, 0]
 	_ensure_test_pot()
 	econ.sel_tier = 0
 	econ.level = 3
 	econ._sync_value()
 	_step_visuals(0.016)
-	_scene_check((int(tujian_masks[0]) & (1 << 3)) != 0 and (int(tujian_masks[0]) & (1 << 2)) == 0, "台面上器物所在等级自动点亮对应图鉴位、未到过等级不点亮")
+	_scene_check(int(tujian_masks[0]) == ((1 << 4) - 1), "台面器物到 +3 时连续点亮 0～+3 共 4 格、+4 仍未点亮（无空洞）")
 
 	# 分级特效随等级加强：lv30 流光与光环强于 lv2
 	econ.level = 2
@@ -3544,33 +3599,31 @@ func _run_autotest() -> void:
 	_tujian_dirty_ui = true
 	_sync_tujian()
 	_scene_check(not _hammer_skin_unlocked(1) and not _equip_hammer(5) and hammer_eq == 0 and String((_wh_btn_lbls[5] as Label).text) == "未解锁", "未达点亮数时典藏锤锁定、调用装备接口被拒绝且显示未解锁")
-	# 门槛 [0, 8, 12, 20, 35, 65]：第 8 件点亮时跨越 8 门槛自动解锁并换上赤铜百炼锤
-	tujian_masks[0] = (1 << 7) - 1  # 粗铜 0..6 共 7 件（还未到 8 件）
-	_sync_hammer_skin()
-	_scene_check(not _hammer_skin_unlocked(1), "点亮 7 件时尚未解锁赤铜百炼锤（门槛精确为 8 件）")
-	_tujian_record(0, 7)  # 第 8 件
-	_refresh_ui()
-	_scene_check(hammer_eq == 1 and hammer_tex.texture == tex_hammers[1] and String((_wh_btn_lbls[1] as Label).text) == "✓ 当前装备中", "图鉴累计点亮满8件瞬间自动解锁并装备赤铜百炼锤、锤柜按钮显示当前装备中")
-	# 累计 12 件（粗铜 8 + 精银 4）自动解锁寒霜白银锤，并可手动换回初始锤
-	for lv_b in 3:
-		_tujian_record(1, lv_b)
-	_scene_check(hammer_eq == 1 and _tujian_total_count() == 11, "累计 11 件时仍装备赤铜百炼锤（未误跨 12 件门槛）")
-	_tujian_record(1, 3)  # 第 12 件
-	_scene_check(hammer_eq == 2 and _hammer_skin_unlocked(2) and hammer_tex.texture == tex_hammers[2], "图鉴累计12件自动解锁并换上寒霜白银锤")
+	# 动态门槛校验：按 HAMMER_SKIN_REQ 逐档验证「差 1 件未解锁 → 点亮第 N 件自动解锁并换上」
+	for k in range(1, 6):
+		var reqk := int(HAMMER_SKIN_REQ[k])
+		var need_add := (reqk - 1) - _tujian_total_count()
+		for t in 5:
+			if need_add <= 0:
+				break
+			var cnt_t := _tujian_mask_count(int(tujian_masks[t]))
+			var add_t := mini(31 - cnt_t, need_add)
+			tujian_masks[t] = (1 << (cnt_t + add_t)) - 1
+			need_add -= add_t
+		_tujian_dirty_ui = true
+		_sync_hammer_skin()
+		_refresh_ui()
+		var not_yet: bool = (_tujian_total_count() == reqk - 1) and (not _hammer_skin_unlocked(k))
+		var target_t := 0
+		for t in 5:
+			if _tujian_mask_count(int(tujian_masks[t])) < 31:
+				target_t = t
+				break
+		_tujian_record(target_t, _tujian_mask_count(int(tujian_masks[target_t])))
+		_tujian_dirty_ui = true
+		_refresh_ui()
+		_scene_check(not_yet and _tujian_total_count() == reqk and hammer_eq == k and hammer_tex.texture == tex_hammers[k] and _hammer_skin_unlocked(k), "图鉴累计 %d 件未解锁、恰好 %d 件瞬间自动解锁并换上第 %d 把典藏锤" % [reqk - 1, reqk, k + 1])
 	_scene_check(_equip_hammer(0) and hammer_eq == 0 and hammer_tex.texture == tex_hammers[0], "已解锁外观可随时换回初始工匠雕花锤且锤子贴图同步更新")
-	# 高阶三档门槛校验：20 件鎏金宝石战锤、35 件赤玉龙晶锤、65 件混元九天龙皇锤
-	# 当前已点亮：粗铜 8 + 精银 4 = 12 件
-	tujian_masks[2] = 0xFF  # 大金卷点亮 8 件 → 累计 12 + 8 = 20 件
-	tujian_masks[3] = 0xFF  # 赤金卷点亮 8 件 → 累计 20 + 8 = 28 件（够 20 档、不够 35 档）
-	_sync_hammer_skin()
-	_scene_check(_tujian_total_count() == 28 and _hammer_skin_unlocked(3) and not _hammer_skin_unlocked(4) and _equip_hammer(3), "累计 28 件解锁 20 件档鎏金宝石战锤，但未达 35 件赤玉龙晶锤仍锁定")
-	tujian_masks[1] = (1 << 11) - 1  # 精银从 4 补到 11 件（+7）→ 累计 28 + 7 = 35 件整
-	_sync_hammer_skin()
-	_scene_check(_tujian_total_count() == 35 and _hammer_skin_unlocked(4) and not _hammer_skin_unlocked(5), "累计恰好 35 件解锁赤玉龙晶锤，而 65 件档混元九天龙皇锤仍锁定")
-	tujian_masks[0] = (1 << 31) - 1  # 粗铜补满 31 件（+23）→ 累计 35 + 23 = 58 件（仍 <65）
-	tujian_masks[4] = (1 << 7) - 1  # 翡翠卷点亮 7 件 → 累计 58 + 7 = 65 件整
-	_sync_hammer_skin()
-	_scene_check(_tujian_total_count() == 65 and _hammer_skin_unlocked(5) and _equip_hammer(5), "累计恰好 65 件解锁并可装备终极外观锤混元九天龙皇锤")
 	_key_press(KEY_TAB)
 	_refresh_ui()
 	_scene_check(tujian_view == 0 and (tujian_card_panels[0] as Panel).visible, "锤柜内按 Tab 键切回宝物图鉴并恢复宝物卡片显示")
@@ -3624,7 +3677,7 @@ func _run_autotest() -> void:
 	# 19. 本局整局序列化往返、脏数据拒绝与「重新开一局」二次确认
 	econ.bank = 88888.0
 	econ.level = 7
-	econ.tier_rank = [2, 3, 0, 0, 0]
+	econ.tier_rank = [4, 4, 4, 4, 4]
 	econ.owned_treasures[0] = true
 	econ.craft["frz_ext"] = 2
 	econ.cashout_count = 12
@@ -3632,7 +3685,7 @@ func _run_autotest() -> void:
 	var econ_clone = Econ3.new(999)
 	econ_clone.drain_events()
 	var apply_ok: bool = econ_clone.apply_save_dict(snap_d)
-	_scene_check(apply_ok and absf(econ_clone.bank - 88888.0) < 0.01 and int(econ_clone.level) == 7 and int(econ_clone.tier_rank[1]) == 3 and bool(econ_clone.owned_treasures[0]) and int(econ_clone.craft["frz_ext"]) == 2 and absf(econ_clone.frenzy_duration() - (2.6 + 0.8)) < 0.001, "本局存档序列化往返完整恢复钱袋/等级/品阶/珍宝/狂暴进阶秘技")
+	_scene_check(apply_ok and absf(econ_clone.bank - 88888.0) < 0.01 and int(econ_clone.level) == 7 and int(econ_clone.tier_rank[1]) == 4 and bool(econ_clone.owned_treasures[0]) and int(econ_clone.craft["frz_ext"]) == 2 and absf(econ_clone.frenzy_duration() - (2.4 + 0.8)) < 0.001, "本局存档序列化往返完整恢复钱袋/等级/全局炉品/珍宝/狂暴延烧秘技")
 	var bad_d := {"ver": 99, "bank": 100.0}
 	_scene_check(not econ_clone.apply_save_dict(bad_d) and absf(econ_clone.bank - 88888.0) < 0.01, "版本不符的坏存档被拒绝且不覆盖现有进度")
 	# 二次确认重开按钮（不触发真实磁盘写入，因测试环境 _run_save_now 自动跳过）
@@ -3726,15 +3779,15 @@ func _run_capture() -> void:
 	econ.tickets_unlocked = true
 	econ.treasure_unlocked = true
 	econ.relic_tickets = 2
-	econ.relics = {"guard": 1, "lucky": 2, "great": 1, "simmer": 1}
+	econ.relics = {"cap_sh": 1, "steel_core": 2, "forge_cold": 2, "stack_edge": 1}
 	econ.owned_treasures[0] = true
 	econ.owned_treasures[1] = true
-	econ.tier_unlocked = [true, true, true, true, false]
-	econ.tier_rank = [1, 3, 2, 0, 0]
+	econ.tier_unlocked = [true, true, true, true, true]
+	econ.tier_rank = [6, 6, 6, 6, 6]
 	econ.next_tier = 2
 	econ.sel_tier = 2
 	econ.auto_unlocked = true
-	econ.craft = {"start": 2, "value": 4, "fatigue": 2, "salvage": 1}
+	econ.craft = {"value": 4, "fatigue": 2, "frz_ext": 2}
 	econ.bank = 3280000.0
 	_bank_shown = econ.bank
 	econ.stake = float(econ.raw_stake_for(2))
@@ -3756,7 +3809,7 @@ func _run_capture() -> void:
 	econ.sel_tier = 4
 	econ.next_tier = 4
 	econ.tier_unlocked = [true, true, true, true, true]
-	econ.tier_rank = [2, 4, 6, 10, 18]
+	econ.tier_rank = [20, 20, 20, 20, 20]
 	econ.stake = float(econ.raw_stake_for(4))
 	econ.level = 30
 	econ.extra_mult = 1.28
@@ -3808,10 +3861,9 @@ func _run_capture() -> void:
 	help_open = false
 	help_overlay.visible = false
 
-	# 9. 符牌三选一浮层（展示一张已有符牌升阶、一张新狂暴时间符牌）
-	econ.relics["guard"] = 1
+	# 9. 符牌三选一浮层（展示 V7 三张原创规则牌）
 	econ.offer_open = true
-	econ.offer_choices = ["guard", "frenzy", "great"]
+	econ.offer_choices = ["forge_cold", "steel_core", "stack_edge"]
 	_sync_offer_overlay()
 	_toast_t = 0.0
 	await _wait_frames(3)
@@ -3991,7 +4043,7 @@ func _run_capture() -> void:
 	_sync_hammer_skin()
 	econ.sel_tier = 4
 	econ.on_table = true
-	econ.tier_rank = [0, 0, 0, 0, 18]
+	econ.tier_rank = [18, 18, 18, 18, 18]
 	econ.stake = float(econ.raw_stake_for(4))
 	econ.level = 30
 	econ._sync_value()
@@ -4127,7 +4179,12 @@ func _tujian_load() -> void:
 	if cfg.load("user://gunlu_tujian.cfg") != OK:
 		return
 	for t in 5:
-		tujian_masks[t] = maxi(0, int(cfg.get_value("tujian", "m%d" % t, 0))) & ((1 << 31) - 1)
+		var m0 := maxi(0, int(cfg.get_value("tujian", "m%d" % t, 0))) & ((1 << 31) - 1)
+		var hb := -1
+		for b in 31:
+			if (m0 & (1 << b)) != 0:
+				hb = b
+		tujian_masks[t] = 0 if hb < 0 else ((1 << (hb + 1)) - 1)
 		tujian_claimed[t] = bool(cfg.get_value("tujian", "c%d" % t, false))
 	tujian_all_claimed = bool(cfg.get_value("tujian", "all_bonus", false))
 	hammer_eq = clampi(int(cfg.get_value("hammer", "eq", 0)), 0, 5)
@@ -4135,7 +4192,7 @@ func _tujian_load() -> void:
 
 
 func _tujian_vol_bonus(t: int) -> float:
-	return float(Econ3.TIER_COST[clampi(t, 0, 4)]) * 120.0
+	return minf(Econ3.MAX_CAP, maxf(6000.0, float(econ.raw_stake_for(0, 1)) * 12.0))
 
 
 func _tujian_mask_count(mask: int) -> int:
@@ -4168,10 +4225,10 @@ func _tujian_record(t_idx: int, lv: int) -> void:
 	if (int(tujian_masks[t]) & bit) != 0:
 		return
 	var before_total := _tujian_total_count()
-	tujian_masks[t] = int(tujian_masks[t]) | bit
+	tujian_masks[t] = int(tujian_masks[t]) | ((1 << (l + 1)) - 1)
 	_tujian_dirty_ui = true
 	var need_save := true
-	# 单卷集齐豪赏：该料中注胚价 x120 文（纯一次性钱袋奖励，不改动任何概率与曲线）
+	# 单卷集齐豪赏：随当前炉品本钱放大的一次性钱袋豪赏（不改动任何概率与曲线）
 	if _tujian_mask_count(int(tujian_masks[t])) >= 31 and not bool(tujian_claimed[t]):
 		tujian_claimed[t] = true
 		var bonus := _tujian_vol_bonus(t)
@@ -4179,19 +4236,19 @@ func _tujian_record(t_idx: int, lv: int) -> void:
 		sfx.play_fanfare()
 		_spawn_stars(40, GOLD)
 		_stage_ring_t = 0.52
-		_tujian_banner = "恭贺集齐【%s卷】！集齐豪赏 +%s 文已落袋！" % [String(Econ3.TIER_NAMES[t]), _fmt_money(bonus)]
+		_tujian_banner = "集齐【%s】！豪赏 +%s 文已落袋！" % [String(Econ3.LINE_INFO[t]["tab"]), _fmt_money(bonus)]
 		_toast_text = _tujian_banner
 		_toast_t = 4.5
 	# 全 5 卷 155 件大圆满宗师赏（一次性）
 	if not tujian_all_claimed and _tujian_all_volumes_done():
 		tujian_all_claimed = true
-		var grand := float(Econ3.TIER_COST[4]) * 600.0
+		var grand := minf(Econ3.MAX_CAP, maxf(300000.0, float(econ.raw_stake_for(0, 1)) * 120.0))
 		econ.bank = minf(Econ3.MAX_CAP, float(econ.bank) + grand)
 		sfx.play_fanfare()
 		sfx.play_cash()
 		_spawn_stars(80, GOLD)
 		_stage_ring_t = 0.52
-		_tujian_banner = "万世宗师！全 155 件宝物大圆满，宗师豪赏 +%s 文！" % _fmt_money(grand)
+		_tujian_banner = "宗师大圆满！全 155 件集齐，豪赏 +%s 文！" % _fmt_money(grand)
 		_toast_text = _tujian_banner
 		_toast_t = 6.0
 	# 典藏锤纯外观里程碑：图鉴累计点亮跨越 15/35/65/100/155 件时解锁新锤并自动换上
@@ -4207,7 +4264,7 @@ func _tujian_record(t_idx: int, lv: int) -> void:
 		_sync_hammer_skin()
 		sfx.play_fanfare()
 		_spawn_stars(45, GOLD)
-		var hm_msg := "喜提典藏锤【%s】已自动换上（图鉴左上「典藏锤柜」可换）" % String(HAMMER_SKIN_NAMES[best_k])
+		var hm_msg := "喜提典藏锤【%s】已换上！" % String(HAMMER_SKIN_NAMES[best_k])
 		_tujian_banner = (_tujian_banner + " ｜ " + hm_msg) if _tujian_banner != "" else (hm_msg + "！")
 		_toast_text = _tujian_banner
 		_toast_t = 5.5
@@ -4397,12 +4454,14 @@ func _sync_tujian() -> void:
 
 	if _tujian_dirty_ui and tujian_view == 0:
 		tujian_lbl_total.text = "已点亮 %d/155" % _tujian_total_count()
-		var sub_default := "打出来过的器物自动点亮立绘并永久记录 · 未点亮的只留剪影 · 集齐一卷立领巨额豪赏"
+		var sub_default := "5 卷器图谱共 155 件独立宝物 · 打到几级就连续点亮到几级 · 集齐一卷立领豪赏"
 		tujian_lbl_sub.text = _tujian_banner if _tujian_banner != "" else sub_default
+		tujian_lbl_sub.clip_text = true
+		_fit_font(tujian_lbl_sub, tujian_lbl_sub.text, 13, 10)
 		tujian_lbl_sub.add_theme_color_override("font_color", GREEN.darkened(0.15) if _tujian_banner != "" else INK_SOFT)
 		for t in 5:
 			var cnt := _tujian_mask_count(int(tujian_masks[t]))
-			(tujian_tab_lbls[t] as Label).text = "%s %d/31" % [String(Econ3.TIER_NAMES[t]), cnt]
+			(tujian_tab_lbls[t] as Label).text = "%s %d/31" % [String(Econ3.LINE_INFO[t]["tab"]), cnt]
 			var sel := (t == tujian_tier)
 			(tujian_tab_panels[t] as Panel).add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.91, 0.64) if sel else PAPER_WARM, TIER_FX[t]["ring"] if sel else (GOLD_BORDER if cnt >= 31 else BORDER_SOFT), 3 if sel else 2, 12, false))
 
@@ -4413,7 +4472,7 @@ func _sync_tujian() -> void:
 			var ic: TextureRect = tujian_card_icons[i]
 			ic.texture = _get_ingot_tex(cur_t, i)
 			ic.modulate = Color(1, 1, 1, 1) if seen else Color(0.15, 0.20, 0.18, 0.82)
-			(tujian_card_nm_lbls[i] as Label).text = String(LEVEL_NAMES[i]) if seen else "？？？"
+			(tujian_card_nm_lbls[i] as Label).text = _ingot_label(cur_t, i) if seen else "？？？"
 			(tujian_card_nm_lbls[i] as Label).add_theme_color_override("font_color", INK if seen else INK_SOFT)
 			(tujian_card_ck_lbls[i] as Label).text = "✓" if seen else ""
 			(tujian_card_panels[i] as Panel).add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.965, 0.88) if seen else Color(0.91, 0.90, 0.86), TIER_FX[cur_t]["ring"] if seen else BORDER_SOFT, 2 if seen else 1, 12, false))
@@ -4464,7 +4523,7 @@ func _sync_tujian() -> void:
 				if seen:
 					hint_txt = "+%d %s 已点亮收录 ✓（%s）" % [i, _ingot_label(cur_t, i), String(Econ3.TIER_NAMES[cur_t])]
 				else:
-					hint_txt = "未点亮目标：用【%s】锻造至 +%d 即可点亮「%s」（%s）" % [String(Econ3.TIER_NAMES[cur_t]), i, String(LEVEL_NAMES[i]), _fmt_money(float(Econ3.TIER_COST[cur_t]) * 120.0) + " 集齐豪赏等你拿"]
+					hint_txt = "未点亮目标：在器图谱（M）选【%s】锻造至 +%d 点亮「%s」（集齐卷豪赏 +%s 文）" % [String(Econ3.TIER_FULL_NAMES[cur_t]), i, _ingot_label(cur_t, i), _fmt_money(_tujian_vol_bonus(cur_t))]
 				break
 	else:
 		hint_txt = "纯外观收藏 · 不改变任何数值 · 点已解锁的锤子立即换上（也可按数字键 1~6） · Tab / 左上按钮返回图鉴"
@@ -4707,7 +4766,7 @@ func _tut_step_text(st: int) -> String:
 		3:
 			return "【4/5 亲手试一炉】现在自己试！锤几锤看碎率变化，觉得赚够了就按 S 或点绿钮收手落袋。"
 		4:
-			return "【5/5 上手啦】图鉴 P 集宝物换典藏锤（点亮8件得首把新锤）！满2次 M 换料、满6次精炼，H 看说明。"
+			return "【5/5 上手啦】图鉴 P 收 155 件宝物换典藏锤！收手2次按 M 免费换器图谱，满5次在 M 里升炉品本钱。H 看说明。"
 	return ""
 
 
@@ -4896,13 +4955,16 @@ func _push_web_telemetry() -> void:
 		"craft_open": bool(craft_open),
 		"bet_mode": int(econ.bet_mode),
 		"next_tier": int(econ.next_tier),
+		"sel_tier": int(econ.sel_tier),
+		"rank": int(econ.tier_rank[0]),
+		"refine_unlocked": bool(econ.refine_unlocked),
 		"tier1_unlocked": bool(econ.tier_unlocked[1]),
 		"auto_target": int(econ.auto_target),
 		"stance": int(econ.stance),
 		"stance_unlocked": bool(econ.stance_unlocked),
 		"stake_unlocked": bool(econ.stake_unlocked),
 		"charge": int(econ.charge),
-		"can_trial": _can_afford_next_tier_trial(),
+		"can_refine": _can_afford_refine_now(),
 		"can_craft": _can_afford_craft_any(),
 		"toast": String(_toast_text),
 		"fs_toggles": int(_fs_toggles),
