@@ -1167,15 +1167,15 @@ func _build_scene() -> void:
 	bg_skin_btn_panel = add_panel(self, RECT_BG_SKIN, PAPER, GOLD_BORDER, 10, false)
 	lbl_bg_skin = add_lbl(bg_skin_btn_panel, Vector2.ZERO, bg_skin_btn_panel.size, "背景：景泰蓝", 13, INK, true)
 
-	# 左栏赌具箱
+	# 左栏符牌与强化（开局即展示全部 8 种符牌，顶部写明解锁条件与进度）
 	left_panel = add_panel(self, RECT_LEFT_PANEL, PAPER_WARM, GOLD_BORDER, 20)
 	add_tex(left_panel, Vector2(18, 12), Vector2(30, 30), tex_gift)
-	add_lbl(left_panel, Vector2(52, 10), Vector2(140, 34), "赌具箱", 22, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	add_lbl(left_panel, Vector2(52, 10), Vector2(150, 34), "符牌与强化", 21, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
 	shop_btn_panel = add_panel(left_panel, Rect2(14, 44, 182, 104), Color(1.0, 0.94, 0.74), GOLD, 16, false)
-	lbl_ticket_badge = add_lbl(shop_btn_panel, Vector2(6, 12), Vector2(170, 34), "有 1 张券！", 20, GOLD_DARK, true)
-	lbl_left_hint = add_lbl(shop_btn_panel, Vector2(10, 48), Vector2(162, 48), "点这里三选一\n挑一件强力符牌", 14, INK_SOFT)
+	lbl_ticket_badge = add_lbl(shop_btn_panel, Vector2(6, 10), Vector2(170, 32), "收手满 20 次解锁", 17, GOLD_DARK, true)
+	lbl_left_hint = add_lbl(shop_btn_panel, Vector2(10, 46), Vector2(162, 52), "解锁三选一抽符牌\n当前收手 0/20 次", 13, INK_SOFT)
 	lbl_left_hint.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	add_lbl(left_panel, Vector2(14, 156), Vector2(182, 24), "已装符牌（最多 3 级）", 13, INK_SOFT)
+	add_lbl(left_panel, Vector2(10, 156), Vector2(190, 24), "全部符牌（点一下看效果）", 13, INK_SOFT)
 	relic_slot_panels.clear()
 	relic_slot_labels.clear()
 	relic_slot_icons.clear()
@@ -1189,7 +1189,7 @@ func _build_scene() -> void:
 		relic_slot_labels.append(lb)
 	left_tip_lbl = add_lbl(left_panel, Vector2(12, 490), Vector2(186, 42), "收手5次送1张券\n鼠标停在符牌上看效果", 12, INK_SOFT)
 	left_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	left_panel.visible = false
+	left_panel.visible = true
 
 	# 右侧珍宝阁（上下卷各 4 件，phase_one_done 后自动切换下卷）
 	right_panel = add_panel(self, RECT_RIGHT_PANEL, PAPER_WARM, GOLD_BORDER, 20)
@@ -1277,7 +1277,7 @@ func _build_overlays() -> void:
 	offer_overlay.add_child(veil)
 	var op := add_panel(offer_overlay, Rect2(150, 84, 980, 544), PAPER, GOLD_BORDER, 26)
 	add_lbl(op, Vector2(0, 20), Vector2(980, 46), "挑一件赌具符牌", 32, INK, true)
-	add_lbl(op, Vector2(0, 70), Vector2(980, 28), "用掉 1 张兑换券 · 永久生效（每种符牌最多 3 级，数字键 1~3 快选）", 15, INK_SOFT)
+	add_lbl(op, Vector2(0, 70), Vector2(980, 28), "用掉 1 张兑换券 · 每种最多 3 级 · 卡片数字为「选后那一级」的效果（按 1~3 快选）", 15, INK_SOFT)
 	offer_card_rects.clear()
 	offer_name_lbls.clear()
 	offer_desc_lbls.clear()
@@ -1319,25 +1319,39 @@ func _build_overlays() -> void:
 	help_overlay.add_child(hv)
 	var hp := add_panel(help_overlay, HELP_PANEL_R, PAPER, GOLD_BORDER, 26)
 	help_panel_node = hp
-	add_lbl(hp, Vector2(0, 14), Vector2(780, 42), "怎 么 玩？六句话上手", 28, INK, true)
-	add_lbl(hp, Vector2(0, 58), Vector2(780, 24), "赌的是胆识，更是收手的时机", 14, INK_SOFT)
+	add_lbl(hp, Vector2(0, 12), Vector2(780, 40), "新 手 讲 解 · 怎 么 玩 怎 么 搭", 26, INK, true)
+	add_lbl(hp, Vector2(0, 54), Vector2(780, 24), "14 条一眼看懂 · 想边练边看？点左下角「重玩新手引导」（图鉴与锤皮跨局保留）", 14, INK_SOFT)
+	add_lbl(hp, Vector2(26, 86), Vector2(352, 26), "一、基础操作与本钱", 16, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	add_lbl(hp, Vector2(402, 86), Vector2(352, 26), "二、符牌获取与冲高流派", 16, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_LEFT)
 	var rules := [
-		"1. 空格锤它冲级、回车/S 收手落袋；没收手的估值，碎掉就亏光了。",
-		"2. 概率条：碎=爆炉、伤=掉1级、稳=不变、升=+1级、暴=+2级；同炉连锤会升温涨碎率。",
-		"3. Tab / 右键切锤势：搏锤冲级快大暴多，稳锤碎率低更抗揍。",
-		"4. M 器图谱：神兵/金玉/法宝/瑞兽/重器 5 类宝贝免费换，只换造型不加战力。",
-		"5. 器图谱里「升炉品」翻倍本钱；图鉴 P 收 155 件宝物，打到几级连亮几级。",
-		"6. 买齐 8 件镇店之宝大通关！诀窍：狂暴只免「碎」，G 秘技可加狂暴秒数。",
+		"1. 空格锤冲级 · S/回车收手",
+		"2. 碎爆·伤-1·稳留·升+1·暴+2",
+		"3. 没装兜的估值爆掉就没啦",
+		"4. 同炉连锤升温加碎，收手清零",
+		"5. Tab切锤势：搏锤快 · 稳锤稳",
+		"6. M换宝贝造型（概率相同）",
+		"7. M升炉品翻倍本钱 · 集8宝通关",
+		"8. 左栏8张全列出，点一下看效果",
+		"9. 收手满20次开三选一（送2券）",
+		"10. 之后每收手满5次送1张券",
+		"11. 钢骨+护炉：压爆率保命流",
+		"12. 寒铁淬火：连锤越锤越利流",
+		"13. 叠锋+四叶草：连升大暴流",
+		"14. 狂暴免碎！留7格充能冲高层",
 	]
 	help_rule_lbls.clear()
 	for i in rules.size():
-		var rl := add_lbl(hp, Vector2(36, 92 + i * 55), Vector2(708, 48), String(rules[i]), 17, INK, false, HORIZONTAL_ALIGNMENT_LEFT)
-		rl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		var col_i := 0 if i < 7 else 1
+		var row_i := i if i < 7 else i - 7
+		var rpos := Vector2(26 if col_i == 0 else 402, 118 + row_i * 46)
+		var rsz := Vector2(352, 44)
+		var rl := add_lbl(hp, rpos, rsz, String(rules[i]), 15, INK, false, HORIZONTAL_ALIGNMENT_LEFT)
+		rl.autowrap_mode = TextServer.AUTOWRAP_OFF
 		rl.custom_minimum_size = Vector2.ZERO
-		rl.size = Vector2(708, 48)
+		rl.set_meta("rpos", rpos)
+		rl.set_meta("rsz", rsz)
+		rl.size = rsz
 		help_rule_lbls.append(rl)
-	var foot_tip := add_lbl(hp, Vector2(16, 430), Vector2(748, 26), "快捷键：空格锻造 · S/回车收手 · Tab 锤势 · M 器图谱 · G 秘技 · P 图鉴", 13, INK_SOFT)
-	foot_tip.size = Vector2(748, 26)
 	var hcl_pos := HELP_CLOSE_R.position - HELP_PANEL_R.position
 	var hb2 := add_panel(hp, Rect2(hcl_pos.x, hcl_pos.y, HELP_CLOSE_R.size.x, HELP_CLOSE_R.size.y), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 14, false)
 	add_lbl(hb2, Vector2.ZERO, hb2.size, "知道啦（Esc / H）", 19, Color(1, 1, 1), true)
@@ -1623,9 +1637,19 @@ func _click_at(p: Vector2) -> void:
 	elif stance_box.visible and RECT_STANCE.has_point(p):
 		econ.toggle_stance()
 		_press_feedback("stance")
-	elif econ.tickets_unlocked and RECT_SHOP.has_point(p):
-		econ.open_relic_shop()
-		_sync_offer_overlay()
+	elif left_panel.visible and RECT_SHOP.has_point(p):
+		if bool(econ.tickets_unlocked):
+			econ.open_relic_shop()
+			_sync_offer_overlay()
+		else:
+			_toast_text = "三选一还没解锁：收手满 20 次开启（当前 %d/20 次）。点下方任意符牌可以先看效果！" % mini(20, int(econ.cashout_count))
+			_toast_t = 4.5
+			_refresh_ui()
+	elif left_panel.visible and RECT_LEFT_PANEL.has_point(p):
+		for i in mini(8, relic_slot_panels.size()):
+			if (relic_slot_panels[i] as Panel).get_global_rect().has_point(p):
+				_show_relic_detail_toast(i)
+				return
 	elif econ.treasure_unlocked:
 		if econ.auto_unlocked and RECT_AUTO_SWITCH.has_point(p):
 			econ.toggle_auto()
@@ -1640,6 +1664,20 @@ func _click_at(p: Vector2) -> void:
 					_drain_events()
 					return
 	_drain_events()
+
+func _show_relic_detail_toast(slot_i: int) -> void:
+	if slot_i < 0 or slot_i >= Econ3.RELIC_POOL.size():
+		return
+	var rid := String(Econ3.RELIC_POOL[slot_i])
+	var rlv := int(econ.relic(rid))
+	var rname := String(Econ3.RELIC_INFO[rid]["name"])
+	if rlv > 0:
+		_toast_text = "【%s】当前 Lv.%d：%s" % [rname, rlv, Econ3.relic_desc(rid, rlv).replace("\n", " ")]
+	else:
+		_toast_text = "【%s】未获得 · 1级效果预览：%s" % [rname, Econ3.relic_desc(rid, 1).replace("\n", " ")]
+	_toast_t = 6.0
+	_refresh_ui()
+
 
 func _press_forge() -> void:
 	_press_feedback("forge")
@@ -1753,7 +1791,7 @@ func _key_press(key: int) -> void:
 			_click_at((offer_card_rects[int(key - KEY_1)] as Rect2).get_center())
 		return
 	if tut_active and not _modal_any_open():
-		if (tut_step == 2 or tut_step == 4) and key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		if (tut_step == 2 or tut_step == 4 or tut_step == 5) and key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 			_tut_advance()
 			_refresh_ui()
 			_drain_events()
@@ -2000,15 +2038,17 @@ func _sync_offer_overlay() -> void:
 		var id := String(econ.offer_choices[i])
 		var info: Dictionary = Econ3.RELIC_INFO[id]
 		offer_name_lbls[i].text = String(info["name"])
-		offer_tag_lbls[i].text = String(info.get("tag", "符牌强化"))
 		var cur_lv: int = int(econ.relic(id))
+		var tgt_lv: int = mini(int(Econ3.MAX_RELIC_LV), cur_lv + 1)
+		offer_tag_lbls[i].text = Econ3.relic_tag(id, tgt_lv)
 		if cur_lv > 0:
-			offer_lv_lbls[i].text = "已有 Lv.%d → 选后 Lv.%d" % [cur_lv, cur_lv + 1]
+			offer_lv_lbls[i].text = "已有 Lv.%d → 选后 Lv.%d" % [cur_lv, tgt_lv]
 			offer_lv_lbls[i].add_theme_color_override("font_color", Color(0.10, 0.54, 0.26))
 		else:
-			offer_lv_lbls[i].text = "新符牌 · 永久生效"
+			offer_lv_lbls[i].text = "新符牌 · 下方为 1 级效果"
 			offer_lv_lbls[i].add_theme_color_override("font_color", Color(0.14, 0.46, 0.70))
-		offer_desc_lbls[i].text = String(info["desc"])
+		_fit_font(offer_lv_lbls[i], offer_lv_lbls[i].text, 14, 11)
+		offer_desc_lbls[i].text = Econ3.relic_desc(id, tgt_lv)
 		offer_desc_lbls[i].add_theme_font_size_override("font_size", 15)
 		var holder: Panel = offer_icon_rects[i]
 		for ch in holder.get_children():
@@ -2635,12 +2675,25 @@ func _refresh_ui() -> void:
 
 	if lbl_bottom.text != "":
 		_fit_font(lbl_bottom, lbl_bottom.text, int(lbl_bottom.get_theme_font_size("font_size")), 10)
-	# 左栏
-	left_panel.visible = bool(econ.tickets_unlocked) and not _modal_any_open()
+	# 左栏（开局始终展示 8 张符牌列表；未解锁三选一时写清解锁条件与进度）
+	left_panel.visible = not _modal_any_open()
 	if left_panel.visible:
-		lbl_ticket_badge.text = "有 %d 张券！" % int(econ.relic_tickets) if int(econ.relic_tickets) > 0 else "暂无兑换券"
-		lbl_left_hint.text = "点这里三选一\n挑一件强力符牌" if int(econ.relic_tickets) > 0 else "每收手 5 次\n送 1 张兑换券"
-		shop_btn_panel.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.9, 0.52) if int(econ.relic_tickets) > 0 else Color(0.95, 0.92, 0.86), GOLD if int(econ.relic_tickets) > 0 else BORDER_SOFT, 2, 16, false))
+		if not bool(econ.tickets_unlocked):
+			_fit_font(lbl_ticket_badge, "收手满 20 次解锁", 18, 13)
+			lbl_ticket_badge.add_theme_color_override("font_color", GOLD_DARK)
+			lbl_left_hint.text = "开启后可三选一抽符牌\n已收手 %d/20 次" % mini(20, int(econ.cashout_count))
+			_fit_font(lbl_left_hint, lbl_left_hint.text, 13, 11)
+			shop_btn_panel.add_theme_stylebox_override("panel", sb_style(Color(0.95, 0.92, 0.85), BORDER_SOFT, 2, 16, false))
+			_set_lbl(left_tip_lbl, "点任意符牌看它的效果\n收手满 20 次开启上方三选一")
+		else:
+			var has_tk: bool = int(econ.relic_tickets) > 0
+			_fit_font(lbl_ticket_badge, "有 %d 张券！" % int(econ.relic_tickets) if has_tk else "暂无兑换券", 19, 14)
+			lbl_ticket_badge.add_theme_color_override("font_color", GOLD_DARK if has_tk else INK_SOFT)
+			lbl_left_hint.text = ("点这里三选一\n消耗 1 张券强化") if has_tk else ("每收手满 5 次送 1 张\n攒券进度 %d/5（券上限4张）" % (int(econ.cashout_count) % 5))
+			lbl_left_hint.add_theme_font_size_override("font_size", 13)
+			lbl_left_hint.add_theme_color_override("font_color", INK_SOFT)
+			shop_btn_panel.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.9, 0.52) if has_tk else Color(0.95, 0.92, 0.86), GOLD if has_tk else BORDER_SOFT, 2, 16, false))
+			_set_lbl(left_tip_lbl, "点任意符牌看它的效果\n每种符牌最多升到 3 级")
 		_fill_relic_slots()
 
 	# 右栏珍宝阁（上/下卷切换）
@@ -2674,8 +2727,9 @@ func _refresh_ui() -> void:
 func _sync_modal_labels() -> void:
 	for ri in help_rule_lbls.size():
 		var hrl := help_rule_lbls[ri] as Label
-		hrl.position = Vector2(36, 92 + ri * 55)
-		hrl.size = Vector2(708, 48)
+		if hrl.has_meta("rpos") and hrl.has_meta("rsz"):
+			hrl.position = hrl.get_meta("rpos")
+			hrl.size = hrl.get_meta("rsz")
 	mat_overlay.visible = mat_open
 	if mat_open:
 		var rk := int(econ.tier_rank[0])
@@ -2759,16 +2813,20 @@ func _bottom_line() -> String:
 	var mp := get_viewport().get_mouse_position()
 	if Rect2(296, 192, 688, 44).has_point(mp):
 		return "概率条秒懂：碎=碎裂退部分本钱 · 伤=掉 1 级 · 稳=不变 · 升=+1 级 · 暴=+2 级"
-	if bool(econ.tickets_unlocked) and left_panel.visible and RECT_LEFT_PANEL.has_point(mp):
-		var keys: Array = econ.relics.keys()
-		for i in keys.size():
-			if i < 8 and i < relic_slot_panels.size():
-				var r: Rect2 = (relic_slot_panels[i] as Panel).get_global_rect()
-				if r.has_point(mp):
-					var rid := String(keys[i])
-					return "%s Lv.%d：%s" % [String(Econ3.RELIC_INFO[rid]["name"]), int(econ.relic(rid)), String(Econ3.RELIC_INFO[rid]["desc"]).replace("\n", " ")]
+	if left_panel.visible and RECT_LEFT_PANEL.has_point(mp):
+		for i in mini(8, relic_slot_panels.size()):
+			var rr_s: Rect2 = (relic_slot_panels[i] as Panel).get_global_rect()
+			if rr_s.has_point(mp):
+				var rid_s := String(Econ3.RELIC_POOL[i])
+				var rlv_s := int(econ.relic(rid_s))
+				var rname_s := String(Econ3.RELIC_INFO[rid_s]["name"])
+				if rlv_s > 0:
+					return "%s Lv.%d：%s" % [rname_s, rlv_s, Econ3.relic_desc(rid_s, rlv_s).replace("\n", " ")]
+				return "%s（未获得，预览1级）：%s" % [rname_s, Econ3.relic_desc(rid_s, 1).replace("\n", " ")]
 		if RECT_SHOP.has_point(mp):
-			return "赌具箱：消耗 1 张券三选一强化。取消不选会把券退回。"
+			if not bool(econ.tickets_unlocked):
+				return "三选一未解锁：收手满 20 次开启（当前 %d/20）；点下方任意符牌可预览效果" % mini(20, int(econ.cashout_count))
+			return "三选一：花 1 张券从 3 张符牌里挑 1 张，卡片描述为选后等级效果（取消退券）。"
 	if bool(econ.treasure_unlocked) and right_panel.visible:
 		var off := 4 if bool(econ.phase_one_done) else 0
 		for i in 4:
@@ -2841,21 +2899,24 @@ func _press_refine_from_ui() -> bool:
 
 
 func _fill_relic_slots() -> void:
-	var keys: Array = econ.relics.keys()
-	for i in relic_slot_panels.size():
+	for i in mini(8, relic_slot_panels.size()):
+		var id := String(Econ3.RELIC_POOL[i])
+		var rlv := int(econ.relic(id))
 		var ic: TextureRect = relic_slot_icons[i]
 		var lb: Label = relic_slot_labels[i]
-		if i < keys.size():
-			var id := String(keys[i])
-			ic.texture = _icon_for_relic(id)
+		ic.texture = _icon_for_relic(id)
+		if rlv > 0:
 			ic.modulate = Color(1, 1, 1, 1)
-			lb.text = "%s Lv.%d" % [String(Econ3.RELIC_INFO[id]["name"]), int(econ.relics[id])]
+			_set_lbl(lb, "%s Lv.%d" % [String(Econ3.RELIC_INFO[id]["name"]), rlv])
+			_fit_font(lb, lb.text, 13, 10)
 			lb.add_theme_color_override("font_color", INK)
+			(relic_slot_panels[i] as Panel).add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.96, 0.84), GOLD_BORDER, 1, 9, false))
 		else:
-			ic.texture = tex_lock
-			ic.modulate = Color(1, 1, 1, 0.20)
-			lb.text = "空符槽"
-			lb.add_theme_color_override("font_color", Color(0.72, 0.7, 0.65))
+			ic.modulate = Color(1, 1, 1, 0.58)
+			_set_lbl(lb, "%s（未获得）" % String(Econ3.RELIC_INFO[id]["name"]))
+			_fit_font(lb, lb.text, 12, 10)
+			lb.add_theme_color_override("font_color", INK_SOFT)
+			(relic_slot_panels[i] as Panel).add_theme_stylebox_override("panel", sb_style(Color(0.95, 0.93, 0.89), BORDER_SOFT, 1, 9, false))
 
 
 func _icon_for_relic(id: String) -> Texture2D:
@@ -2969,7 +3030,7 @@ func _run_autotest() -> void:
 
 	# 1. 新手第一屏极简纯净
 	_refresh_ui()
-	_scene_check(not left_panel.visible and not right_panel.visible and not stake_box.visible and not frenzy_row.visible and not stance_box.visible and not craft_btn_panel.visible, "第一屏左侧赌具、底部注额/材料、珍宝阁、狂暴与秘技按钮全部隐藏")
+	_scene_check(left_panel.visible and not right_panel.visible and not stake_box.visible and not frenzy_row.visible and not stance_box.visible and not craft_btn_panel.visible, "第一屏左栏符牌预览（带解锁条件）直接展示，右栏珍宝阁/底部胶囊/狂暴/秘技仍隐藏")
 	_scene_check(String(lbl_title.text).replace(" ", "") == "千锤一注" and String(lbl_subtitle.text).contains("见好就收"), "顶栏游戏主标题已更名为千锤一注且副标题保留见好就收")
 	var layout_swap_ok: bool = BOTTOM_PILL_R.position.y < RECT_STANCE.position.y and BOTTOM_PILL_R.position.y > RECT_FORGE.end.y
 	layout_swap_ok = layout_swap_ok and not BOTTOM_PILL_R.intersects(RECT_FORGE) and not BOTTOM_PILL_R.intersects(RECT_CASH)
@@ -3105,13 +3166,26 @@ func _run_autotest() -> void:
 	_refresh_ui()
 	_scene_check(bool(econ.frenzy_unlocked) and frenzy_row.visible, "达到 +5 后狂暴槽点亮")
 
+	# 5a-preview. 左栏 8 符牌未解锁时完整列出并写明解锁条件，点击槽位显示效果预览
+	econ.relics.clear()
+	_refresh_ui()
+	var slots_ok := true
+	for i in mini(8, relic_slot_labels.size()):
+		var txt_l := String((relic_slot_labels[i] as Label).text)
+		if txt_l.contains("空符槽") or not txt_l.contains("未获得"):
+			slots_ok = false
+	_scene_check(slots_ok and String(lbl_ticket_badge.text).contains("收手满 20") and String(lbl_left_hint.text).contains("/20"), "未解锁三选一时左栏列出全部 8 张「未获得」符牌且顶部明确显示解锁条件与进度")
+	_click_at((relic_slot_panels[6] as Panel).get_global_rect().get_center())
+	_drain_events()
+	_scene_check(String(_toast_text).contains("百炼钢骨") and String(_toast_text).contains("68%") and float(_toast_t) > 0.0, "未解锁/未获得时点符牌槽位立即弹出该牌当前等级人话效果预览")
+
 	while int(econ.cashout_count) < 20:
 		_ensure_test_pot()
 		econ.cash_out()
 		econ.drain_events()
 	await _wait_frames(2)
 	_refresh_ui()
-	_scene_check(bool(econ.tickets_unlocked) and left_panel.visible and int(econ.relic_tickets) >= 1, "收手满 20 次后赌具箱出现并送券")
+	_scene_check(bool(econ.tickets_unlocked) and left_panel.visible and int(econ.relic_tickets) >= 1 and String(lbl_ticket_badge.text).contains("张券"), "左栏从开局常驻展示，收手满 20 次后三选一解锁并送券")
 	_click_at(RECT_SHOP.get_center())
 	await _wait_frames(2)
 	_scene_check(bool(econ.offer_open) and offer_overlay.visible, "点击赌具箱打开三选一浮层")
@@ -3132,7 +3206,7 @@ func _run_autotest() -> void:
 		var odl := offer_desc_lbls[oi] as Label
 		if of_fnt != null and of_fnt.get_multiline_string_size(odl.text, HORIZONTAL_ALIGNMENT_LEFT, odl.size.x, int(odl.get_theme_font_size("font_size"))).y > odl.size.y + 2.0:
 			offer_fits = false
-	_scene_check(String(offer_name_lbls[1].text) == "狂暴沙漏" and String(offer_tag_lbls[1].text) == "加狂暴时间" and String(offer_lv_lbls[0].text).contains("1") and String(offer_lv_lbls[0].text).contains("2") and String(offer_lv_lbls[1].text).contains("新符牌") and offer_fits, "符牌三选一显示功能标签、大白话描述与等级进阶且不压按钮")
+	_scene_check(String(offer_name_lbls[1].text) == "狂暴沙漏" and String(offer_tag_lbls[1].text) == "狂暴更久" and String(offer_desc_lbls[1].text).contains("0.5 秒") and String(offer_desc_lbls[0].text).contains("30%") and String(offer_lv_lbls[0].text).contains("2") and String(offer_lv_lbls[1].text).contains("1 级效果") and offer_fits, "三选一卡片描述显示选后等级具体数字（护炉1级18% / 沙漏新牌0.5秒）且人话排版不溢出")
 	econ.offer_open = false
 	econ.offer_choices.clear()
 	_sync_offer_overlay()
@@ -3159,7 +3233,7 @@ func _run_autotest() -> void:
 			nfit = false
 		if not _text_fits(offer_name_lbls[oi2] as Label) or not _text_fits(offer_tag_lbls[oi2] as Label):
 			nfit = false
-	_scene_check(nfit and String(offer_name_lbls[0].text) == "寒铁淬火" and String(offer_name_lbls[1].text) == "百炼钢骨" and String(offer_name_lbls[2].text) == "百炼叠锋", "三张原创规则牌名称、标签与两行大白话描述完整显示在卡片内")
+	_scene_check(nfit and String(offer_name_lbls[0].text) == "寒铁淬火" and String(offer_name_lbls[1].text) == "百炼钢骨" and String(offer_name_lbls[2].text) == "百炼叠锋" and String(offer_desc_lbls[0].text).contains("2.4") and String(offer_desc_lbls[1].text).contains("68") and String(offer_desc_lbls[2].text).contains("2%"), "三张原创规则牌选后等级描述带具体人话数字（寒铁2级每锤2.4%、钢骨1级68%、叠锋2级每层2%）且排版完整")
 	econ.offer_open = false
 	econ.offer_choices.clear()
 	_sync_offer_overlay()
@@ -3237,23 +3311,29 @@ func _run_autotest() -> void:
 	econ.bank = 1.0e8
 	_refresh_ui()
 
-	# 8. 玩法说明弹窗文字对齐与关闭
+	# 8. 玩法说明弹窗（双栏 8 条讲解卡）文字对齐、无重叠、不压底部按钮与关闭
 	_click_at(RECT_HELP.get_center())
 	_drain_events()
-	_scene_check(help_open and help_overlay.visible, "点击玩法说明打开说明卡")
-	_check_labels_inside(help_rule_lbls, help_panel_node, "玩法说明 6 条规则 Label 均在说明面板矩形内部")
-	_scene_check(help_rule_lbls.size() == 6 and HELP_PANEL_R.encloses((help_rule_lbls[5] as Label).get_global_rect()), "第 6 条规则不超出说明面板下沿")
+	_scene_check(help_open and help_overlay.visible, "点击玩法说明打开新手讲解卡")
+	_check_labels_inside(help_rule_lbls, help_panel_node, "玩法说明 14 条规则 Label 均在说明面板矩形内部")
+	_scene_check(help_rule_lbls.size() == 14 and HELP_PANEL_R.encloses((help_rule_lbls[13] as Label).get_global_rect()) and absf((help_rule_lbls[13] as Label).size.y - 44.0) < 1.0 and not (help_rule_lbls[13] as Label).get_global_rect().intersects(help_restart_btn.get_global_rect()), "第 14 条规则高度不撑大、不超出面板且不与底部按钮重叠")
 	var h_fnt: Font = (help_rule_lbls[0] as Label).get_theme_font("font")
 	var help_h_ok := h_fnt != null
 	if h_fnt != null:
-		for hrl in help_rule_lbls:
-			var hl := hrl as Label
+		for hri in help_rule_lbls.size():
+			var hl := help_rule_lbls[hri] as Label
 			if h_fnt.get_multiline_string_size(hl.text, HORIZONTAL_ALIGNMENT_LEFT, hl.size.x, int(hl.get_theme_font_size("font_size"))).y > hl.size.y + 2.0:
 				help_h_ok = false
-	var t5_s := _tut_step_text(4)
-	if h_fnt == null or h_fnt.get_multiline_string_size(t5_s, HORIZONTAL_ALIGNMENT_LEFT, 528.0, 14).y > 60.0:
-		help_h_ok = false
-	_scene_check(help_h_ok, "玩法说明 6 条规则与新第5步引导文案换行高度均在框内不重叠错位")
+			if hl.get_global_rect().intersects(HELP_CLOSE_R) or hl.get_global_rect().intersects(HELP_REPLAY_TUT_R) or hl.get_global_rect().intersects(help_restart_btn.get_global_rect()):
+				help_h_ok = false
+			for hrj in help_rule_lbls.size():
+				if hrj != hri and hl.get_global_rect().intersects((help_rule_lbls[hrj] as Label).get_global_rect()):
+					help_h_ok = false
+		for ts_i in [4, 5]:
+			var ts_txt := _tut_step_text(ts_i)
+			if h_fnt.get_multiline_string_size(ts_txt, HORIZONTAL_ALIGNMENT_LEFT, 528.0, 14).y > 60.0:
+				help_h_ok = false
+	_scene_check(help_h_ok, "双栏 14 条单行规则互不重叠、框高不被撑大，新第 5/6 步引导文案高度合规")
 	_click_at(HELP_CLOSE_R.get_center())
 	_scene_check(not help_open and not help_overlay.visible, "点击知道啦关闭说明弹窗")
 
@@ -3571,14 +3651,17 @@ func _run_autotest() -> void:
 	econ.swing_t = 0.0
 	_key_press(KEY_SPACE)
 	_scene_check(tut_step == 3 and econ.swing_t <= 0.0, "概率讲解步按空格只推进教程到第4步且不会误锤一锤")
-	# 步骤3：自由练习收手一次自动进入毕业步
+	# 步骤3：自由练习收手一次自动进入第 5 步「认识符牌」（光圈框住左栏 8 符牌列表）
 	econ.cashout_count = tut_base_cashouts + 1
 	_refresh_ui()
-	_scene_check(tut_step == 4 and tut_next_btn.visible, "第4步自由练习完成一次收手后自动进入毕业总结步")
-	# 点击开始正式玩完成引导
+	_scene_check(tut_step == 4 and tut_next_btn.visible and tut_ring.visible and left_panel.visible and absf(tut_ring.position.x - RECT_LEFT_PANEL.grow(7.0).position.x) < 2.0 and absf(tut_ring.position.y - RECT_LEFT_PANEL.grow(7.0).position.y) < 2.0, "自由练习收手后进入第 5 步符牌讲解且金色光圈准确框住左栏符牌列表")
+	# 符牌讲解步按空格只推进到毕业步不误锤
+	econ.swing_t = 0.0
+	_key_press(KEY_SPACE)
+	_scene_check(tut_step == 5 and tut_next_btn.visible and not tut_ring.visible and econ.swing_t <= 0.0, "符牌讲解步按空格推进到第 6 步毕业总结且不误锤")
 	tut_next_btn.position = Vector2(556, 32)
 	_click_at(tut_next_btn.get_global_rect().get_center())
-	_scene_check(not tut_active and tut_done_flag and not tut_card.visible, "点击开始正式玩完成引导并记录已完成标记")
+	_scene_check(not tut_active and tut_done_flag and not tut_card.visible, "毕业步点击开始正式玩完成 6 步引导并记录已完成标记")
 	# 重开再测跳过按钮直接关闭
 	_tut_start()
 	_refresh_ui()
@@ -3868,6 +3951,10 @@ func _run_capture() -> void:
 	_toast_t = 0.0
 	await _wait_frames(3)
 	await _save_shot("v5_11_relic_offer.png")
+	econ.offer_choices = ["cap_heat", "rage", "cap_sh"]
+	_sync_offer_overlay()
+	await _wait_frames(3)
+	await _save_shot("v8_offer_guard_cards.png")
 	econ.offer_open = false
 	econ.offer_choices.clear()
 	_sync_offer_overlay()
@@ -4022,6 +4109,18 @@ func _run_capture() -> void:
 	_refresh_ui()
 	await _wait_frames(3)
 	await _save_shot("v5_18_tutorial_explain.png")
+	_tut_finish()
+
+	# 14b. 第 5 步符牌教学步实拍（光圈框左栏 8 符牌与解锁条件）
+	econ.cashout_count = maxi(int(econ.cashout_count), 3)
+	econ.stake_unlocked = true
+	tut_active = true
+	tut_step = 4
+	tut_done_flag = false
+	_tut_dirty = true
+	await _wait_frames(3)
+	_refresh_ui()
+	await _save_shot("v8_tut_relic_step.png")
 	_tut_finish()
 
 	# 15. 典藏锤柜界面（40件点亮：前3把已解锁、后3把带剪影与进度条）
@@ -4744,29 +4843,31 @@ func _tut_finish() -> void:
 
 
 func _tut_advance() -> void:
-	if tut_step < 4:
+	if tut_step < 5:
 		tut_step += 1
 		if tut_step == 3:
 			tut_base_cashouts = int(econ.cashout_count)
 		_tut_dirty = true
 	else:
 		_tut_finish()
-		_toast_text = "上手啦！记住见好就收，祝你开出混元天玺、盆满钵满！"
+		_toast_text = "上手啦！记住见好就收，祝你开出镇国宝物、盆满钵满！"
 		_toast_t = 4.0
 
 
 func _tut_step_text(st: int) -> String:
 	match st:
 		0:
-			return "【1/5 锤一锤】欢迎来到千锤一注！点橙色【再锻一次】（或按空格）锤它一锤。"
+			return "【1/6 锤一锤】欢迎来到千锤一注！\n点橙色【再锻一次】或按空格，锤它一锤看变化。"
 		1:
-			return "【2/5 落袋为安】涨啦！牌上是当前估值，没收手前碎掉只捡铜渣。点绿色【收手拿钱】或按 S 收钱！"
+			return "【2/6 落袋为安】涨啦！没收手的估值爆掉就没了。\n点绿色【收手拿钱】或按 S，把钱稳稳落进钱袋！"
 		2:
-			return "【3/5 看懂概率】升+1级、暴+2级、稳不变、伤掉1级、碎报废；连锤疲劳越高碎率越涨。"
+			return "【3/6 看懂概率】碎=爆炉、伤=掉1级、稳=不变、升=+1级、暴=+2级。\n同炉连锤会升温加碎率，收手就能把温度清零。"
 		3:
-			return "【4/5 亲手试一炉】现在自己试！锤几锤看碎率变化，觉得赚够了就按 S 或点绿钮收手落袋。"
+			return "【4/6 亲手试一炉】轮到你啦！连锤几锤看概率怎么变。\n觉得赚够了，就按 S 或点绿色按钮收手落袋。"
 		4:
-			return "【5/5 上手啦】图鉴 P 收 155 件宝物换典藏锤！收手2次按 M 免费换器图谱，满5次在 M 里升炉品本钱。H 看说明。"
+			return "【5/6 认识符牌】点左边任意符牌，就能看它的效果！\n收手满 20 次开启「三选一」抽符牌，好组合冲更高！"
+		5:
+			return "【6/6 上手啦】买齐 8 件宝物就通关！\n图鉴（P）集 155 件国宝换锤皮；M 换造型、升炉品加本钱。"
 	return ""
 
 
@@ -4784,6 +4885,8 @@ func _tut_target_rect(st: int) -> Rect2:
 			if int(econ.level) >= 1:
 				return RECT_CASH.grow(6.0)
 			return RECT_FORGE.grow(6.0)
+		4:
+			return RECT_LEFT_PANEL.grow(7.0)
 	return Rect2(-100, -100, 2, 2)
 
 
@@ -4803,15 +4906,15 @@ func _sync_tutorial() -> void:
 		var r_key := str(rr)
 		if r_key != _tut_ring_key:
 			_tut_ring_key = r_key
-			tut_ring.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.84, 0.2, 0.06), Color(1.0, 0.78, 0.14, 1.0), 3, 18, true))
+			tut_ring.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.62, 0.08, 0.10), Color(1.0, 0.42, 0.0, 1.0), 5, 22, true))
 		tut_ring.position = rr.position
 		tut_ring.size = rr.size
-		tut_ring.visible = tut_step != 4
-		tut_ring.modulate.a = 0.68 + 0.32 * sin(_t * 6.0)
-		tut_next_btn.visible = (tut_step == 2 or tut_step == 4)
+		tut_ring.visible = (tut_step != 5)
+		tut_ring.modulate.a = 0.86 + 0.14 * sin(_t * 6.0)
+		tut_next_btn.visible = (tut_step == 2 or tut_step == 4 or tut_step == 5)
 		if tut_next_btn.visible:
 			var nl: Label = tut_next_btn.get_meta("lbl") as Label
-			nl.text = "下一步 →" if tut_step == 2 else "开始正式玩"
+			nl.text = "开始正式玩" if tut_step == 5 else "下一步 →"
 		if _tut_dirty:
 			tut_text.text = _tut_step_text(tut_step)
 			tut_text.add_theme_font_size_override("font_size", 15 if _is_touch else 14)
@@ -4951,6 +5054,8 @@ func _push_web_telemetry() -> void:
 		"tujian_view": int(tujian_view),
 		"hammer_eq": int(hammer_eq),
 		"help_open": bool(help_open),
+		"left_panel": bool(left_panel.visible) if left_panel != null else false,
+		"relic_slots": int(relic_slot_panels.size()),
 		"mat_open": bool(mat_open),
 		"craft_open": bool(craft_open),
 		"bet_mode": int(econ.bet_mode),

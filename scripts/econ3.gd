@@ -109,15 +109,65 @@ const DEF_PROBS := [
 
 const RELIC_POOL := ["cap_sh", "cap_heat", "great", "frenzy", "rage", "forge_cold", "steel_core", "stack_edge"]
 const RELIC_INFO := {
-	"cap_sh": {"name": "金刚护炉", "tag": "把碎变成稳", "desc": "把当前碎率的 18/30/42% 转「稳」\n越多削减越偏向保命（已计入）", "icon": "shield"},
-	"cap_heat": {"name": "断剑传火", "tag": "爆炉传火", "desc": "爆炉后下炉充能 +5/8/11 格\n前 4/6/8 锤伤变稳不掉级", "icon": "flame"},
-	"great": {"name": "四叶草", "tag": "大暴更多", "desc": "「暴」率每级 +1.8%\n由「伤」和「稳」转化", "icon": "clover"},
-	"frenzy": {"name": "狂暴沙漏", "tag": "加狂暴时间", "desc": "狂暴免碎时间每级\n延长 +0.5 秒", "icon": "bolt"},
-	"rage": {"name": "愈挫愈勇", "tag": "碎后更抗碎", "desc": "爆炉后下一炉保护：\n前 4 锤/级碎率少 45%", "icon": "rage_shield"},
-	"forge_cold": {"name": "寒铁淬火", "tag": "连锤越锤越利", "desc": "本炉每锤让碎率再降一截并转升\n连锤越久越明显，还压减碎下限", "icon": "frost_star"},
-	"steel_core": {"name": "百炼钢骨", "tag": "破限减碎转升", "desc": "碎率逐级乘算打 6.8/5/3.8 折并破限\n减掉的碎大部分转「升」（已计入）", "icon": "lock"},
-	"stack_edge": {"name": "百炼叠锋", "tag": "连升叠升率", "desc": "每层连升使升率 +1%/级\n「稳」不断连，伤/收手清零", "icon": "star_badge"},
+	"cap_sh": {"name": "金刚护炉", "tag": "碎变升与稳", "desc": "碎率再降 18%\n省下的补给「升」「稳」", "icon": "shield"},
+	"cap_heat": {"name": "断剑传火", "tag": "爆炉送保护", "desc": "下炉前 4 锤不会掉级\n「伤」全变「稳」，送 5 格充能", "icon": "flame"},
+	"great": {"name": "四叶草", "tag": "暴率提升", "desc": "「暴」（升2级）+1.8%\n先扣「伤」，不够扣「稳」", "icon": "clover"},
+	"frenzy": {"name": "狂暴沙漏", "tag": "狂暴更久", "desc": "狂暴免碎时间 +0.5 秒\n狂暴里不碎，放心连锤", "icon": "bolt"},
+	"rage": {"name": "愈挫愈勇", "tag": "爆炉后减碎", "desc": "爆炉后，下炉前 4 锤\n碎率减 40%，多转成「升」", "icon": "rage_shield"},
+	"forge_cold": {"name": "寒铁淬火", "tag": "连锤减碎", "desc": "每多锤1次，碎率降 1.2%\n本炉最多降 16%，收手清零", "icon": "frost_star"},
+	"steel_core": {"name": "百炼钢骨", "tag": "强力减碎", "desc": "碎率压到原来的 68%\n省下的概率多变成「升」", "icon": "lock"},
+	"stack_edge": {"name": "百炼叠锋", "tag": "连升加升率", "desc": "每层连升「升」率 +1%\n稳留层；升+1暴+2层，伤清零", "icon": "star_badge"},
 }
+
+static func relic_tag(id: String, lv: int = 1) -> String:
+	match id:
+		"cap_sh":
+			return "碎变升与稳"
+		"cap_heat":
+			return "爆炉送保护"
+		"great":
+			return "暴率提升"
+		"frenzy":
+			return "狂暴更久"
+		"rage":
+			return "爆炉后减碎"
+		"forge_cold":
+			return "连锤减碎"
+		"steel_core":
+			return "强力减碎"
+		"stack_edge":
+			return "连升加升率"
+	return "符牌强化"
+
+
+# 按指定等级给出两行短人话说明：直接写出该等级具体数字（所有字面 % 一律写成 %%，杜绝格式化报错）
+static func relic_desc(id: String, lv: int) -> String:
+	var l := clampi(lv, 1, 3)
+	match id:
+		"cap_sh":
+			var p_sh := int([0, 18, 30, 42][l])
+			return "碎率再降 %d%%\n省下的补给「升」「稳」" % p_sh
+		"cap_heat":
+			var cg := int([0, 5, 8, 11][l])
+			var chg := int([0, 4, 6, 8][l])
+			return "下炉前 %d 锤不会掉级\n「伤」全变「稳」，送 %d 格充能" % [chg, cg]
+		"great":
+			return "「暴」（升2级）+%.1f%%\n先扣「伤」，不够扣「稳」" % (1.8 * float(l))
+		"frenzy":
+			return "狂暴免碎时间 +%.1f 秒\n狂暴里不碎，放心连锤" % (0.5 * float(l))
+		"rage":
+			return "爆炉后，下炉前 %d 锤\n碎率减 40%%，多转成「升」" % (4 * l)
+		"forge_cold":
+			var rt: String = ["", "1.2", "2.4", "3.6"][l]
+			var cp := int([0, 16, 28, 40][l])
+			return "每多锤1次，碎率降 %s%%\n本炉最多降 %d%%，收手清零" % [rt, cp]
+		"steel_core":
+			var kp := int([0, 68, 50, 38][l])
+			return "碎率压到原来的 %d%%\n省下的概率多变成「升」" % kp
+		"stack_edge":
+			return "每层连升「升」率 +%d%%\n稳留层；升+1暴+2层，伤清零" % l
+	return String(RELIC_INFO.get(id, {}).get("desc", ""))
+
 
 static func fmt_money(v: float) -> String:
 	if v != v or v <= 0.0:
