@@ -253,6 +253,7 @@ var pending_outcome := ""
 
 var charge := 0
 var frenzy_t := 0.0
+var frenzy_warmup_t := 0.0
 var frenzy_used := false
 var restart_cd := 0.0
 
@@ -451,6 +452,9 @@ func buy_craft(key: String) -> bool:
 func relic(n: String) -> int:
 	return int(relics.get(n, 0))
 
+const FRENZY_WARMUP := 1.0
+
+
 func in_frenzy() -> bool:
 	return frenzy_t > 0.0
 
@@ -488,10 +492,10 @@ func profit() -> float:
 	return maxf(0.0, value - stake)
 
 func can_strike() -> bool:
-	return on_table and level < m_table.size() - 1 and swing_t <= 0.0 and not offer_open and restart_cd <= 0.0
+	return on_table and level < m_table.size() - 1 and swing_t <= 0.0 and not offer_open and restart_cd <= 0.0 and frenzy_warmup_t <= 0.0
 
 func can_cash_out() -> bool:
-	return on_table and swing_t <= 0.0 and not offer_open
+	return on_table and swing_t <= 0.0 and not offer_open and frenzy_warmup_t <= 0.0
 
 func _level_mult(lv: int) -> float:
 	return float(m_table[clampi(lv, 0, m_table.size() - 1)])
@@ -797,6 +801,7 @@ func cash_out(auto := false) -> bool:
 	on_table = false
 	extra_mult = 1.0
 	frenzy_t = 0.0
+	frenzy_warmup_t = 0.0
 	strikes_in_pot = 0
 	stake = 0.0
 	value = 0.0
@@ -907,7 +912,18 @@ func cycle_auto_target() -> void:
 
 func tick(dt: float) -> void:
 	restart_cd = maxf(0.0, restart_cd - dt)
-	if not on_table and not offer_open and restart_cd <= 0.0 and not (auto_on and auto_unlocked):
+	var just_started_frz := false
+	# 狂暴前 1 秒「炉火蓄势」：先走预热计时（放在挥锤结算前，杜绝触发当帧被 dt 多扣），结束才开启完整免碎时长
+	if frenzy_warmup_t > 0.0:
+		frenzy_warmup_t = maxf(0.0, frenzy_warmup_t - dt)
+		if frenzy_warmup_t <= 0.0:
+			frenzy_warmup_t = 0.0
+			frenzy_t = frenzy_duration()
+			frenzy_count += 1
+			just_started_frz = true
+			auto_cd = maxf(auto_cd, 0.12)
+			events.append({"type": "frenzy_start", "duration": frenzy_t})
+	if not on_table and not offer_open and restart_cd <= 0.0 and frenzy_warmup_t <= 0.0 and not (auto_on and auto_unlocked):
 		start_pot()
 
 	if swing_t > 0.0:
@@ -917,13 +933,13 @@ func tick(dt: float) -> void:
 			pending_outcome = ""
 			_resolve(outc)
 
-	if frenzy_t > 0.0:
+	if frenzy_t > 0.0 and not just_started_frz:
 		frenzy_t = maxf(0.0, frenzy_t - dt)
 		if frenzy_t <= 0.0:
 			frenzy_t = 0.0
 			events.append({"type": "frenzy_end"})
 
-	if auto_on and auto_unlocked and not offer_open:
+	if auto_on and auto_unlocked and not offer_open and frenzy_warmup_t <= 0.0 and not just_started_frz:
 		auto_cd = maxf(0.0, auto_cd - dt)
 		if auto_cd <= 0.0:
 			if on_table:
@@ -996,9 +1012,8 @@ func _resolve(outc: String) -> void:
 		if charge >= fatigue_need():
 			charge = 0
 			frenzy_used = true
-			frenzy_t = frenzy_duration()
-			frenzy_count += 1
-			events.append({"type": "frenzy_start", "duration": frenzy_t})
+			frenzy_warmup_t = FRENZY_WARMUP
+			events.append({"type": "frenzy_warmup", "duration": FRENZY_WARMUP})
 
 func _handle_break() -> void:
 	var lv := level
@@ -1025,6 +1040,7 @@ func _handle_break() -> void:
 	heat_guard_hits = 0
 	swing_t = 0.0
 	frenzy_t = 0.0
+	frenzy_warmup_t = 0.0
 	restart_cd = RESTART_TIME
 	breaks += 1
 	if relic("rage") > 0:
@@ -1098,7 +1114,7 @@ func drain_events() -> Array:
 
 # ---------------- 本局整局存档序列化（双端通用 user://gunlu_run.cfg） ----------------
 const SAVE_INT_FIELDS := ["next_tier", "sel_tier", "level", "stance", "strikes_in_pot", "charge", "rage_hits", "rage_pending", "tickets", "cashout_count", "max_level_reached", "best_level", "relic_tickets", "treasures_bought", "auto_target", "strikes", "breaks", "guard_saves", "frenzy_count", "bailouts", "_bounty_best", "heat_charge_pending", "heat_guard_hits_pending", "heat_guard_hits", "combo_streak"]
-const SAVE_FLOAT_FIELDS := ["bank", "stake", "extra_mult", "value", "frenzy_t", "lifetime_earned", "best_value"]
+const SAVE_FLOAT_FIELDS := ["bank", "stake", "extra_mult", "value", "frenzy_t", "frenzy_warmup_t", "lifetime_earned", "best_value"]
 const SAVE_BOOL_FIELDS := ["on_table", "frenzy_used", "stance_unlocked", "stake_unlocked", "frenzy_unlocked", "tickets_unlocked", "craft_unlocked", "refine_unlocked", "treasure_unlocked", "offer_open", "phase_one_done", "game_won", "auto_unlocked", "auto_on"]
 
 func to_save_dict() -> Dictionary:
