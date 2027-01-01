@@ -48,7 +48,6 @@ const TREASURES := [
 const CRAFT_INFO := {
 	"value": {"name": "千锤精锻", "desc": "锤法更精：碎率每级相对降低 4.5%（乘算减碎）", "max": 12, "base_fee": 3500.0, "grow": 2.35},
 	"fatigue": {"name": "恒温炉膛", "desc": "连锤升温更慢：同炉连锤的碎率涨幅每级减缓 8%", "max": 10, "base_fee": 6000.0, "grow": 2.75},
-	"frz_ext": {"name": "狂暴延烧", "desc": "狂暴免碎时间每级延长 +0.4 秒（进阶狂暴时长）", "max": 6, "base_fee": 12000.0, "grow": 2.9},
 }
 
 const SWING_TIME := 0.30
@@ -74,37 +73,37 @@ const DEF_M := [
 
 # [碎, 伤(down), 稳(hold), 升(up), 暴(great)] 0..30 级全表（V0.4 防磨表延伸，高层保留 1% 搏命大暴火种）
 const DEF_PROBS := [
-	[0.0,  6.0, 20.0, 63.0, 11.0],
-	[2.5, 12.0, 19.0, 56.0, 10.5],
-	[6.5, 18.0, 18.0, 48.0,  9.5],
-	[10.5,20.0, 17.0, 43.0,  9.5],
-	[15.0,21.0, 16.0, 39.0,  9.0],
-	[20.0,21.0, 15.0, 35.5,  8.5],
-	[25.5,20.5, 14.0, 33.0,  7.0],
-	[31.0,19.5, 13.5, 30.5,  5.5],
-	[36.0,18.5, 13.0, 28.0,  4.5],
-	[41.0,17.0, 12.5, 26.0,  3.5],
-	[45.5,15.5, 12.0, 24.5,  2.5],
-	[50.0,14.0, 11.0, 23.0,  2.0],
-	[54.0,12.5, 10.5, 21.5,  1.5],
-	[57.0,11.0, 10.0, 20.5,  1.5],
-	[60.0, 9.5,  9.5, 19.5,  1.5],
-	[62.5, 8.5,  9.0, 18.5,  1.5],
-	[65.0, 7.5,  8.5, 17.5,  1.5],
-	[67.0, 6.5,  8.0, 17.0,  1.5],
-	[69.0, 6.0,  7.5, 16.5,  1.0],
-	[71.0, 5.0,  7.0, 16.0,  1.0],
-	[73.0, 4.0,  6.5, 15.5,  1.0],
-	[75.0, 3.0,  6.0, 15.0,  1.0],
-	[76.5, 2.5,  5.5, 14.5,  1.0],
-	[78.0, 2.0,  5.0, 14.0,  1.0],
-	[79.0, 2.0,  4.5, 13.5,  1.0],
-	[80.0, 1.5,  4.5, 13.0,  1.0],
-	[81.0, 1.5,  4.0, 12.5,  1.0],
-	[82.0, 1.0,  4.0, 12.0,  1.0],
-	[82.5, 1.0,  3.5, 12.0,  1.0],
-	[83.0, 1.0,  3.0, 12.0,  1.0],
-	[83.5, 1.0,  3.0, 11.5,  1.0],
+	[1.00, 4.55, 23.79, 61.16, 9.50],
+	[1.27, 4.75, 23.85, 60.51, 9.62],
+	[2.05, 4.96, 23.76, 59.50, 9.73],
+	[3.27, 5.15, 23.54, 58.19, 9.85],
+	[4.80, 5.34, 23.22, 56.67, 9.97],
+	[6.50, 5.52, 22.86, 55.04, 10.08],
+	[8.20, 5.70, 22.46, 53.44, 10.20],
+	[9.73, 5.85, 22.13, 51.97, 10.32],
+	[10.95, 6.00, 21.88, 50.74, 10.43],
+	[11.73, 6.13, 21.76, 49.83, 10.55],
+	[12.00, 6.24, 21.80, 49.29, 10.67],
+	[12.29, 6.33, 21.84, 48.76, 10.78],
+	[13.15, 6.40, 21.70, 47.85, 10.90],
+	[14.47, 6.46, 21.41, 46.64, 11.02],
+	[16.15, 6.49, 21.02, 45.21, 11.13],
+	[18.00, 6.50, 20.56, 43.69, 11.25],
+	[19.85, 6.49, 20.10, 42.19, 11.37],
+	[21.53, 6.46, 19.69, 40.84, 11.48],
+	[22.85, 6.40, 19.41, 39.74, 11.60],
+	[23.71, 6.33, 19.25, 38.99, 11.72],
+	[24.00, 6.24, 19.31, 38.62, 11.83],
+	[24.20, 6.13, 19.39, 38.33, 11.95],
+	[24.76, 6.00, 19.36, 37.81, 12.07],
+	[25.65, 5.85, 19.23, 37.09, 12.18],
+	[26.76, 5.70, 19.00, 36.24, 12.30],
+	[28.00, 5.52, 18.74, 35.32, 12.42],
+	[29.24, 5.34, 18.48, 34.41, 12.53],
+	[30.35, 5.15, 18.25, 33.60, 12.65],
+	[31.24, 4.96, 18.09, 32.94, 12.77],
+	[31.80, 4.75, 18.08, 32.49, 12.88],
+	[32.00, 4.55, 18.16, 32.29, 13.00],
 ]
 
 const RELIC_POOL := ["cap_sh", "cap_heat", "great", "frenzy", "rage", "forge_cold", "steel_core", "stack_edge"]
@@ -215,11 +214,11 @@ static func rank_title(r: int) -> String:
 
 var m_table: Array = []
 var probs_table: Array = []
-var cfg_frz_dur := 2.4
+var cfg_frz_dur := 3.60
 var cfg_frz_up := 0.06
 var cfg_frz_gr := 0.13
-var cfg_fatigue := 1.0          # 每锤基础疲劳 +1.0% 碎率（V0.4 验证手感）
-var cfg_fatigue_cap := 28.0
+var cfg_fatigue := 0.60          # 每锤基础疲劳 +1.0% 碎率（V0.4 验证手感）
+var cfg_fatigue_cap := 20.00
 var cfg_tier_quality := 1.0
 var cfg_br_floor := 0.50
 var cfg_br_floor_st := 0.36
@@ -260,7 +259,7 @@ var restart_cd := 0.0
 var rage_hits := 0
 var rage_pending := 0
 
-var craft := {"value": 0, "fatigue": 0, "frz_ext": 0}
+var craft := {"value": 0, "fatigue": 0}
 var heat_charge_pending := 0
 var heat_guard_hits_pending := 0
 var heat_guard_hits := 0
@@ -406,7 +405,8 @@ func start_level() -> int:
 	return 0
 
 func fmt_rank_title(t: int) -> String:
-	return rank_title(int(tier_rank[clampi(t, 0, 4)]))
+	var r := clampi(int(tier_rank[clampi(t, 0, 4)]), 0, MAX_RANK)
+	return "×" + fmt_money(pow(RANK_STAKE_GROW, r))
 
 func refine_fee(t: int = 0) -> float:
 	var r := float(tier_rank[0])
@@ -417,19 +417,19 @@ func can_refine(t: int = 0) -> bool:
 
 func refine_tier(t: int = 0) -> bool:
 	if not refine_unlocked:
-		events.append({"type": "notice", "text": "收手满 5 次解锁【炉品精炼】后再来升品！"})
+		events.append({"type": "notice", "text": "收手满 5 次解锁【本钱加注】后再来升档！"})
 		return false
 	if int(tier_rank[0]) >= MAX_RANK or offer_open:
-		events.append({"type": "notice", "text": "炉品已达混元满阶（30 品）！"})
+		events.append({"type": "notice", "text": "每炉本钱倍率已达最高档（30 档）！"})
 		return false
 	var fee := refine_fee(0)
 	if bank < fee:
-		events.append({"type": "notice", "text": "炉品升品还差 %s 本钱！" % fmt_money(fee - bank)})
+		events.append({"type": "notice", "text": "升档还差 %s 本钱！" % fmt_money(fee - bank)})
 		return false
 	bank -= fee
 	for i in 5:
 		tier_rank[i] = int(tier_rank[i]) + 1
-	events.append({"type": "tier_refined", "tier": t, "rank": int(tier_rank[0]), "title": fmt_rank_title(0), "name": "炉品"})
+	events.append({"type": "tier_refined", "tier": t, "rank": int(tier_rank[0]), "title": fmt_rank_title(0), "name": "本钱倍率"})
 	return true
 
 func buy_craft(key: String) -> bool:
@@ -478,8 +478,8 @@ func line_value_mult() -> float:
 	return 1.0
 
 func frenzy_duration() -> float:
-	# 狂暴时长进阶：基础 2.4 秒 + 狂暴沙漏符牌(+0.5秒/级) + 工坊秘技「狂暴延烧」(+0.4秒/级，上限 6 级)
-	return cfg_frz_dur + 0.5 * float(relic("frenzy")) + 0.4 * float(craft.get("frz_ext", 0))
+	# 狂暴时长只由基础时长与符牌「狂暴沙漏」决定（秘技不再叠加狂暴秒数）
+	return cfg_frz_dur + 0.5 * float(relic("frenzy"))
 
 func floor_value() -> float:
 	if not on_table:
@@ -537,7 +537,7 @@ func weights_dict(ignore_frenzy: bool = false) -> Dictionary:
 	var ho := float(base[2])
 	var up := float(base[3])
 	var gr := float(base[4])
-	var q_rank := mini(int(tier_rank[0]), 15)
+
 
 	# 1. 连锤升温并入减碎前碎率：f_add 按实际从 ho/up 扣出的点数加到 br，原始四项之和保持严格 100
 	var f_add := fatigue_pct()
@@ -548,10 +548,8 @@ func weights_dict(ignore_frenzy: bool = false) -> Dictionary:
 	var br_with_heat := br + (ch_f + cu_f)  # = br0 + 实际挤出的升温点数；此刻五项和严格 = 100
 
 	# 2. 乘性减碎预算（秘技 + 品质 + 金鼎 + 锤势 + 愈挫 + 寒铁 + 钢骨），所有减碎统一作用在「含温碎率」上
-	var rel_cut := minf(0.65, 0.045 * float(craft.get("value", 0)) + 0.01 * float(q_rank))
+	var rel_cut := minf(0.65, 0.045 * float(craft.get("value", 0)))
 	var m_cut := (1.0 - rel_cut) * (0.92 if bool(owned_treasures[4]) else 1.0)
-	if stance == 1:
-		m_cut *= 0.58
 	if rage_hits > 0:
 		m_cut *= 0.60
 
@@ -565,8 +563,8 @@ func weights_dict(ignore_frenzy: bool = false) -> Dictionary:
 
 	# 3. 统一碎率地板（无构筑时与原 50%/36% 相对原基础碎率 br0 一致；构筑最低搏锤 16%、稳锤 10%）
 	var br_base0 := float(base[0])
-	var base_floor_rel := cfg_br_floor_st if stance == 1 else cfg_br_floor
-	var min_floor_rel := 0.10 if stance == 1 else 0.16
+	var base_floor_rel := cfg_br_floor
+	var min_floor_rel := 0.16
 	var floor_rel := maxf(min_floor_rel, base_floor_rel - 0.12 * float(st_lv) - 0.01 * float(fc_lv) * minf(20.0, float(strikes_in_pot)))
 	var min_br := maxf(2.0, br_base0 * floor_rel)
 	var br_after_cut := maxf(min_br, br_with_heat * m_cut)
@@ -589,22 +587,13 @@ func weights_dict(ignore_frenzy: bool = false) -> Dictionary:
 	up += fill_pool * (1.0 - ho_share_cut)
 	br = br_target
 
-	# 7. 锤势对掉级与大暴的修正（稳锤抗伤减暴转稳，搏锤稳转暴）
-	if stance == 1:
-		var dn_n := dn * 0.80
-		var gr_n := gr * 0.65
-		var rem2 := (dn - dn_n) + (gr - gr_n)
-		dn = dn_n
-		gr = gr_n
-		ho += rem2 * 0.85
-		up += rem2 * 0.15
-	else:
-		var sh := minf(ho, 3.0)
-		ho -= sh
-		gr += sh
+	# 7. 基础碎后修正：保留标准小比例「稳」转「大暴」（已删除锤势切换分支）
+	var sh := minf(ho, 3.0)
+	ho -= sh
+	gr += sh
 
 	# 8. 品质大暴（品阶 + 四叶草 + 珊瑚树 + 混元紫金阙）：优先转化掉级 down，其次最多转化 40% 稳
-	var want_g := RANK_GREAT_PER_LV * float(q_rank) + 1.8 * float(relic("great")) + (2.5 if bool(owned_treasures[2]) else 0.0) + (3.0 if bool(owned_treasures[7]) else 0.0)
+	var want_g := 1.8 * float(relic("great")) + (2.5 if bool(owned_treasures[2]) else 0.0) + (3.0 if bool(owned_treasures[7]) else 0.0)
 	if want_g > 0.0:
 		var dc_g := minf(dn, want_g)
 		dn -= dc_g
@@ -672,13 +661,11 @@ func preview_great_value() -> float:
 	return clampf(stake * _level_mult(nl) * extra_mult * line_value_mult(), value, MAX_VALUE)
 
 func set_stance(s: int) -> void:
-	if swing_t > 0.0 or offer_open:
-		return
-	stance = clampi(s, 0, 1)
-	events.append({"type": "stance", "stance": stance})
+	# 锤势已移除：兼容接口固定为默认 0，不再影响任何概率
+	stance = 0
 
 func toggle_stance() -> void:
-	set_stance(1 if stance == 0 else 0)
+	stance = 0
 
 func select_tier(t: int) -> Dictionary:
 	# t 现在是器图谱编号：5 个图谱永久免费开放、换图谱不花钱，仅决定下一炉打哪类宝贝
@@ -719,15 +706,6 @@ func start_pot() -> bool:
 	for i in 5:
 		tier_unlocked[i] = true
 	var t := clampi(next_tier, 0, 4)
-	# 钱袋不足时自动回落「炉品品阶」（绝不偷偷换掉玩家选好的器图谱），并明确提示
-	var r_before := int(tier_rank[0])
-	var r_now := r_before
-	while r_now > 0 and raw_stake_for(t) > maxf(50.0, bank * 0.85):
-		r_now -= 1
-		for i in 5:
-			tier_rank[i] = r_now
-	if r_now != r_before:
-		events.append({"type": "notice", "text": "钱袋偏紧，炉品自动回落到【%s】（每炉本钱 %s 文）；器图谱不变" % [rank_title(r_now), fmt_money(raw_stake_for(t))]})
 	var s := minf(raw_stake_for(t), maxf(25.0, bank * 0.95))
 	bank -= s
 	bank = clampf(bank, 0.0, MAX_CAP)
@@ -951,7 +929,6 @@ func tick(dt: float) -> void:
 							cash_out(true)
 							auto_cd = 0.32
 					else:
-						stance = 1 if (level >= auto_target - 1 and br_now >= 18.0) else 0
 						request_strike()
 						auto_cd = AUTO_INTERVAL * (0.45 if in_frenzy() else 1.0)
 			elif restart_cd <= 0.0:
@@ -1061,13 +1038,12 @@ func _check_unlocks() -> void:
 		tier_unlocked[i] = true
 	if not stance_unlocked and cashout_count >= 1:
 		stance_unlocked = true
-		events.append({"type": "unlock", "key": "stance", "text": "解锁【锤势切换】！点底部胶囊、右键或 Tab：搏锤冲级快，稳锤更抗碎。"})
 	if not stake_unlocked and cashout_count >= 2:
 		stake_unlocked = true
 		events.append({"type": "unlock", "key": "stake", "text": "解锁【器图谱】！点底部胶囊或按 M：神兵/金玉/法宝/瑞兽/重器 5 类宝贝免费换着打！"})
 	if not refine_unlocked and cashout_count >= 5:
 		refine_unlocked = true
-		events.append({"type": "unlock", "key": "refine", "text": "解锁【炉品升品】！按 M 打开器图谱，点上方「升品」让每炉本钱翻倍！"})
+		events.append({"type": "unlock", "key": "refine", "text": "解锁【本钱加注】！按 F 面板点「换造型 / 本钱倍率」（或按 M）给每炉押注翻倍，只加本钱不加概率！"})
 	if not craft_unlocked and cashout_count >= 8:
 		craft_unlocked = true
 		events.append({"type": "unlock", "key": "craft", "text": "解锁【秘技强化】！按 F 打开「符牌与强化」面板，花文钱永久升级千锤精锻、恒温炉膛与狂暴延烧。"})
@@ -1179,7 +1155,7 @@ func apply_save_dict(d: Dictionary) -> bool:
 				ocs = "cap_heat"
 			if RELIC_POOL.has(ocs) and not offer_choices.has(ocs):
 				offer_choices.append(ocs)
-	craft = {"value": 0, "fatigue": 0, "frz_ext": 0}
+	craft = {"value": 0, "fatigue": 0}
 	var cr_v = d.get("craft", null)
 	if cr_v is Dictionary:
 		for ck in (cr_v as Dictionary).keys():
