@@ -1054,7 +1054,7 @@ func _check_unlocks() -> void:
 		events.append({"type": "unlock", "key": "refine", "text": "解锁【炉品升品】！按 M 打开器图谱，点上方「升品」让每炉本钱翻倍！"})
 	if not craft_unlocked and cashout_count >= 8:
 		craft_unlocked = true
-		events.append({"type": "unlock", "key": "craft", "text": "解锁右上【工坊秘技】！花文钱永久升级千锤精锻（减碎）、恒温炉膛（抗升温）与狂暴延烧（加秒数）。"})
+		events.append({"type": "unlock", "key": "craft", "text": "解锁【秘技强化】！按 F 打开「符牌与强化」面板，花文钱永久升级千锤精锻、恒温炉膛与狂暴延烧。"})
 	if not treasure_unlocked and cashout_count >= 10:
 		treasure_unlocked = true
 		events.append({"type": "unlock", "key": "treasure", "text": "右侧【珍宝阁】开张！请回镇店之宝提升金铺实力。"})
@@ -1065,7 +1065,7 @@ func _check_unlocks() -> void:
 	if not tickets_unlocked and cashout_count >= 20:
 		tickets_unlocked = true
 		relic_tickets += 2
-		events.append({"type": "unlock", "key": "tickets", "text": "解锁左侧【赌具箱】！送 2 张兑换券，三选一挑符牌（每种最多 3 级）。"})
+		events.append({"type": "unlock", "key": "tickets", "text": "解锁【符牌三选一】！赠 2 张兑换券，按 F 或点左上「符牌与强化」抽符牌（每种最多 3 级）。"})
 
 func max_tier_unlocked() -> int:
 	var m := 0

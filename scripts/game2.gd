@@ -312,14 +312,24 @@ const TREASURE_SHORT_PERKS := ["赏钱+6%·自动", "铜渣回收+6%", "大暴+2
 const CRAFT_ORDER := ["value", "fatigue", "frz_ext"]
 
 # 顶部按钮
-const RECT_TUJIAN := Rect2(830, 22, 88, 42)
+const RECT_TUJIAN := Rect2(930, 22, 120, 42)
 const RECT_FULLSCREEN := Rect2(24, 680, 96, 30)
 const RECT_BG_SKIN := Rect2(128, 680, 142, 30)
 const BG_SKINS := ["res://art/bg_stage_cloisonne.webp", "res://art/bg_stage_zitan.webp", "res://art/bg_stage_obsidian.webp"]
 const BG_SKIN_NAMES := ["景泰蓝", "紫檀金", "曜石金"]
 const RECT_SOUND := Rect2(926, 22, 88, 42)
 const RECT_CRAFT := Rect2(1024, 22, 88, 42)
-const RECT_HELP := Rect2(1122, 22, 104, 42)
+const RECT_HELP := Rect2(1122, 22, 104, 42)  # 旧散置说明按钮矩形已停用（入口并入菜单 Esc 与快捷键 H）
+const RECT_MENU := Rect2(1062, 22, 158, 42)
+const RECT_BAG_ENTRY := Rect2(48, 104, 222, 76)
+const SYS_PANEL_R := Rect2(430, 92, 420, 540)
+const SYS_BTN_CONTINUE := Rect2(470, 188, 340, 46)
+const SYS_BTN_SOUND := Rect2(470, 242, 340, 46)
+const SYS_BTN_HELP := Rect2(470, 296, 340, 46)
+const SYS_BTN_TUT := Rect2(470, 350, 340, 46)
+const SYS_BTN_BG := Rect2(470, 404, 340, 46)
+const SYS_BTN_FS := Rect2(470, 458, 340, 46)
+const SYS_BTN_RESTART := Rect2(470, 522, 340, 46)
 
 # 底部胶囊（锤势 / 注额 / 材料库）
 const RECT_STANCE := Rect2(410, 644, 216, 38)
@@ -346,7 +356,7 @@ const MAT_USE_GLOBAL_X := 732.0   # 170 + 562
 const MAT_REFINE_GLOBAL_X := 888.0 # 170 + 718
 const MAT_BTN_GLOBAL_Y_OFF := 20.0
 
-const CRAFT_PANEL_R := Rect2(210, 148, 860, 424)
+const CRAFT_PANEL_R := Rect2(100, 36, 1080, 648)
 const CRAFT_CLOSE_R := Rect2(930, 120, 116, 36)
 const CRAFT_ROW_Y0 := 182.0
 const CRAFT_ROW_STEP := 92.0
@@ -439,15 +449,14 @@ var lbl_tier_unlock: Label = null
 var lbl_bottom: Label = null
 var bottom_pill: Panel = null
 
-# 左侧赌具栏
-var left_panel: Panel = null
+# 左上符牌强化入口卡 + 已得符牌小图标条
+var bag_entry_panel: Panel = null
 var lbl_ticket_badge: Label = null
-var lbl_left_hint: Label = null
-var relic_slot_panels: Array = []
-var relic_slot_labels: Array = []
-var relic_slot_icons: Array = []
-var left_tip_lbl: Label = null
-var shop_btn_panel: Panel = null
+var owned_chip_box: Control = null
+var owned_chip_panels: Array = []
+var owned_chip_icons: Array = []
+var owned_chip_lv_lbls: Array = []
+var menu_btn_panel: Panel = null
 var auto_sw_panel: Panel = null
 
 # 右侧珍宝阁
@@ -504,6 +513,37 @@ var craft_buy_panels: Array = []
 var craft_buy_lbls: Array = []
 var craft_open := false
 var craft_close_panel: Panel = null
+var bag_sub_lbl: Label = null
+var bag_draw_bar: Panel = null
+var bag_draw_info: Label = null
+var bag_draw_btn: Panel = null
+var bag_draw_btn_lbl: Label = null
+var bag_card_panels: Array = []
+var bag_card_icons: Array = []
+var bag_card_names: Array = []
+var bag_card_lvs: Array = []
+var bag_card_tags: Array = []
+var bag_card_descs: Array = []
+var bag_card_state_panels: Array = []
+var bag_card_states: Array = []
+var craft_hint_lbls: Array = []
+var _bag_notice := ""
+var _bag_notice_t := 0.0
+var sys_overlay: Control = null
+var sys_panel: Panel = null
+var sys_open := false
+var sys_btn_continue: Panel = null
+var sys_btn_sound: Panel = null
+var sys_btn_help: Panel = null
+var sys_btn_tut: Panel = null
+var sys_btn_bg: Panel = null
+var sys_btn_fs: Panel = null
+var sys_btn_restart: Panel = null
+var lbl_sys_sound: Label = null
+var lbl_sys_bg: Label = null
+var lbl_sys_fs: Label = null
+var lbl_sys_restart: Label = null
+var _sys_arm_t := 0.0
 
 # 浮层
 var offer_overlay: Control = null
@@ -998,16 +1038,15 @@ func _build_scene() -> void:
 		top_goal_icons.append(ic)
 	lbl_top_goal.visible = false
 
-	# 右上按钮：百炼图鉴（830）、音效（926）、秘技（1024，解锁后出现）、玩法说明（1122）
+	# 右上仅保留「图鉴 P」与「菜单 Esc」两颗按钮，其余全部收进 Esc 系统菜单与 F 面板
 	tujian_btn_panel = add_panel(self, RECT_TUJIAN, Color(1.0, 0.95, 0.78), GOLD_BORDER, 12)
 	tujian_lbl_btn = add_lbl(tujian_btn_panel, Vector2.ZERO, tujian_btn_panel.size, "图鉴 P", 15, Color(0.62, 0.36, 0.04), true)
-	var sb_btn = add_panel(self, RECT_SOUND, PAPER, BORDER_SOFT, 12)
-	lbl_sound = add_lbl(sb_btn, Vector2.ZERO, sb_btn.size, "音效：开", 15, INK, true)
+	lbl_sound = null
 	craft_btn_panel = add_panel(self, RECT_CRAFT, Color(1.0, 0.94, 0.76), GOLD_BORDER, 12)
-	lbl_craft_btn = add_lbl(craft_btn_panel, Vector2.ZERO, craft_btn_panel.size, "秘技 G", 15, Color(0.65, 0.36, 0.04), true)
+	lbl_craft_btn = add_lbl(craft_btn_panel, Vector2.ZERO, craft_btn_panel.size, "秘技", 14, INK_SOFT, true)
 	craft_btn_panel.visible = false
-	var hb = add_panel(self, RECT_HELP, PAPER, BORDER_SOFT, 12)
-	add_lbl(hb, Vector2.ZERO, hb.size, "玩法说明", 15, INK, true)
+	menu_btn_panel = add_panel(self, RECT_MENU, Color(1.0, 0.95, 0.80), GOLD_BORDER, 12)
+	add_lbl(menu_btn_panel, Vector2.ZERO, menu_btn_panel.size, "菜单 Esc", 15, Color(0.52, 0.30, 0.04), true)
 
 	# 顶部一体信息牌（器型名 + 等级 + 品阶 + 估值 + 狂暴槽 + 五档概率）
 	board_panel = add_panel(self, Rect2(296, 96, 688, 142), PAPER, GOLD_BORDER, 20)
@@ -1164,32 +1203,36 @@ func _build_scene() -> void:
 
 	fs_btn_panel = add_panel(self, RECT_FULLSCREEN, PAPER, GOLD_BORDER, 10, false)
 	lbl_fs_btn = add_lbl(fs_btn_panel, Vector2.ZERO, fs_btn_panel.size, "全屏", 14, INK, true)
+	fs_btn_panel.visible = false
 	bg_skin_btn_panel = add_panel(self, RECT_BG_SKIN, PAPER, GOLD_BORDER, 10, false)
 	lbl_bg_skin = add_lbl(bg_skin_btn_panel, Vector2.ZERO, bg_skin_btn_panel.size, "背景：景泰蓝", 13, INK, true)
+	bg_skin_btn_panel.visible = false
 
-	# 左栏符牌与强化（开局即展示全部 8 种符牌，顶部写明解锁条件与进度）
-	left_panel = add_panel(self, RECT_LEFT_PANEL, PAPER_WARM, GOLD_BORDER, 20)
-	add_tex(left_panel, Vector2(18, 12), Vector2(30, 30), tex_gift)
-	add_lbl(left_panel, Vector2(52, 10), Vector2(150, 34), "符牌与强化", 21, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-	shop_btn_panel = add_panel(left_panel, Rect2(14, 44, 182, 104), Color(1.0, 0.94, 0.74), GOLD, 16, false)
-	lbl_ticket_badge = add_lbl(shop_btn_panel, Vector2(6, 10), Vector2(170, 32), "收手满 20 次解锁", 17, GOLD_DARK, true)
-	lbl_left_hint = add_lbl(shop_btn_panel, Vector2(10, 46), Vector2(162, 52), "解锁三选一抽符牌\n当前收手 0/20 次", 13, INK_SOFT)
-	lbl_left_hint.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	add_lbl(left_panel, Vector2(10, 156), Vector2(190, 24), "全部符牌（点一下看效果）", 13, INK_SOFT)
-	relic_slot_panels.clear()
-	relic_slot_labels.clear()
-	relic_slot_icons.clear()
+	# 左上「符牌与强化 F」入口卡（写解锁进度）+ 下方已获得符牌小图标 4x2 网格
+	bag_entry_panel = add_panel(self, RECT_BAG_ENTRY, Color(1.0, 0.95, 0.80), GOLD_BORDER, 16, false)
+	add_tex(bag_entry_panel, Vector2(12, 11), Vector2(28, 28), tex_gift)
+	add_lbl(bag_entry_panel, Vector2(44, 7), Vector2(134, 32), "符牌与强化", 18, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	var bag_f_cap := add_panel(bag_entry_panel, Rect2(182, 11, 28, 24), Color(1, 1, 1, 0.88), GOLD_BORDER, 7, false)
+	add_lbl(bag_f_cap, Vector2.ZERO, bag_f_cap.size, "F", 12, GOLD_DARK, true)
+	lbl_ticket_badge = add_lbl(bag_entry_panel, Vector2(12, 41), Vector2(198, 28), "抽符牌：收手 0/20 解锁", 12, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	lbl_ticket_badge.autowrap_mode = TextServer.AUTOWRAP_OFF
+
+	owned_chip_box = Control.new()
+	owned_chip_box.position = Vector2.ZERO
+	owned_chip_box.size = Vector2(1280, 720)
+	owned_chip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(owned_chip_box)
+	owned_chip_panels.clear()
+	owned_chip_icons.clear()
+	owned_chip_lv_lbls.clear()
 	for i in 8:
-		var yy := 184.0 + i * 38.0
-		var sp := add_panel(left_panel, Rect2(14, yy, 182, 33), PAPER, BORDER_SOFT, 9, false)
-		var ic := add_tex(sp, Vector2(5, 4), Vector2(25, 25), tex_treasures[0])
-		var lb := add_lbl(sp, Vector2(34, 0), Vector2(144, 33), "空符槽", 13, INK_SOFT, true, HORIZONTAL_ALIGNMENT_LEFT)
-		relic_slot_panels.append(sp)
-		relic_slot_icons.append(ic)
-		relic_slot_labels.append(lb)
-	left_tip_lbl = add_lbl(left_panel, Vector2(12, 490), Vector2(186, 42), "收手5次送1张券\n鼠标停在符牌上看效果", 12, INK_SOFT)
-	left_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	left_panel.visible = true
+		var cp0 := add_panel(owned_chip_box, Rect2(48 + (i % 4) * 56, 192 + int(i / 4) * 56, 50, 50), Color(1.0, 0.95, 0.80), GOLD_BORDER, 11, false)
+		var cic := add_tex(cp0, Vector2(5, 3), Vector2(32, 32), tex_gift)
+		var clv := add_lbl(cp0, Vector2(20, 29), Vector2(28, 20), "1", 11, GOLD_DARK, true)
+		cp0.visible = false
+		owned_chip_panels.append(cp0)
+		owned_chip_icons.append(cic)
+		owned_chip_lv_lbls.append(clv)
 
 	# 右侧珍宝阁（上下卷各 4 件，phase_one_done 后自动切换下卷）
 	right_panel = add_panel(self, RECT_RIGHT_PANEL, PAPER_WARM, GOLD_BORDER, 20)
@@ -1329,9 +1372,9 @@ func _build_overlays() -> void:
 		"3. 没装兜的估值爆掉就没啦",
 		"4. 同炉连锤升温加碎，收手清零",
 		"5. Tab切锤势：搏锤快 · 稳锤稳",
-		"6. M换宝贝造型（概率相同）",
-		"7. M升炉品翻倍本钱 · 集8宝通关",
-		"8. 左栏8张全列出，点一下看效果",
+		"6. M换造型 · 满5次在M升炉品",
+		"7. F符牌强化 · B抽卡 · Esc菜单",
+		"8. 按F看8张符牌大卡与秘技",
 		"9. 收手满20次开三选一（送2券）",
 		"10. 之后每收手满5次送1张券",
 		"11. 钢骨+护炉：压爆率保命流",
@@ -1414,42 +1457,97 @@ func _build_overlays() -> void:
 	mat_trial_panel = null
 	mat_trial_btn = null
 
-	# 4) 工坊秘技弹窗（精简为 3 项永久秘技，数字键 1～3）
+	# 4) 符牌与强化大面板（复用 craft_overlay / craft_open：顶部三选一抽卡条 + 中部 8 符牌大卡 + 底部 3 秘技横卡）
 	craft_overlay = Control.new()
 	craft_overlay.position = Vector2.ZERO; craft_overlay.size = Vector2(1280, 720)
 	craft_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; craft_overlay.visible = false
 	add_child(craft_overlay)
 	var cv := ColorRect.new()
 	cv.position = Vector2.ZERO; cv.size = Vector2(1280, 720)
-	cv.color = Color(0.08, 0.22, 0.18, 0.45); cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cv.color = Color(0.05, 0.14, 0.28, 0.56); cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	craft_overlay.add_child(cv)
 	craft_panel = add_panel(craft_overlay, CRAFT_PANEL_R, PAPER, GOLD_BORDER, 24)
-	add_lbl(craft_panel, Vector2(24, 12), Vector2(680, 38), "工坊秘技 · 永久强化", 26, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-	add_lbl(craft_panel, Vector2(24, 52), Vector2(780, 24), "花文钱永久强化锤法、炉膛与狂暴时长 · 弹窗内直接按数字键 1～3 升级", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
-	craft_close_panel = add_panel(craft_panel, Rect2(720, 16, 116, 36), PAPER, BORDER_SOFT, 10, false)
+	add_lbl(craft_panel, Vector2(26, 10), Vector2(500, 38), "符牌与强化", 27, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	bag_sub_lbl = add_lbl(craft_panel, Vector2(26, 48), Vector2(900, 26), "全部效果开局即可查看 · 数字键 1～3 升秘技 · 按 B 抽符牌 · Esc / F 关闭", 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+	craft_close_panel = add_panel(craft_panel, Rect2(944, 14, 112, 36), PAPER, BORDER_SOFT, 10, false)
 	add_lbl(craft_close_panel, Vector2.ZERO, craft_close_panel.size, "关闭 Esc", 14, INK, true)
 
+	bag_draw_bar = add_panel(craft_panel, Rect2(24, 80, 1032, 42), PAPER_WARM, GOLD_BORDER, 12, false)
+	bag_draw_info = add_lbl(bag_draw_bar, Vector2(12, 4), Vector2(794, 34), "", 14, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+	bag_draw_btn = add_panel(bag_draw_bar, Rect2(818, 4, 202, 34), Color(1.0, 0.80, 0.28), GOLD_DARK, 10, false)
+	bag_draw_btn_lbl = add_lbl(bag_draw_btn, Vector2.ZERO, bag_draw_btn.size, "去抽三选一", 14, Color(0.25, 0.15, 0.02), true)
+
+	bag_card_panels.clear(); bag_card_icons.clear(); bag_card_names.clear(); bag_card_lvs.clear()
+	bag_card_tags.clear(); bag_card_descs.clear(); bag_card_state_panels.clear(); bag_card_states.clear()
+	for i in 8:
+		var rid := String(Econ3.RELIC_POOL[i])
+		var col_i := i % 4
+		var row_i := int(i / 4)
+		var cp := add_panel(craft_panel, Rect2(24 + col_i * 262, 132 + row_i * 190, 248, 180), PAPER_WARM, BORDER_SOFT, 14, false)
+		var hd := add_panel(cp, Rect2(12, 12, 50, 50), Color(1.0, 0.96, 0.84), GOLD_BORDER, 25, false)
+		var ic := add_tex(hd, Vector2(6, 6), Vector2(38, 38), _icon_for_relic(rid))
+		var nl := add_lbl(cp, Vector2(70, 10), Vector2(170, 28), String(Econ3.RELIC_INFO[rid]["name"]), 18, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+		var ll := add_lbl(cp, Vector2(70, 38), Vector2(170, 22), "未获得", 12, INK_SOFT, true, HORIZONTAL_ALIGNMENT_LEFT)
+		var tl := add_lbl(cp, Vector2(14, 66), Vector2(220, 22), "· " + Econ3.relic_tag(rid, 1) + " ·", 12, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_LEFT)
+		var dl := add_lbl(cp, Vector2(14, 88), Vector2(220, 52), Econ3.relic_desc(rid, 1), 14, INK, false, HORIZONTAL_ALIGNMENT_LEFT)
+		dl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		var stp := add_panel(cp, Rect2(14, 144, 220, 26), Color(0.93, 0.91, 0.87), BORDER_SOFT, 8, false)
+		var stl := add_lbl(stp, Vector2.ZERO, stp.size, "未获得 · 三选一抽取", 12, INK_SOFT, true)
+		bag_card_panels.append(cp); bag_card_icons.append(ic); bag_card_names.append(nl); bag_card_lvs.append(ll)
+		bag_card_tags.append(tl); bag_card_descs.append(dl); bag_card_state_panels.append(stp); bag_card_states.append(stl)
+
+	add_lbl(craft_panel, Vector2(26, 508), Vector2(800, 24), "工坊秘技 · 永久强化（收手满 8 次解锁，未解锁也可先看效果）", 13, GOLD_DARK, true, HORIZONTAL_ALIGNMENT_LEFT)
 	craft_row_panels.clear(); craft_name_lbls.clear(); craft_desc_lbls.clear()
-	craft_buy_panels.clear(); craft_buy_lbls.clear()
+	craft_buy_panels.clear(); craft_buy_lbls.clear(); craft_hint_lbls.clear()
 	for i in CRAFT_ORDER.size():
 		var key := String(CRAFT_ORDER[i])
 		var info: Dictionary = Econ3.CRAFT_INFO[key]
-		var crp := add_panel(craft_panel, Rect2(24, 88 + i * 106, 812, 94), PAPER_WARM, BORDER_SOFT, 14, false)
-		var hd := add_panel(crp, Rect2(12, 20, 54, 54), Color(1.0, 0.96, 0.82), GOLD_BORDER, 27, false)
+		var crp := add_panel(craft_panel, Rect2(24 + i * 348, 536, 336, 98), PAPER_WARM, BORDER_SOFT, 12, false)
+		var hd2 := add_panel(crp, Rect2(10, 10, 34, 34), Color(1.0, 0.96, 0.82), GOLD_BORDER, 17, false)
 		var ico_tex: Texture2D = tex_bolt
 		if i == 1:
 			ico_tex = tex_icons.get("shield")
 		elif i == 2:
 			ico_tex = tex_icons.get("flame")
-		add_tex(hd, Vector2(7, 7), Vector2(40, 40), ico_tex)
-		var cn := add_lbl(crp, Vector2(78, 8), Vector2(484, 28), String(info["name"]), 18, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
-		var cd := add_lbl(crp, Vector2(78, 40), Vector2(486, 46), String(info["desc"]), 13, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
-		cd.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-		var cb := add_panel(crp, Rect2(574, 25, 220, 44), Color(1.0, 0.80, 0.28), GOLD_DARK, 11, false)
-		var cbl := add_lbl(cb, Vector2.ZERO, cb.size, "升级", 14, Color(0.25, 0.15, 0.02), true)
+		add_tex(hd2, Vector2(5, 5), Vector2(24, 24), ico_tex)
+		var cn := add_lbl(crp, Vector2(52, 6), Vector2(276, 26), String(info["name"]), 15, INK, true, HORIZONTAL_ALIGNMENT_LEFT)
+		var cd := add_lbl(crp, Vector2(12, 38), Vector2(314, 26), String(info["desc"]), 12, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+		cd.autowrap_mode = TextServer.AUTOWRAP_OFF
+		var hl := add_lbl(crp, Vector2(12, 68), Vector2(166, 26), "按 %d 升级" % (i + 1), 12, INK_SOFT, false, HORIZONTAL_ALIGNMENT_LEFT)
+		var cb := add_panel(crp, Rect2(182, 67, 144, 28), Color(1.0, 0.80, 0.28), GOLD_DARK, 9, false)
+		var cbl := add_lbl(cb, Vector2.ZERO, cb.size, "升级", 12, Color(0.25, 0.15, 0.02), true)
 		craft_row_panels.append(crp)
-		craft_name_lbls.append(cn); craft_desc_lbls.append(cd)
+		craft_name_lbls.append(cn); craft_desc_lbls.append(cd); craft_hint_lbls.append(hl)
 		craft_buy_panels.append(cb); craft_buy_lbls.append(cbl)
+
+	# 4b) Esc 系统菜单（继续 / 音效 / 玩法说明 / 重玩引导 / 背景 / 全屏 / 重新开一局）
+	sys_overlay = Control.new()
+	sys_overlay.position = Vector2.ZERO; sys_overlay.size = Vector2(1280, 720)
+	sys_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; sys_overlay.visible = false
+	add_child(sys_overlay)
+	var sv := ColorRect.new()
+	sv.position = Vector2.ZERO; sv.size = Vector2(1280, 720)
+	sv.color = Color(0.05, 0.14, 0.28, 0.50); sv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sys_overlay.add_child(sv)
+	sys_panel = add_panel(sys_overlay, SYS_PANEL_R, PAPER, GOLD_BORDER, 24)
+	add_lbl(sys_panel, Vector2(0, 14), Vector2(420, 38), "游 戏 菜 单", 27, INK, true)
+	add_lbl(sys_panel, Vector2(0, 56), Vector2(420, 24), "Esc 继续游戏 · 进度每 2 秒自动保存", 13, INK_SOFT)
+
+	sys_btn_continue = add_panel(sys_panel, Rect2(SYS_BTN_CONTINUE.position - SYS_PANEL_R.position, SYS_BTN_CONTINUE.size), Color(0.16, 0.75, 0.40), GREEN.darkened(0.3), 12, false)
+	add_lbl(sys_btn_continue, Vector2.ZERO, sys_btn_continue.size, "继续游戏（Esc）", 17, Color(1, 1, 1), true)
+	sys_btn_sound = add_panel(sys_panel, Rect2(SYS_BTN_SOUND.position - SYS_PANEL_R.position, SYS_BTN_SOUND.size), PAPER_WARM, GOLD_BORDER, 12, false)
+	lbl_sys_sound = add_lbl(sys_btn_sound, Vector2.ZERO, sys_btn_sound.size, "音效：开", 16, INK, true)
+	sys_btn_help = add_panel(sys_panel, Rect2(SYS_BTN_HELP.position - SYS_PANEL_R.position, SYS_BTN_HELP.size), PAPER_WARM, GOLD_BORDER, 12, false)
+	add_lbl(sys_btn_help, Vector2.ZERO, sys_btn_help.size, "玩法说明与流派讲解（H）", 16, INK, true)
+	sys_btn_tut = add_panel(sys_panel, Rect2(SYS_BTN_TUT.position - SYS_PANEL_R.position, SYS_BTN_TUT.size), PAPER_WARM, GOLD_BORDER, 12, false)
+	add_lbl(sys_btn_tut, Vector2.ZERO, sys_btn_tut.size, "重玩新手引导", 16, INK, true)
+	sys_btn_bg = add_panel(sys_panel, Rect2(SYS_BTN_BG.position - SYS_PANEL_R.position, SYS_BTN_BG.size), PAPER_WARM, GOLD_BORDER, 12, false)
+	lbl_sys_bg = add_lbl(sys_btn_bg, Vector2.ZERO, sys_btn_bg.size, "背景：景泰蓝", 16, INK, true)
+	sys_btn_fs = add_panel(sys_panel, Rect2(SYS_BTN_FS.position - SYS_PANEL_R.position, SYS_BTN_FS.size), PAPER_WARM, GOLD_BORDER, 12, false)
+	lbl_sys_fs = add_lbl(sys_btn_fs, Vector2.ZERO, sys_btn_fs.size, "切换全屏", 16, INK, true)
+	sys_btn_restart = add_panel(sys_panel, Rect2(SYS_BTN_RESTART.position - SYS_PANEL_R.position, SYS_BTN_RESTART.size), Color(1.0, 0.91, 0.80), Color(0.80, 0.34, 0.16), 12, false)
+	lbl_sys_restart = add_lbl(sys_btn_restart, Vector2.ZERO, sys_btn_restart.size, "重新开一局", 15, Color(0.72, 0.20, 0.10), true)
+	add_lbl(sys_panel, Vector2(10, 486), Vector2(400, 36), "空格锻造 · S收手 · F符牌强化 · M器图谱 · P图鉴", 12, INK_SOFT)
 
 	# 5) 通关庆祝浮层
 	win_overlay = Control.new()
@@ -1543,6 +1641,36 @@ func _click_at(p: Vector2) -> void:
 		elif win_restart_rect.has_point(p):
 			_restart_run()
 		return
+	if sys_open:
+		if SYS_BTN_CONTINUE.has_point(p) or not SYS_PANEL_R.has_point(p):
+			sys_open = false
+			sys_overlay.visible = false
+		elif SYS_BTN_SOUND.has_point(p):
+			sfx.toggle_mute()
+			_press_feedback("sound")
+		elif SYS_BTN_HELP.has_point(p):
+			sys_open = false
+			sys_overlay.visible = false
+			help_open = true
+			help_overlay.visible = true
+		elif SYS_BTN_TUT.has_point(p):
+			sys_open = false
+			sys_overlay.visible = false
+			_tut_start()
+		elif SYS_BTN_BG.has_point(p):
+			cycle_bg_skin()
+		elif SYS_BTN_FS.has_point(p):
+			_toggle_fullscreen()
+		elif SYS_BTN_RESTART.has_point(p):
+			if _sys_arm_t > 0.0:
+				_sys_arm_t = 0.0
+				sys_open = false
+				sys_overlay.visible = false
+				_restart_run()
+			else:
+				_sys_arm_t = 3.0
+		_refresh_ui()
+		return
 	if help_open:
 		if help_restart_btn != null and help_restart_btn.get_global_rect().has_point(p):
 			if _restart_arm_t > 0.0:
@@ -1582,12 +1710,23 @@ func _click_at(p: Vector2) -> void:
 		if craft_close_panel.get_global_rect().has_point(p) or not CRAFT_PANEL_R.has_point(p):
 			craft_open = false
 			craft_overlay.visible = false
+			_refresh_ui()
+			return
+		if bag_draw_btn.get_global_rect().has_point(p):
+			_try_draw_relics(true)
 			return
 		for i in craft_buy_panels.size():
 			if (craft_buy_panels[i] as Panel).get_global_rect().has_point(p):
-				econ.buy_craft(String(CRAFT_ORDER[i]))
-				_press_feedback("craft_buy")
-				_drain_events()
+				_buy_craft_from_ui(i)
+				return
+		for bi in bag_card_panels.size():
+			if (bag_card_panels[bi] as Panel).get_global_rect().has_point(p):
+				var cid := String(Econ3.RELIC_POOL[bi])
+				var clv0 := int(econ.relic(cid))
+				_press_feedback("bag_card_%d" % bi)
+				_bag_notice = "【%s】%s：%s" % [String(Econ3.RELIC_INFO[cid]["name"]), ("Lv.%d" % clv0) if clv0 > 0 else "未获得（预览 1 级）", Econ3.relic_desc(cid, maxi(1, clv0)).replace("\n", " ")]
+				_bag_notice_t = 5.0
+				_refresh_ui()
 				return
 		return
 	if econ.offer_open:
@@ -1604,29 +1743,18 @@ func _click_at(p: Vector2) -> void:
 			_drain_events()
 		return
 
-	if RECT_SOUND.has_point(p):
-		sfx.toggle_mute()
-		_press_feedback("sound")
-	elif RECT_HELP.has_point(p):
-		help_open = true
-		help_overlay.visible = true
+	if RECT_MENU.has_point(p) and not _modal_any_open():
+		_open_sys_menu()
+	elif bag_entry_panel != null and bag_entry_panel.visible and RECT_BAG_ENTRY.has_point(p):
+		_open_bag()
 	elif RECT_TUJIAN.has_point(p):
 		_set_tujian(true)
-	elif RECT_FULLSCREEN.has_point(p):
-		_toggle_fullscreen()
-		_refresh_ui()
-	elif RECT_BG_SKIN.has_point(p) and bg_skin_btn_panel != null and bg_skin_btn_panel.visible:
-		cycle_bg_skin()
-		_refresh_ui()
 	elif tut_active and not _modal_any_open() and tut_skip_btn != null and tut_skip_btn.visible and tut_skip_btn.get_global_rect().has_point(p):
 		_tut_finish()
 		_refresh_ui()
 	elif tut_active and not _modal_any_open() and tut_next_btn != null and tut_next_btn.visible and tut_next_btn.get_global_rect().has_point(p):
 		_tut_advance()
 		_refresh_ui()
-	elif RECT_CRAFT.has_point(p) and bool(econ.craft_unlocked):
-		craft_open = true
-		craft_overlay.visible = true
 	elif RECT_FORGE.has_point(p) or Rect2(490, 326, 300, 190).has_point(p):
 		_press_forge()
 	elif RECT_CASH.has_point(p):
@@ -1637,19 +1765,8 @@ func _click_at(p: Vector2) -> void:
 	elif stance_box.visible and RECT_STANCE.has_point(p):
 		econ.toggle_stance()
 		_press_feedback("stance")
-	elif left_panel.visible and RECT_SHOP.has_point(p):
-		if bool(econ.tickets_unlocked):
-			econ.open_relic_shop()
-			_sync_offer_overlay()
-		else:
-			_toast_text = "三选一还没解锁：收手满 20 次开启（当前 %d/20 次）。点下方任意符牌可以先看效果！" % mini(20, int(econ.cashout_count))
-			_toast_t = 4.5
-			_refresh_ui()
-	elif left_panel.visible and RECT_LEFT_PANEL.has_point(p):
-		for i in mini(8, relic_slot_panels.size()):
-			if (relic_slot_panels[i] as Panel).get_global_rect().has_point(p):
-				_show_relic_detail_toast(i)
-				return
+	elif _chip_hit_at(p):
+		_open_bag()
 	elif econ.treasure_unlocked:
 		if econ.auto_unlocked and RECT_AUTO_SWITCH.has_point(p):
 			econ.toggle_auto()
@@ -1691,12 +1808,100 @@ func _press_cashout() -> void:
 	econ.cash_out()
 	_drain_events()
 
+func _chip_hit_at(p: Vector2) -> bool:
+	if owned_chip_box == null or not owned_chip_box.visible:
+		return false
+	for chp in owned_chip_panels:
+		var cpanel: Panel = chp as Panel
+		if cpanel.visible and cpanel.get_global_rect().has_point(p):
+			return true
+	return false
+
+
+func _open_bag() -> void:
+	if bool(econ.offer_open) or bool(win_overlay.visible):
+		return
+	help_open = false; help_overlay.visible = false
+	mat_open = false; mat_overlay.visible = false
+	tujian_open = false
+	if tujian_overlay != null:
+		tujian_overlay.visible = false
+	sys_open = false
+	if sys_overlay != null:
+		sys_overlay.visible = false
+	craft_open = true
+	craft_overlay.visible = true
+	_bag_notice = ""
+	_bag_notice_t = 0.0
+	_refresh_ui()
+
+
+func _open_sys_menu() -> void:
+	if bool(econ.offer_open) or bool(win_overlay.visible):
+		return
+	help_open = false; help_overlay.visible = false
+	mat_open = false; mat_overlay.visible = false
+	craft_open = false; craft_overlay.visible = false
+	tujian_open = false
+	if tujian_overlay != null:
+		tujian_overlay.visible = false
+	_sys_arm_t = 0.0
+	sys_open = true
+	sys_overlay.visible = true
+	_refresh_ui()
+
+
+func _try_draw_relics(in_bag: bool) -> void:
+	_press_feedback("bag_draw")
+	if not bool(econ.tickets_unlocked):
+		var msg_l := "三选一还未解锁：收手满 20 次开启（当前收手 %d/20 次）。" % mini(20, int(econ.cashout_count))
+		if in_bag:
+			_bag_notice = msg_l; _bag_notice_t = 4.5
+		else:
+			_toast_text = msg_l; _toast_t = 3.5
+		_refresh_ui()
+		return
+	if int(econ.relic_tickets) <= 0:
+		var msg_t := "暂无兑换券：每收手满 5 次送 1 张（当前攒券 %d/5）。" % (int(econ.cashout_count) % 5)
+		if in_bag:
+			_bag_notice = msg_t; _bag_notice_t = 4.5
+		else:
+			_toast_text = msg_t; _toast_t = 3.5
+		_refresh_ui()
+		return
+	craft_open = false
+	craft_overlay.visible = false
+	sys_open = false
+	if sys_overlay != null:
+		sys_overlay.visible = false
+	econ.open_relic_shop()
+	_sync_offer_overlay()
+	_drain_events()
+	_refresh_ui()
+
+
+func _buy_craft_from_ui(idx: int) -> void:
+	if idx < 0 or idx >= CRAFT_ORDER.size():
+		return
+	if not bool(econ.craft_unlocked):
+		_bag_notice = "秘技还未解锁：收手满 8 次开启永久秘技强化（当前收手 %d/8 次）。" % mini(8, int(econ.cashout_count))
+		_bag_notice_t = 4.5
+		_refresh_ui()
+		return
+	econ.buy_craft(String(CRAFT_ORDER[idx]))
+	_press_feedback("craft_buy")
+	_drain_events()
+	_refresh_ui()
+
+
 func _restart_run() -> void:
 	win_overlay.visible = false
 	win_shown = false
 	help_open = false; help_overlay.visible = false
 	mat_open = false; mat_overlay.visible = false
 	craft_open = false; craft_overlay.visible = false
+	sys_open = false; sys_overlay.visible = false
+	_sys_arm_t = 0.0
 	tujian_open = false; tujian_overlay.visible = false
 	_frz_end_banner_t = 0.0
 	_frz_splash_t = 0.0
@@ -1718,6 +1923,8 @@ func _key_press(key: int) -> void:
 	if key == KEY_ESCAPE:
 		if win_overlay.visible:
 			win_overlay.visible = false
+		elif sys_open:
+			sys_open = false; sys_overlay.visible = false
 		elif help_open:
 			help_open = false; help_overlay.visible = false
 		elif mat_open:
@@ -1726,14 +1933,23 @@ func _key_press(key: int) -> void:
 			craft_open = false; craft_overlay.visible = false
 		elif tujian_open:
 			_set_tujian(false)
-		elif tut_active:
-			_tut_finish()
 		elif econ.offer_open:
 			econ.close_relic_shop(true)
 			_sync_offer_overlay()
 		else:
-			get_tree().quit()
+			_open_sys_menu()
 		_drain_events()
+		_refresh_ui()
+		return
+	if sys_open:
+		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			sys_open = false; sys_overlay.visible = false
+		elif key == KEY_H:
+			sys_open = false; sys_overlay.visible = false
+			help_open = true; help_overlay.visible = true
+		elif key in [KEY_F, KEY_G]:
+			_open_bag()
+		_refresh_ui()
 		return
 	if help_open:
 		if key in [KEY_ENTER, KEY_SPACE, KEY_H]:
@@ -1751,13 +1967,17 @@ func _key_press(key: int) -> void:
 		_refresh_ui()
 		return
 	if craft_open:
-		if key in [KEY_ENTER, KEY_SPACE, KEY_G]:
+		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_F, KEY_G]:
 			craft_open = false
 			craft_overlay.visible = false
+		elif key == KEY_B:
+			_try_draw_relics(true)
+		elif key == KEY_H:
+			craft_open = false; craft_overlay.visible = false
+			help_open = true; help_overlay.visible = true
 		elif key >= KEY_1 and key <= KEY_3:
-			var idx := int(key - KEY_1)
-			econ.buy_craft(String(CRAFT_ORDER[idx]))
-			_drain_events()
+			_buy_craft_from_ui(int(key - KEY_1))
+		_refresh_ui()
 		return
 	if tujian_open:
 		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_P]:
@@ -1782,13 +2002,13 @@ func _key_press(key: int) -> void:
 			tujian_tier = (tujian_tier + 1) % 5
 			_tujian_dirty_ui = true
 		return
-	if key == KEY_H:
-		help_open = true
-		help_overlay.visible = true
-		return
 	if econ.offer_open:
 		if key in [KEY_1, KEY_2, KEY_3]:
 			_click_at((offer_card_rects[int(key - KEY_1)] as Rect2).get_center())
+		return
+	if key == KEY_H:
+		help_open = true
+		help_overlay.visible = true
 		return
 	if tut_active and not _modal_any_open():
 		if (tut_step == 2 or tut_step == 4 or tut_step == 5) and key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
@@ -1808,18 +2028,16 @@ func _key_press(key: int) -> void:
 			if bool(econ.stake_unlocked):
 				mat_open = true
 				mat_overlay.visible = true
-		KEY_G:
-			if bool(econ.craft_unlocked):
-				craft_open = true
-				craft_overlay.visible = true
-			else:
-				_toast_text = "收手满 8 次后解锁【工坊秘技】（快捷键 G）。"
-				_toast_t = 3.0
+		KEY_F, KEY_G:
+			_open_bag()
+		KEY_B:
+			_try_draw_relics(false)
 		KEY_T:
 			econ.toggle_auto()
 		KEY_P:
 			_set_tujian(true)
 	_drain_events()
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -2005,7 +2223,7 @@ func _handle_event(ev: Dictionary) -> void:
 			_toast_text = "已装上【%s】！效果永久生效。" % String(ev["name"])
 			_toast_t = 3.0
 		"ticket":
-			_toast_text = "收手满 5 次奖励 +1 张赌具兑换券！左侧赌具箱亮啦。"
+			_toast_text = "收手满 5 次奖励 +1 张兑换券！按 F 打开符牌与强化抽三选一。"
 			_toast_t = 3.0
 		"treasure_bought":
 			sfx.play_fanfare()
@@ -2057,7 +2275,7 @@ func _sync_offer_overlay() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	var modal_pause: bool = help_open or mat_open or craft_open or tujian_open
+	var modal_pause: bool = help_open or mat_open or craft_open or tujian_open or sys_open
 	if not capture_freeze and not modal_pause:
 		econ.tick(delta)
 		_drain_events()
@@ -2068,6 +2286,12 @@ func _process(delta: float) -> void:
 			_run_save_now()
 	if _restart_arm_t > 0.0:
 		_restart_arm_t = maxf(0.0, _restart_arm_t - delta)
+	if _sys_arm_t > 0.0:
+		_sys_arm_t = maxf(0.0, _sys_arm_t - delta)
+	if _bag_notice_t > 0.0:
+		_bag_notice_t = maxf(0.0, _bag_notice_t - delta)
+		if _bag_notice_t <= 0.0:
+			_bag_notice = ""
 	_step_frenzy_fx(delta)
 	_step_fx(delta)
 	_step_visuals(delta)
@@ -2416,7 +2640,7 @@ func _step_visuals(dt: float) -> void:
 
 
 func _modal_any_open() -> bool:
-	return help_open or mat_open or craft_open or tujian_open or bool(econ.offer_open) or bool(win_overlay.visible)
+	return help_open or mat_open or craft_open or tujian_open or sys_open or bool(econ.offer_open) or bool(win_overlay.visible)
 
 
 func _body_rect_local(t_idx: int, st: int) -> Rect2:
@@ -2506,12 +2730,7 @@ func _refresh_ui() -> void:
 		if title_deco_box != null:
 			title_deco_box.visible = false
 
-	_set_lbl(lbl_sound, "音效：关" if sfx.muted else "音效：开")
-	craft_btn_panel.visible = bool(econ.craft_unlocked) and not _modal_any_open()
-	if craft_btn_panel.visible:
-		var can_craft_any := _can_afford_craft_any()
-		craft_btn_panel.add_theme_stylebox_override("panel", _sb("craft_btn_hi", Color(1.0, 0.84, 0.34), GOLD_DARK, 2, 12, false) if can_craft_any else _sb("craft_btn_dim", PAPER, BORDER_SOFT, 2, 12, false))
-		lbl_craft_btn.add_theme_color_override("font_color", Color(0.62, 0.33, 0.02) if can_craft_any else INK_SOFT)
+	craft_btn_panel.visible = false
 	if tujian_btn_panel != null:
 		tujian_btn_panel.visible = not _modal_any_open()
 		_set_lbl(tujian_lbl_btn, "宗师图鉴" if tujian_all_claimed else "图鉴 P")
@@ -2675,26 +2894,39 @@ func _refresh_ui() -> void:
 
 	if lbl_bottom.text != "":
 		_fit_font(lbl_bottom, lbl_bottom.text, int(lbl_bottom.get_theme_font_size("font_size")), 10)
-	# 左栏（开局始终展示 8 张符牌列表；未解锁三选一时写清解锁条件与进度）
-	left_panel.visible = not _modal_any_open()
-	if left_panel.visible:
+	# 左上「符牌与强化」入口卡 + 已获得符牌小图标网格（主界面不再常驻左栏大框）
+	bag_entry_panel.visible = not _modal_any_open() and not bool(win_overlay.visible)
+	owned_chip_box.visible = bag_entry_panel.visible
+	if menu_btn_panel != null:
+		menu_btn_panel.visible = not _modal_any_open() and not bool(win_overlay.visible)
+	if bag_entry_panel.visible:
+		var can_tk: bool = bool(econ.tickets_unlocked) and int(econ.relic_tickets) > 0
+		var can_c: bool = _can_afford_craft_any()
+		var hi_b: bool = can_tk or can_c
 		if not bool(econ.tickets_unlocked):
-			_fit_font(lbl_ticket_badge, "收手满 20 次解锁", 18, 13)
-			lbl_ticket_badge.add_theme_color_override("font_color", GOLD_DARK)
-			lbl_left_hint.text = "开启后可三选一抽符牌\n已收手 %d/20 次" % mini(20, int(econ.cashout_count))
-			_fit_font(lbl_left_hint, lbl_left_hint.text, 13, 11)
-			shop_btn_panel.add_theme_stylebox_override("panel", sb_style(Color(0.95, 0.92, 0.85), BORDER_SOFT, 2, 16, false))
-			_set_lbl(left_tip_lbl, "点任意符牌看它的效果\n收手满 20 次开启上方三选一")
+			_set_lbl(lbl_ticket_badge, "抽符牌：收手 %d/20 解锁" % mini(20, int(econ.cashout_count)))
+		elif can_tk:
+			_set_lbl(lbl_ticket_badge, "有 %d 张券 · 点击抽符牌！" % int(econ.relic_tickets))
+		elif can_c:
+			_set_lbl(lbl_ticket_badge, "秘技可升级 · 点击查看")
 		else:
-			var has_tk: bool = int(econ.relic_tickets) > 0
-			_fit_font(lbl_ticket_badge, "有 %d 张券！" % int(econ.relic_tickets) if has_tk else "暂无兑换券", 19, 14)
-			lbl_ticket_badge.add_theme_color_override("font_color", GOLD_DARK if has_tk else INK_SOFT)
-			lbl_left_hint.text = ("点这里三选一\n消耗 1 张券强化") if has_tk else ("每收手满 5 次送 1 张\n攒券进度 %d/5（券上限4张）" % (int(econ.cashout_count) % 5))
-			lbl_left_hint.add_theme_font_size_override("font_size", 13)
-			lbl_left_hint.add_theme_color_override("font_color", INK_SOFT)
-			shop_btn_panel.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.9, 0.52) if has_tk else Color(0.95, 0.92, 0.86), GOLD if has_tk else BORDER_SOFT, 2, 16, false))
-			_set_lbl(left_tip_lbl, "点任意符牌看它的效果\n每种符牌最多升到 3 级")
-		_fill_relic_slots()
+			_set_lbl(lbl_ticket_badge, "攒券 %d/5 · 查看 8 符牌" % (int(econ.cashout_count) % 5))
+		_fit_font(lbl_ticket_badge, lbl_ticket_badge.text, 12, 10)
+		lbl_ticket_badge.add_theme_color_override("font_color", GOLD_DARK if (hi_b or not bool(econ.tickets_unlocked)) else INK_SOFT)
+		bag_entry_panel.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.90, 0.54) if hi_b else Color(1.0, 0.95, 0.80), GOLD if hi_b else GOLD_BORDER, 2, 16, false))
+		var oi_j := 0
+		for r_i in Econ3.RELIC_POOL.size():
+			var rid_o := String(Econ3.RELIC_POOL[r_i])
+			var olv := int(econ.relic(rid_o))
+			if olv > 0 and oi_j < owned_chip_panels.size():
+				var chp: Panel = owned_chip_panels[oi_j]
+				chp.visible = true
+				chp.set_meta("rid", rid_o)
+				(owned_chip_icons[oi_j] as TextureRect).texture = _icon_for_relic(rid_o)
+				_set_lbl(owned_chip_lv_lbls[oi_j] as Label, str(olv))
+				oi_j += 1
+		for k_hide in range(oi_j, owned_chip_panels.size()):
+			(owned_chip_panels[k_hide] as Panel).visible = false
 
 	# 右栏珍宝阁（上/下卷切换）
 	right_panel.visible = bool(econ.treasure_unlocked) and not _modal_any_open()
@@ -2714,14 +2946,23 @@ func _refresh_ui() -> void:
 	_sync_tujian()
 	_sync_tutorial()
 	if fs_btn_panel != null:
-		fs_btn_panel.visible = not _modal_any_open()
-		lbl_fs_btn.text = "退出全屏" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "全屏" 
+		fs_btn_panel.visible = false
+		lbl_fs_btn.text = "退出全屏" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "全屏"
 	if bg_skin_btn_panel != null:
-		bg_skin_btn_panel.visible = not _modal_any_open() and not bool(win_overlay.visible)
+		bg_skin_btn_panel.visible = false
 		lbl_bg_skin.text = "背景：" + String(BG_SKIN_NAMES[clampi(_bg_idx, 0, BG_SKIN_NAMES.size() - 1)])
 	if lbl_help_restart != null and help_restart_btn != null:
 		_fit_font(lbl_help_restart, "再点一次确认重开" if _restart_arm_t > 0.0 else "重新开一局", 14, 11)
 		help_restart_btn.add_theme_stylebox_override("panel", sb_style(Color(0.98, 0.78, 0.70), Color(0.80, 0.20, 0.12), 2, 12, false) if _restart_arm_t > 0.0 else sb_style(Color(1.0, 0.91, 0.80), Color(0.80, 0.34, 0.16), 2, 12, false))
+
+	if sys_overlay != null:
+		sys_overlay.visible = sys_open
+		if sys_open:
+			_set_lbl(lbl_sys_sound, "音效：关（点击开启）" if sfx.muted else "音效：开（点击关闭）")
+			_set_lbl(lbl_sys_bg, "背景：" + String(BG_SKIN_NAMES[clampi(_bg_idx, 0, BG_SKIN_NAMES.size() - 1)]))
+			_set_lbl(lbl_sys_fs, "退出全屏" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "切换全屏")
+			_fit_font(lbl_sys_restart, "再点一次确认重开！" if _sys_arm_t > 0.0 else "重新开一局（清本局）", 14, 11)
+			sys_btn_restart.add_theme_stylebox_override("panel", sb_style(Color(0.98, 0.78, 0.70), Color(0.80, 0.20, 0.12), 2, 12, false) if _sys_arm_t > 0.0 else sb_style(Color(1.0, 0.91, 0.80), Color(0.80, 0.34, 0.16), 2, 12, false))
 
 
 func _sync_modal_labels() -> void:
@@ -2780,29 +3021,77 @@ func _sync_modal_labels() -> void:
 
 	craft_overlay.visible = craft_open
 	if craft_open:
+		if _bag_notice_t > 0.0 and _bag_notice != "":
+			_fit_font(bag_sub_lbl, _bag_notice, 13, 11)
+			bag_sub_lbl.add_theme_color_override("font_color", Color(0.80, 0.26, 0.04))
+		else:
+			_fit_font(bag_sub_lbl, "全部效果开局即可查看 · 数字键 1～3 升秘技 · 按 B 抽符牌 · Esc / F 关闭", 13, 11)
+			bag_sub_lbl.add_theme_color_override("font_color", INK_SOFT)
+		if not bool(econ.tickets_unlocked):
+			_fit_font(bag_draw_info, "三选一抽符牌：收手满 20 次解锁（当前 %d/20）· 解锁赠 2 券 · 每种上限 3 级" % mini(20, int(econ.cashout_count)), 14, 11)
+			bag_draw_info.add_theme_color_override("font_color", INK_SOFT)
+			_fit_font(bag_draw_btn_lbl, "收手 %d/20 解锁" % mini(20, int(econ.cashout_count)), 13, 10)
+			bag_draw_btn.add_theme_stylebox_override("panel", sb_style(Color(0.92, 0.90, 0.85), BORDER_SOFT, 2, 10, false))
+		else:
+			var tk_n := int(econ.relic_tickets)
+			_fit_font(bag_draw_info, "三选一抽符牌：现有 %d 张兑换券 · 攒券 %d/5（每收手满 5 次送 1 张，最多囤 4 张）" % [tk_n, int(econ.cashout_count) % 5], 14, 11)
+			bag_draw_info.add_theme_color_override("font_color", INK)
+			_fit_font(bag_draw_btn_lbl, "去抽三选一（按 B）" if tk_n > 0 else "暂无券 · 收手攒券", 13, 10)
+			bag_draw_btn.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.80, 0.28) if tk_n > 0 else Color(0.92, 0.90, 0.85), GOLD_DARK if tk_n > 0 else BORDER_SOFT, 2, 10, false))
+		bag_draw_btn_lbl.add_theme_color_override("font_color", Color(0.25, 0.15, 0.02) if (bool(econ.tickets_unlocked) and int(econ.relic_tickets) > 0) else INK_SOFT)
+		for bi in mini(8, bag_card_panels.size()):
+			var bid := String(Econ3.RELIC_POOL[bi])
+			var blv := int(econ.relic(bid))
+			var bsh := maxi(1, blv)
+			(bag_card_icons[bi] as TextureRect).modulate = Color(1, 1, 1, 1.0) if blv > 0 else Color(1, 1, 1, 0.74)
+			_set_lbl(bag_card_lvs[bi] as Label, ("Lv.%d / 3" % blv) if blv > 0 else "未获得（下方为 1 级效果）")
+			(bag_card_lvs[bi] as Label).add_theme_color_override("font_color", GREEN.darkened(0.15) if blv > 0 else INK_SOFT)
+			(bag_card_descs[bi] as Label).text = Econ3.relic_desc(bid, bsh)
+			var bstp: Panel = bag_card_state_panels[bi]
+			if blv >= 3:
+				_set_lbl(bag_card_states[bi] as Label, "已满级 Lv.3 · 效果拉满")
+				bstp.add_theme_stylebox_override("panel", sb_style(Color(0.84, 0.95, 0.86), GREEN, 1, 8, false))
+			elif blv > 0:
+				_set_lbl(bag_card_states[bi] as Label, "Lv.%d 生效中 · 还能升 %d 级" % [blv, 3 - blv])
+				bstp.add_theme_stylebox_override("panel", sb_style(Color(0.88, 0.97, 0.89), GREEN, 1, 8, false))
+			else:
+				_set_lbl(bag_card_states[bi] as Label, "未获得 · 预览 1 级效果")
+				bstp.add_theme_stylebox_override("panel", sb_style(Color(0.93, 0.91, 0.87), BORDER_SOFT, 1, 8, false))
+			_fit_font(bag_card_states[bi] as Label, (bag_card_states[bi] as Label).text, 12, 10)
+			(bag_card_states[bi] as Label).add_theme_color_override("font_color", GREEN.darkened(0.2) if blv > 0 else INK_SOFT)
+			(bag_card_panels[bi] as Panel).add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.96, 0.84) if blv > 0 else Color(0.97, 0.95, 0.91), GOLD if blv >= 2 else (GOLD_BORDER if blv == 1 else BORDER_SOFT), 2 if blv > 0 else 1, 14, false))
 		for i in CRAFT_ORDER.size():
 			var key := String(CRAFT_ORDER[i])
 			var info: Dictionary = Econ3.CRAFT_INFO[key]
 			var lv := int(econ.craft.get(key, 0))
 			var mx := int(info["max"])
-			craft_name_lbls[i].text = "%s   Lv.%d / %d" % [String(info["name"]), lv, mx]
+			_fit_font(craft_name_lbls[i] as Label, "%s  Lv.%d / %d" % [String(info["name"]), lv, mx], 15, 12)
 			if key == "frz_ext":
 				var cur_d := float(econ.frenzy_duration())
-				craft_desc_lbls[i].text = ("已达满级狂暴时长：%.1f 秒 / 次" % cur_d) if lv >= mx else ("每级 +0.4 秒｜当前狂暴 %.1f 秒 → 下级 %.1f 秒" % [cur_d, cur_d + 0.4])
+				_fit_font(craft_desc_lbls[i] as Label, ("已满级狂暴 %.1f 秒 / 次" % cur_d) if lv >= mx else ("当前 %.1f 秒 → 下级 %.1f 秒" % [cur_d, cur_d + 0.4]), 12, 10)
+			elif key == "value":
+				_fit_font(craft_desc_lbls[i] as Label, "碎率每级降低 4.5%，锤锤更稳", 12, 10)
 			else:
-				craft_desc_lbls[i].text = String(info["desc"])
+				_fit_font(craft_desc_lbls[i] as Label, "连锤升温加碎每级减缓 8%", 12, 10)
 			var cb: Panel = craft_buy_panels[i]
 			var cbl: Label = craft_buy_lbls[i]
-			if lv >= mx:
-				cbl.text = "✓ 已臻化境"
-				cb.add_theme_stylebox_override("panel", sb_style(Color(0.88, 0.96, 0.90), GREEN, 1, 11, false))
+			if not bool(econ.craft_unlocked):
+				_set_lbl(cbl, "收手 8 次解锁")
+				cb.add_theme_stylebox_override("panel", sb_style(Color(0.93, 0.90, 0.84), BORDER_SOFT, 1, 9, false))
+				cbl.add_theme_color_override("font_color", INK_SOFT)
+				_set_lbl(craft_hint_lbls[i] as Label, "收手 %d/8 解锁" % mini(8, int(econ.cashout_count)))
+			elif lv >= mx:
+				_set_lbl(cbl, "已满级")
+				cb.add_theme_stylebox_override("panel", sb_style(Color(0.88, 0.96, 0.90), GREEN, 1, 9, false))
 				cbl.add_theme_color_override("font_color", GREEN.darkened(0.15))
+				_set_lbl(craft_hint_lbls[i] as Label, "已臻化境")
 			else:
 				var fee := float(econ.craft_fee(key))
-				_fit_font(cbl, "(%d) 升级 · %s" % [i + 1, _fmt_money(fee)], 13, 10)
+				_fit_font(cbl, "升级 · %s" % _fmt_money(fee), 12, 9)
 				var can_b: bool = econ.bank >= fee
-				cb.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.80, 0.28) if can_b else Color(0.93, 0.90, 0.84), GOLD_DARK if can_b else BORDER_SOFT, 1, 11, false))
+				cb.add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.80, 0.28) if can_b else Color(0.93, 0.90, 0.84), GOLD_DARK if can_b else BORDER_SOFT, 1, 9, false))
 				cbl.add_theme_color_override("font_color", Color(0.25, 0.15, 0.02) if can_b else INK_SOFT)
+				_set_lbl(craft_hint_lbls[i] as Label, "按 %d 键升级" % (i + 1))
 
 func _bottom_line() -> String:
 	var guide: String = econ.guide_line()
@@ -2813,20 +3102,18 @@ func _bottom_line() -> String:
 	var mp := get_viewport().get_mouse_position()
 	if Rect2(296, 192, 688, 44).has_point(mp):
 		return "概率条秒懂：碎=碎裂退部分本钱 · 伤=掉 1 级 · 稳=不变 · 升=+1 级 · 暴=+2 级"
-	if left_panel.visible and RECT_LEFT_PANEL.has_point(mp):
-		for i in mini(8, relic_slot_panels.size()):
-			var rr_s: Rect2 = (relic_slot_panels[i] as Panel).get_global_rect()
-			if rr_s.has_point(mp):
-				var rid_s := String(Econ3.RELIC_POOL[i])
-				var rlv_s := int(econ.relic(rid_s))
-				var rname_s := String(Econ3.RELIC_INFO[rid_s]["name"])
-				if rlv_s > 0:
-					return "%s Lv.%d：%s" % [rname_s, rlv_s, Econ3.relic_desc(rid_s, rlv_s).replace("\n", " ")]
-				return "%s（未获得，预览1级）：%s" % [rname_s, Econ3.relic_desc(rid_s, 1).replace("\n", " ")]
-		if RECT_SHOP.has_point(mp):
-			if not bool(econ.tickets_unlocked):
-				return "三选一未解锁：收手满 20 次开启（当前 %d/20）；点下方任意符牌可预览效果" % mini(20, int(econ.cashout_count))
-			return "三选一：花 1 张券从 3 张符牌里挑 1 张，卡片描述为选后等级效果（取消退券）。"
+	if not _modal_any_open():
+		if RECT_BAG_ENTRY.has_point(mp):
+			return "符牌与强化（F）：查看全部 8 张符牌大卡说明、三选一抽符牌与 3 项秘技强化"
+		if owned_chip_box != null and owned_chip_box.visible:
+			for chp in owned_chip_panels:
+				var cp_h: Panel = chp as Panel
+				if cp_h.visible and cp_h.get_global_rect().has_point(mp):
+					var rid_h := String(cp_h.get_meta("rid", "cap_sh"))
+					var rlv_h := int(econ.relic(rid_h))
+					return "已装备【%s】Lv.%d：%s（点击图标打开面板）" % [String(Econ3.RELIC_INFO[rid_h]["name"]), rlv_h, Econ3.relic_desc(rid_h, maxi(1, rlv_h)).replace("\n", " ")]
+		if RECT_MENU.has_point(mp):
+			return "游戏菜单（Esc）：音效开关、玩法说明、重玩新手引导、背景、全屏、重新开一局"
 	if bool(econ.treasure_unlocked) and right_panel.visible:
 		var off := 4 if bool(econ.phase_one_done) else 0
 		for i in 4:
@@ -2835,25 +3122,24 @@ func _bottom_line() -> String:
 				return String(Econ3.TREASURES[i + off]["name"]) + "：" + String(Econ3.TREASURES[i + off]["perk"])
 		if econ.auto_unlocked and (RECT_AUTO_SWITCH.has_point(mp) or RECT_AUTO_TARGET.has_point(mp)):
 			return "自动锻打：小锤替你连砸，到设定等级或高碎率自动收手（快捷键 T）。"
-	if RECT_TUJIAN.has_point(mp):
+	if RECT_TUJIAN.has_point(mp) and tujian_btn_panel.visible:
 		return "百炼图鉴（P）：5 卷器图谱 x 31 件 = 155 件独立宝物！打到几级就连续点亮到几级。"
-	if bool(econ.craft_unlocked) and RECT_CRAFT.has_point(mp):
-		return "工坊秘技（G）：永久升级千锤精锻、恒温炉膛与狂暴延烧三大手艺。"
 	if int(econ.heat_guard_hits) > 0 and econ.on_table and not econ.in_frenzy():
 		return "断剑传火护胚中：还剩 %d 锤「伤」已变「稳」（不跌级），抓紧连锤！" % int(econ.heat_guard_hits)
-	if bool(econ.tickets_unlocked) and left_panel.visible and int(econ.relic_tickets) > 0:
-		return "有 %d 张兑换券未使用！点左侧发光的「赌具箱」三选一强化符牌" % int(econ.relic_tickets)
+	if bool(econ.tickets_unlocked) and not _modal_any_open() and int(econ.relic_tickets) > 0:
+		return "有 %d 张兑换券未使用！按 B 直接三选一，或按 F 打开符牌与强化面板" % int(econ.relic_tickets)
 	if _can_afford_refine_now():
 		return "炉品可升品啦！按 M 打开器图谱点上方「升品」，每炉本钱翻倍"
 	if _can_afford_craft_any():
-		return "秘技可以升级啦！点右上金色「秘技 G」永久强化手艺"
+		return "秘技可以升级啦！按 F 打开「符牌与强化」升级永久秘技"
 	if econ.in_frenzy():
 		return "狂暴免碎中：绝不会碎，每锤都在加估值，狠狠砸！"
 	if int(econ.strikes_in_pot) >= 5 and econ.on_table:
 		return "本炉已连锤 %d 次，升温让碎率 +%d%%（收手立即清零）" % [int(econ.strikes_in_pot), roundi(float(econ.fatigue_pct()))]
 	if int(econ.prob_percents()[0]) >= 22 and float(econ.profit()) > 0.0:
 		return "碎率不低了！按回车/S 收手落袋为安，或者右键切稳锤。"
-	return "空格=锻造 · 回车/S=收手 · Tab=锤势 · M=器图谱 · G=秘技 · P=图鉴"
+	return "空格锤 · S收手 · F符牌强化 · B抽卡 · M器图谱 · P图鉴 · Esc菜单"
+
 
 func _can_afford_craft_any() -> bool:
 	if not bool(econ.craft_unlocked):
@@ -2896,27 +3182,6 @@ func _press_refine_from_ui() -> bool:
 	_drain_events()
 	_refresh_ui()
 	return ok
-
-
-func _fill_relic_slots() -> void:
-	for i in mini(8, relic_slot_panels.size()):
-		var id := String(Econ3.RELIC_POOL[i])
-		var rlv := int(econ.relic(id))
-		var ic: TextureRect = relic_slot_icons[i]
-		var lb: Label = relic_slot_labels[i]
-		ic.texture = _icon_for_relic(id)
-		if rlv > 0:
-			ic.modulate = Color(1, 1, 1, 1)
-			_set_lbl(lb, "%s Lv.%d" % [String(Econ3.RELIC_INFO[id]["name"]), rlv])
-			_fit_font(lb, lb.text, 13, 10)
-			lb.add_theme_color_override("font_color", INK)
-			(relic_slot_panels[i] as Panel).add_theme_stylebox_override("panel", sb_style(Color(1.0, 0.96, 0.84), GOLD_BORDER, 1, 9, false))
-		else:
-			ic.modulate = Color(1, 1, 1, 0.58)
-			_set_lbl(lb, "%s（未获得）" % String(Econ3.RELIC_INFO[id]["name"]))
-			_fit_font(lb, lb.text, 12, 10)
-			lb.add_theme_color_override("font_color", INK_SOFT)
-			(relic_slot_panels[i] as Panel).add_theme_stylebox_override("panel", sb_style(Color(0.95, 0.93, 0.89), BORDER_SOFT, 1, 9, false))
 
 
 func _icon_for_relic(id: String) -> Texture2D:
@@ -3026,11 +3291,12 @@ func _run_autotest() -> void:
 	help_open = false; help_overlay.visible = false
 	mat_open = false; mat_overlay.visible = false
 	craft_open = false; craft_overlay.visible = false
+	sys_open = false; sys_overlay.visible = false
 	await _wait_frames(3)
 
 	# 1. 新手第一屏极简纯净
 	_refresh_ui()
-	_scene_check(left_panel.visible and not right_panel.visible and not stake_box.visible and not frenzy_row.visible and not stance_box.visible and not craft_btn_panel.visible, "第一屏左栏符牌预览（带解锁条件）直接展示，右栏珍宝阁/底部胶囊/狂暴/秘技仍隐藏")
+	_scene_check(bag_entry_panel.visible and menu_btn_panel.visible and tujian_btn_panel.visible and not fs_btn_panel.visible and not bg_skin_btn_panel.visible and not right_panel.visible and not stake_box.visible and not frenzy_row.visible and not stance_box.visible and not craft_btn_panel.visible and not sys_open, "第一屏仅左上符牌强化入口卡与右上菜单/图鉴常驻，左栏大面板与全屏背景音效散钮全部收拢")
 	_scene_check(String(lbl_title.text).replace(" ", "") == "千锤一注" and String(lbl_subtitle.text).contains("见好就收"), "顶栏游戏主标题已更名为千锤一注且副标题保留见好就收")
 	var layout_swap_ok: bool = BOTTOM_PILL_R.position.y < RECT_STANCE.position.y and BOTTOM_PILL_R.position.y > RECT_FORGE.end.y
 	layout_swap_ok = layout_swap_ok and not BOTTOM_PILL_R.intersects(RECT_FORGE) and not BOTTOM_PILL_R.intersects(RECT_CASH)
@@ -3166,18 +3432,47 @@ func _run_autotest() -> void:
 	_refresh_ui()
 	_scene_check(bool(econ.frenzy_unlocked) and frenzy_row.visible, "达到 +5 后狂暴槽点亮")
 
-	# 5a-preview. 左栏 8 符牌未解锁时完整列出并写明解锁条件，点击槽位显示效果预览
+	# 5a-preview. 左上入口卡开局可见；F 打开大面板看全 8 张符牌大卡与解锁条件；Esc 菜单与关闭优先级
 	econ.relics.clear()
+	econ.cashout_count = 3
+	econ.tickets_unlocked = false
+	tut_active = false
 	_refresh_ui()
-	var slots_ok := true
-	for i in mini(8, relic_slot_labels.size()):
-		var txt_l := String((relic_slot_labels[i] as Label).text)
-		if txt_l.contains("空符槽") or not txt_l.contains("未获得"):
-			slots_ok = false
-	_scene_check(slots_ok and String(lbl_ticket_badge.text).contains("收手满 20") and String(lbl_left_hint.text).contains("/20"), "未解锁三选一时左栏列出全部 8 张「未获得」符牌且顶部明确显示解锁条件与进度")
-	_click_at((relic_slot_panels[6] as Panel).get_global_rect().get_center())
+	_scene_check(bag_entry_panel.visible and String(lbl_ticket_badge.text).contains("3/20") and String(lbl_ticket_badge.text).contains("收手"), "主界面左上入口卡写明「抽符牌收手 X/20 解锁」条件进度")
+	_key_press(KEY_F)
+	_refresh_ui()
+	var bag_cards_ok := (bag_card_panels.size() == 8 and craft_open and craft_overlay.visible)
+	var bfnt: Font = (bag_card_descs[0] as Label).get_theme_font("font")
+	for bi in bag_card_panels.size():
+		var bcp: Panel = bag_card_panels[bi]
+		if not String((bag_card_names[bi] as Label).text).length() > 0:
+			bag_cards_ok = false
+		if not String((bag_card_states[bi] as Label).text).contains("未获得"):
+			bag_cards_ok = false
+		for blb in [bag_card_names[bi], bag_card_lvs[bi], bag_card_descs[bi], bag_card_states[bi]]:
+			if not bcp.get_global_rect().encloses((blb as Label).get_global_rect()):
+				bag_cards_ok = false
+		if bfnt != null and bfnt.get_multiline_string_size((bag_card_descs[bi] as Label).text, HORIZONTAL_ALIGNMENT_LEFT, 220.0, 14).y > 54.0:
+			bag_cards_ok = false
+	_scene_check(bag_cards_ok and String(bag_draw_info.text).contains("收手满 20") and String(bag_draw_btn_lbl.text).contains("解锁"), "按 F 打开符牌与强化大面板：8 张符牌大卡全列出、未获得标注、说明两行不溢出、抽卡条写解锁进度")
+	_click_at((bag_card_panels[6] as Panel).get_global_rect().get_center())
+	_refresh_ui()
+	_scene_check(_bag_notice.contains("百炼钢骨") and _bag_notice.contains("68%") and String(bag_sub_lbl.text).contains("百炼钢骨"), "点击面板内任意符牌大卡顶部立即显示该牌人话详情")
+	_click_at(bag_draw_btn.get_global_rect().get_center())
 	_drain_events()
-	_scene_check(String(_toast_text).contains("百炼钢骨") and String(_toast_text).contains("68%") and float(_toast_t) > 0.0, "未解锁/未获得时点符牌槽位立即弹出该牌当前等级人话效果预览")
+	_scene_check(not bool(econ.offer_open) and _bag_notice.contains("收手满 20"), "未解锁时点三选一抽卡按钮不抽卡并在面板内提示收手进度")
+	_key_press(KEY_ESCAPE)
+	_refresh_ui()
+	_scene_check(not craft_open and not craft_overlay.visible and not sys_open, "大面板开着时按 Esc 只关闭大面板且不会接着弹出系统菜单")
+	_key_press(KEY_ESCAPE)
+	_refresh_ui()
+	_scene_check(sys_open and sys_overlay.visible, "主界面无弹窗时按 Esc 打开系统菜单（不退出游戏不卡死网页）")
+	var muted0: bool = sfx.muted
+	_click_at(SYS_BTN_SOUND.get_center())
+	_scene_check(sfx.muted != muted0 and String(lbl_sys_sound.text).contains("音效："), "Esc 菜单点击音效开关真实切换静音状态并刷新文字")
+	_click_at(SYS_BTN_SOUND.get_center())
+	_key_press(KEY_ESCAPE)
+	_scene_check(not sys_open and not sys_overlay.visible, "再按 Esc 关闭系统菜单回到游戏")
 
 	while int(econ.cashout_count) < 20:
 		_ensure_test_pot()
@@ -3185,13 +3480,21 @@ func _run_autotest() -> void:
 		econ.drain_events()
 	await _wait_frames(2)
 	_refresh_ui()
-	_scene_check(bool(econ.tickets_unlocked) and left_panel.visible and int(econ.relic_tickets) >= 1 and String(lbl_ticket_badge.text).contains("张券"), "左栏从开局常驻展示，收手满 20 次后三选一解锁并送券")
-	_click_at(RECT_SHOP.get_center())
+	_scene_check(bool(econ.tickets_unlocked) and bag_entry_panel.visible and String(lbl_ticket_badge.text).contains("券"), "收手满 20 次后左上入口卡变为有券抽符牌提示并亮金底")
+	_click_at(RECT_BAG_ENTRY.get_center())
 	await _wait_frames(2)
-	_scene_check(bool(econ.offer_open) and offer_overlay.visible, "点击赌具箱打开三选一浮层")
+	_scene_check(craft_open and craft_overlay.visible, "点击左上「符牌与强化」入口卡打开统一大面板")
+	_click_at(bag_draw_btn.get_global_rect().get_center())
+	await _wait_frames(2)
+	_scene_check(not craft_open and bool(econ.offer_open) and offer_overlay.visible, "大面板内点击「去抽三选一」关闭面板并打开三选一浮层")
 	_click_at((offer_card_rects[0] as Rect2).get_center())
 	await _wait_frames(2)
-	_scene_check(not bool(econ.offer_open) and econ.relics.size() >= 1, "选择第一张符牌成功装上")
+	_refresh_ui()
+	var chip_vis_cnt := 0
+	for chp in owned_chip_panels:
+		if (chp as Panel).visible:
+			chip_vis_cnt += 1
+	_scene_check(not bool(econ.offer_open) and econ.relics.size() >= 1 and chip_vis_cnt == econ.relics.size(), "抽到符牌后大面板自动关闭装上，主界面左上已得符牌小图标实时点亮")
 
 	# 5b. 符牌大白话表述与等级进阶提示：标签、名字、已有等级→选后等级、描述均在框内不压按钮
 	econ.relics["cap_sh"] = 1
@@ -3269,52 +3572,67 @@ func _run_autotest() -> void:
 	_click_at(RECT_AUTO_SWITCH.get_center())
 	_scene_check(not bool(econ.auto_on), "再次点击关闭自动锻打")
 
-	# 7. 工坊秘技弹窗：G 打开、文字在框内、按钮与数字键购买
+	# 7. 符牌与强化统一面板内的秘技：F/G 打开、文字在框内、按钮与数字键购买、未解锁防绕过
 	econ.craft_unlocked = true
 	econ.bank = 1.0e9
 	_key_press(KEY_G)
 	_drain_events()
 	_refresh_ui()
-	_scene_check(craft_open and craft_overlay.visible and craft_btn_panel.visible == false, "按 G 打开工坊秘技弹窗且背景秘技按钮收起")
-	_check_labels_inside(craft_name_lbls + craft_desc_lbls + craft_buy_lbls, craft_panel, "工坊秘技所有文字均在秘技面板内部无错位越界")
+	_scene_check(craft_open and craft_overlay.visible, "按 G 也能打开统一的符牌与强化面板（内含秘技强化区）")
+	_check_labels_inside(craft_name_lbls + craft_desc_lbls + craft_buy_lbls, craft_panel, "统一面板内秘技所有文字均在面板内部无错位越界")
 	var craft_rows_ok := true
 	for i in craft_row_panels.size():
 		var rr := (craft_row_panels[i] as Panel).get_global_rect()
-		for l in [craft_name_lbls[i], craft_desc_lbls[i], craft_buy_lbls[i]]:
+		for l in [craft_name_lbls[i], craft_desc_lbls[i], craft_buy_lbls[i], craft_hint_lbls[i]]:
 			if not rr.encloses((l as Label).get_global_rect()):
 				craft_rows_ok = false
-	_scene_check(craft_rows_ok, "秘技每行文字与购买按钮均在行卡内不串行")
-	_scene_check(craft_row_panels.size() == 3 and craft_buy_panels.size() == 3, "秘技已精简为 3 项且行卡与按钮数量一致")
+	_scene_check(craft_rows_ok, "秘技横卡名称/说明/购买按钮/快捷键提示均在各自卡片框内不串行")
+	_scene_check(craft_row_panels.size() == 3 and craft_buy_panels.size() == 3, "秘技强化为 3 项且横卡与按钮数量一致")
 	_click_at((craft_buy_panels[0] as Panel).get_global_rect().get_center())
 	_drain_events()
 	_scene_check(int(econ.craft["value"]) == 1, "点击购买千锤精锻升级成功")
 	_key_press(KEY_2)
 	_drain_events()
-	_scene_check(int(econ.craft["fatigue"]) == 1, "在秘技弹窗按数字键 2 购买恒温炉膛成功")
+	_scene_check(int(econ.craft["fatigue"]) == 1, "在面板内按数字键 2 购买恒温炉膛成功")
 	var dur_before_ext := float(econ.frenzy_duration())
 	_key_press(KEY_3)
 	_drain_events()
 	_refresh_ui()
 	_scene_check(int(econ.craft.get("frz_ext", 0)) == 1 and absf(float(econ.frenzy_duration()) - (dur_before_ext + 0.4)) < 0.01 and String(craft_desc_lbls[2].text).contains("→"), "数字键 3 购买狂暴延烧成功且狂暴时长进阶 +0.4 秒")
+	econ.craft_unlocked = false
+	_key_press(KEY_1)
+	_drain_events()
+	_scene_check(int(econ.craft["value"]) == 1 and _bag_notice.contains("收手满 8 次"), "秘技未解锁（收手不满 8 次）按数字键不能偷买并给出解锁提示")
+	econ.craft_unlocked = true
+	_key_press(KEY_F)
+	_refresh_ui()
+	_scene_check(not craft_open and not craft_overlay.visible, "面板内按 F 切换关闭大面板")
+	_key_press(KEY_F)
+	_refresh_ui()
+	_scene_check(craft_open, "主界面再次按 F 重新打开大面板")
 	_key_press(KEY_ESCAPE)
-	_scene_check(not craft_open and not craft_overlay.visible, "Esc 关闭秘技弹窗")
+	_scene_check(not craft_open and not craft_overlay.visible, "Esc 关闭符牌与强化大面板")
 
-	# 7b. 秘技按钮去掉假亮：只有存在买得起的秘技时才亮金框
+	# 7b. 左上入口卡仅在「有券可抽」或「买得起秘技」时亮金底
+	econ.relic_tickets = 0
 	econ.bank = 10.0
 	_refresh_ui()
-	var c_style_lo := craft_btn_panel.get_theme_stylebox("panel") as StyleBoxFlat
-	var c_lo_ok := (not _can_afford_craft_any()) and c_style_lo != null and c_style_lo.bg_color == PAPER
+	var e_style_lo := bag_entry_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var e_lo_ok := (not _can_afford_craft_any()) and e_style_lo != null and e_style_lo.bg_color == Color(1.0, 0.95, 0.80)
 	econ.bank = float(econ.craft_fee("value")) + 100.0
 	_refresh_ui()
-	var c_style_hi := craft_btn_panel.get_theme_stylebox("panel") as StyleBoxFlat
-	_scene_check(c_lo_ok and _can_afford_craft_any() and c_style_hi != null and c_style_hi.bg_color != PAPER, "秘技按钮仅在买得起时亮金底高亮，买不起恢复普通纸色")
+	var e_style_hi := bag_entry_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	_scene_check(e_lo_ok and _can_afford_craft_any() and e_style_hi != null and e_style_hi.bg_color == Color(1.0, 0.90, 0.54), "左上符牌强化入口卡仅在买得起秘技或有券时亮金底，平时为普通暖纸色")
+	econ.relic_tickets = 2
 	econ.bank = 1.0e8
 	_refresh_ui()
 
 	# 8. 玩法说明弹窗（双栏 8 条讲解卡）文字对齐、无重叠、不压底部按钮与关闭
-	_click_at(RECT_HELP.get_center())
+	_click_at(RECT_MENU.get_center())
+	_scene_check(sys_open and sys_overlay.visible, "点击右上「菜单 Esc」按钮打开系统菜单")
+	_click_at(SYS_BTN_HELP.get_center())
 	_drain_events()
-	_scene_check(help_open and help_overlay.visible, "点击玩法说明打开新手讲解卡")
+	_scene_check(help_open and help_overlay.visible and not sys_open, "系统菜单点击玩法说明打开新手讲解卡并收起菜单")
 	_check_labels_inside(help_rule_lbls, help_panel_node, "玩法说明 14 条规则 Label 均在说明面板矩形内部")
 	_scene_check(help_rule_lbls.size() == 14 and HELP_PANEL_R.encloses((help_rule_lbls[13] as Label).get_global_rect()) and absf((help_rule_lbls[13] as Label).size.y - 44.0) < 1.0 and not (help_rule_lbls[13] as Label).get_global_rect().intersects(help_restart_btn.get_global_rect()), "第 14 条规则高度不撑大、不超出面板且不与底部按钮重叠")
 	var h_fnt: Font = (help_rule_lbls[0] as Label).get_theme_font("font")
@@ -3468,7 +3786,7 @@ func _run_autotest() -> void:
 	tujian_claimed = [false, false, false, false, false]
 	tujian_all_claimed = false
 	_refresh_ui()
-	_scene_check(tujian_btn_panel.visible and not RECT_TUJIAN.intersects(RECT_SOUND) and not RECT_TUJIAN.intersects(RECT_CRAFT) and not RECT_TUJIAN.intersects(RECT_HELP) and not RECT_TUJIAN.intersects(Rect2(496, 36, 266, 44)), "图鉴顶栏按钮常驻显示且与音效/秘技/说明/顶部目标图标互不重叠")
+	_scene_check(tujian_btn_panel.visible and menu_btn_panel.visible and not RECT_TUJIAN.intersects(RECT_MENU) and not RECT_TUJIAN.intersects(Rect2(496, 36, 266, 44)) and not RECT_MENU.intersects(Rect2(496, 36, 266, 44)), "顶栏仅图鉴与菜单两颗按钮且彼此与顶部目标区互不重叠")
 	_key_press(KEY_P)
 	_scene_check(tujian_open and tujian_overlay.visible, "按 P 键打开百炼图鉴弹窗")
 	_key_press(KEY_5)
@@ -3644,7 +3962,7 @@ func _run_autotest() -> void:
 	_refresh_ui()
 	_scene_check(tut_step == 2 and tut_next_btn.visible, "第2步真实收手落袋后自动进入第3步概率讲解并出现下一步按钮")
 	# 步骤2：按空格只推进教程不误触发锻造
-	help_open = false; mat_open = false; craft_open = false; tujian_open = false
+	help_open = false; mat_open = false; craft_open = false; tujian_open = false; sys_open = false
 	econ.offer_open = false
 	win_overlay.visible = false
 	_ensure_test_pot()
@@ -3654,7 +3972,7 @@ func _run_autotest() -> void:
 	# 步骤3：自由练习收手一次自动进入第 5 步「认识符牌」（光圈框住左栏 8 符牌列表）
 	econ.cashout_count = tut_base_cashouts + 1
 	_refresh_ui()
-	_scene_check(tut_step == 4 and tut_next_btn.visible and tut_ring.visible and left_panel.visible and absf(tut_ring.position.x - RECT_LEFT_PANEL.grow(7.0).position.x) < 2.0 and absf(tut_ring.position.y - RECT_LEFT_PANEL.grow(7.0).position.y) < 2.0, "自由练习收手后进入第 5 步符牌讲解且金色光圈准确框住左栏符牌列表")
+	_scene_check(tut_step == 4 and tut_next_btn.visible and tut_ring.visible and bag_entry_panel.visible and absf(tut_ring.position.x - RECT_BAG_ENTRY.grow(7.0).position.x) < 2.0 and absf(tut_ring.position.y - RECT_BAG_ENTRY.grow(7.0).position.y) < 2.0, "自由练习收手后进入第 5 步符牌讲解且亮橙光圈准确框住左上符牌强化入口卡")
 	# 符牌讲解步按空格只推进到毕业步不误锤
 	econ.swing_t = 0.0
 	_key_press(KEY_SPACE)
@@ -3715,7 +4033,7 @@ func _run_autotest() -> void:
 	_sync_hammer_skin()
 
 	# 17. 鼠标点击路由回归（引导开启时点击橙钮/绿钮不被吞）与全屏按钮
-	help_open = false; mat_open = false; craft_open = false; tujian_open = false
+	help_open = false; mat_open = false; craft_open = false; tujian_open = false; sys_open = false
 	econ.offer_open = false; win_overlay.visible = false
 	_ensure_test_pot()
 	_tut_start()
@@ -3738,18 +4056,28 @@ func _run_autotest() -> void:
 	_tut_finish()
 	_refresh_ui()
 	var tj_fs0 := _fs_toggles
-	var fs_vis_ok: bool = fs_btn_panel.visible and not RECT_FULLSCREEN.intersects(RECT_LEFT_PANEL) and not RECT_FULLSCREEN.intersects(TUT_PANEL_R) and not RECT_FULLSCREEN.intersects(BOTTOM_PILL_R) and not RECT_FULLSCREEN.intersects(RECT_STANCE)
-	_click_at(RECT_FULLSCREEN.get_center())
-	_scene_check(fs_vis_ok and _fs_toggles == tj_fs0 + 1 and lbl_fs_btn != null, "左下全屏按钮不与左栏或底牌重叠且点击正确触发全屏路由")
+	_click_at(RECT_MENU.get_center())
+	_refresh_ui()
+	_scene_check(sys_open and sys_overlay.visible and not fs_btn_panel.visible and not bg_skin_btn_panel.visible, "左下散置全屏/背景按钮已收起，Esc 菜单打开且自身不拦截成散钮")
+	_click_at(SYS_BTN_FS.get_center())
+	_scene_check(_fs_toggles == tj_fs0 + 1 and sys_open, "菜单内点击切换全屏正确触发全屏路由且菜单保持打开方便切回")
 	var bg_idx0 := _bg_idx
 	var bg_tex0: Texture2D = bg_tex_rect.texture
-	_click_at(RECT_BG_SKIN.get_center())
+	_click_at(SYS_BTN_BG.get_center())
 	_refresh_ui()
-	_scene_check(_bg_idx == (bg_idx0 + 1) % BG_SKINS.size() and bg_tex_rect.texture != bg_tex0 and bg_skin_btn_panel.visible and not RECT_BG_SKIN.intersects(RECT_FULLSCREEN) and not RECT_BG_SKIN.intersects(RECT_STANCE), "左下换背景按钮不与现有按钮重叠且点击循环切换三款 AI 舞台背景")
-	cycle_bg_skin()
-	cycle_bg_skin()
+	_scene_check(_bg_idx == (bg_idx0 + 1) % BG_SKINS.size() and bg_tex_rect.texture != bg_tex0 and String(lbl_sys_bg.text).contains(String(BG_SKIN_NAMES[_bg_idx])), "菜单内点击背景按钮循环切换三款舞台背景并同步菜单文字")
+	_click_at(SYS_BTN_BG.get_center())
+	_click_at(SYS_BTN_BG.get_center())
 	_refresh_ui()
-	_scene_check(_bg_idx == bg_idx0 and String(lbl_bg_skin.text).contains(String(BG_SKIN_NAMES[bg_idx0])), "三款背景循环切换可回到默认景泰蓝且按钮文字同步")
+	_scene_check(_bg_idx == bg_idx0, "菜单连点三次背景切回默认景泰蓝")
+	var bank_before_arm := float(econ.bank)
+	_click_at(SYS_BTN_RESTART.get_center())
+	_refresh_ui()
+	_scene_check(_sys_arm_t > 0.0 and absf(float(econ.bank) - bank_before_arm) < 0.01 and String(lbl_sys_restart.text).contains("确认"), "菜单内「重新开一局」第一次点击只进入 3 秒确认态不清档")
+	_key_press(KEY_ESCAPE)
+	_refresh_ui()
+	_scene_check(not sys_open and not sys_overlay.visible, "菜单内按 Esc 直接关闭系统菜单不退出游戏")
+	_sys_arm_t = 0.0
 
 	# 18. 立绘懒加载按需解码与实例缓存一致
 	_ensure_tex_rows()
@@ -3804,7 +4132,7 @@ func _run_capture() -> void:
 	capture_freeze = true
 	_value_shown = float(econ.value)
 	_bank_shown = float(econ.bank)
-	help_open = false; mat_open = false; craft_open = false
+	help_open = false; mat_open = false; craft_open = false; sys_open = false
 	win_shown = false; win_overlay.visible = false
 	await _wait_frames(3)
 	await _save_shot("v5_01_first_boot.png")
@@ -3928,13 +4256,24 @@ func _run_capture() -> void:
 	mat_open = false
 	mat_overlay.visible = false
 
-	# 7. 工坊秘技弹窗
+	# 7. 符牌与强化统一大面板（放几张不同等级符牌展示已获得/未获得对比，秘技已解锁）
+	econ.relics = {"cap_sh": 2, "forge_cold": 1, "stack_edge": 3}
+	econ.craft_unlocked = true
+	econ.craft["value"] = 2
+	econ.cashout_count = maxi(int(econ.cashout_count), 25)
+	econ.tickets_unlocked = true
+	econ.relic_tickets = 2
+	_bag_notice = ""
+	_bag_notice_t = 0.0
 	craft_open = true
 	craft_overlay.visible = true
 	await _wait_frames(3)
-	await _save_shot("v5_09_craft_workshop.png")
+	await _save_shot("v9_bag_panel.png")
 	craft_open = false
 	craft_overlay.visible = false
+	econ.relics.clear()
+	econ.craft["value"] = 0
+	econ.relic_tickets = 0
 
 	# 8. 玩法说明弹窗（验证文字排版）
 	help_open = true
@@ -3943,6 +4282,14 @@ func _run_capture() -> void:
 	await _save_shot("v5_10_help.png")
 	help_open = false
 	help_overlay.visible = false
+
+	# 8b. Esc 游戏菜单实拍
+	sys_open = true
+	sys_overlay.visible = true
+	await _wait_frames(3)
+	await _save_shot("v9_sys_menu.png")
+	sys_open = false
+	sys_overlay.visible = false
 
 	# 9. 符牌三选一浮层（展示 V7 三张原创规则牌）
 	econ.offer_open = true
@@ -4084,6 +4431,8 @@ func _run_capture() -> void:
 	help_open = false; help_overlay.visible = false
 	mat_open = false; mat_overlay.visible = false
 	craft_open = false; craft_overlay.visible = false
+	sys_open = false; sys_overlay.visible = false
+	_sys_arm_t = 0.0
 	tujian_open = false; tujian_overlay.visible = false
 	win_overlay.visible = false
 	econ.frenzy_t = 0.0
@@ -4382,6 +4731,9 @@ func _set_tujian(open_now: bool) -> void:
 		mat_overlay.visible = false
 		craft_open = false
 		craft_overlay.visible = false
+		sys_open = false
+		if sys_overlay != null:
+			sys_overlay.visible = false
 		tujian_tier = clampi(int(econ.sel_tier), 0, 4)
 		tujian_open = true
 		tujian_overlay.visible = true
@@ -4865,9 +5217,9 @@ func _tut_step_text(st: int) -> String:
 		3:
 			return "【4/6 亲手试一炉】轮到你啦！连锤几锤看概率怎么变。\n觉得赚够了，就按 S 或点绿色按钮收手落袋。"
 		4:
-			return "【5/6 认识符牌】点左边任意符牌，就能看它的效果！\n收手满 20 次开启「三选一」抽符牌，好组合冲更高！"
+			return "【5/6 认识符牌】点左上「符牌与强化」或按 F 打开面板！\n8 张符牌大卡和秘技都有说明，收手满 20 次抽符牌。"
 		5:
-			return "【6/6 上手啦】买齐 8 件宝物就通关！\n图鉴（P）集 155 件国宝换锤皮；M 换造型、升炉品加本钱。"
+			return "【6/6 上手啦】买齐 8 件宝物就通关！\n图鉴（P）集国宝换锤皮；Esc 菜单调音效与重开。"
 	return ""
 
 
@@ -4886,7 +5238,7 @@ func _tut_target_rect(st: int) -> Rect2:
 				return RECT_CASH.grow(6.0)
 			return RECT_FORGE.grow(6.0)
 		4:
-			return RECT_LEFT_PANEL.grow(7.0)
+			return RECT_BAG_ENTRY.grow(7.0)
 	return Rect2(-100, -100, 2, 2)
 
 
@@ -4962,7 +5314,7 @@ func cycle_bg_skin() -> void:
 	_bg_apply()
 	_bg_save()
 	_press_feedback("bg_skin")
-	_toast_text = "舞台背景已换为【%s】（左下角可随时切换）" % String(BG_SKIN_NAMES[_bg_idx])
+	_toast_text = "舞台背景已换为【%s】（按 Esc 打开菜单可随时切换）" % String(BG_SKIN_NAMES[_bg_idx])
 	_toast_t = 2.0
 
 
@@ -5054,10 +5406,12 @@ func _push_web_telemetry() -> void:
 		"tujian_view": int(tujian_view),
 		"hammer_eq": int(hammer_eq),
 		"help_open": bool(help_open),
-		"left_panel": bool(left_panel.visible) if left_panel != null else false,
-		"relic_slots": int(relic_slot_panels.size()),
+		"bag_entry": bool(bag_entry_panel.visible) if bag_entry_panel != null else false,
+		"bag_cards": int(bag_card_panels.size()),
+		"sys_open": bool(sys_open),
 		"mat_open": bool(mat_open),
 		"craft_open": bool(craft_open),
+		"offer_open": bool(econ.offer_open),
 		"bet_mode": int(econ.bet_mode),
 		"next_tier": int(econ.next_tier),
 		"sel_tier": int(econ.sel_tier),
