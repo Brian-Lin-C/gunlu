@@ -895,7 +895,7 @@ class SkinBox extends Control:
 		return minf(corner_px, minf(size.x, size.y) * 0.48)
 
 	func setup(k: String, atlas_tex: Texture2D, m: Dictionary, cp: float, px: float, py: float, mod_c: Color, medal: bool) -> void:
-		var changed: bool = (kit_key != k or not is_same(atlas, atlas_tex) or meta != m or corner_px != cp or pad_x != px or pad_y != py or tint != mod_c or show_medal != medal)
+		var changed: bool = (kit_key != k or not is_same(atlas, atlas_tex) or not is_same(meta, m) or corner_px != cp or pad_x != px or pad_y != py or tint != mod_c or show_medal != medal)
 		kit_key = k
 		atlas = atlas_tex
 		meta = m
@@ -1370,7 +1370,14 @@ func _load_textures() -> void:
 	}
 	tex_bogu_shelf = load("res://art/bogu_shelf.webp")
 
+var _stylebox_cache: Dictionary = {}
+
 func sb_style(bg: Color, border: Color, bw := 2, radius := 16, shadow := true, lip := 0) -> StyleBoxFlat:
+	var key := "s%d|%d|%d|%d|%d|%d" % [bg.to_rgba32(), border.to_rgba32(), bw, radius, (1 if shadow else 0), lip]
+	if _stylebox_cache.has(key):
+		return _stylebox_cache[key] as StyleBoxFlat
+	if _stylebox_cache.size() >= 512:
+		_stylebox_cache.clear()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
@@ -1384,9 +1391,15 @@ func sb_style(bg: Color, border: Color, bw := 2, radius := 16, shadow := true, l
 		sb.shadow_color = Color(0.02, 0.11, 0.07, 0.22)
 		sb.shadow_size = 12
 		sb.shadow_offset = Vector2(0, 4)
+	_stylebox_cache[key] = sb
 	return sb
 
 func sb_clean(bg: Color, radius := 8) -> StyleBoxFlat:
+	var key := "c%d|%d" % [bg.to_rgba32(), radius]
+	if _stylebox_cache.has(key):
+		return _stylebox_cache[key] as StyleBoxFlat
+	if _stylebox_cache.size() >= 512:
+		_stylebox_cache.clear()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_width_left = 0
@@ -1395,16 +1408,21 @@ func sb_clean(bg: Color, radius := 8) -> StyleBoxFlat:
 	sb.border_width_bottom = 0
 	sb.set_corner_radius_all(radius)
 	sb.shadow_size = 0
+	_stylebox_cache[key] = sb
 	return sb
 
 func _set_panel_sb(p: Node, sb: StyleBox) -> void:
 	if p == null or not (p is Panel):
 		return
-	(p as Panel).add_theme_stylebox_override("panel", sb)
+	if not p.has_meta("_sb_last") or p.get_meta("_sb_last") != sb:
+		(p as Panel).add_theme_stylebox_override("panel", sb)
+		p.set_meta("_sb_last", sb)
 	if p.has_meta("_skinbox"):
 		var sk: SkinBox = p.get_meta("_skinbox") as SkinBox
 		if sk != null and is_instance_valid(sk):
-			sk.visible = (sb is StyleBoxEmpty)
+			var want_vis := (sb is StyleBoxEmpty)
+			if sk.visible != want_vis:
+				sk.visible = want_vis
 
 
 func _skin_auto_params(kind: String, sz: Vector2, p: Panel) -> Vector3:
@@ -1435,8 +1453,15 @@ func _apply_skin(p: Panel, kind: String, ml: float, mt: float, mod := Color.WHIT
 	# 统一改用 SkinBox 自绘：完整角块 + 净金线截面，不再用 StyleBoxTexture 拉伸九宫格
 	if p == null or not SKIN_KITS.has(kind):
 		return
+	# V18 纯性能：永久撤下的两颗旧主按钮不再每帧做皮肤更新（文字更新保留以兼容提示文案）
+	if p == forge_btn or p == cash_btn:
+		return
 	if _empty_sb == null:
 		_empty_sb = StyleBoxEmpty.new()
+	if p.get_meta("_skin_kind", "") == kind and p.get_meta("_skin_mod", Color(0, 0, 0, -1.0)) == mod and p.has_meta("_sb_last") and p.get_meta("_sb_last") == _empty_sb and p.has_meta("_skinbox"):
+		var sb_fast: SkinBox = p.get_meta("_skinbox") as SkinBox
+		if sb_fast != null and is_instance_valid(sb_fast) and sb_fast.visible and sb_fast._host == p:
+			return
 	_set_panel_sb(p, _empty_sb)
 	var sb: SkinBox = null
 	if p.has_meta("_skinbox"):
@@ -1450,8 +1475,10 @@ func _apply_skin(p: Panel, kind: String, ml: float, mt: float, mod := Color.WHIT
 		sb.bind_panel(p)
 	if p.get_child_count() > 0 and p.get_child(0) != sb:
 		p.move_child(sb, 0)
-	sb.position = Vector2.ZERO
-	sb.size = p.size
+	if sb.position != Vector2.ZERO:
+		sb.position = Vector2.ZERO
+	if sb.size != p.size:
+		sb.size = p.size
 	var prm := _skin_auto_params(kind, p.size, p)
 	var t_atlas: Texture2D = tex_kits.get(kind, null) as Texture2D
 	var m_dict: Dictionary = SKIN_KITS[kind]
@@ -1463,6 +1490,9 @@ func _apply_skin(p: Panel, kind: String, ml: float, mt: float, mod := Color.WHIT
 			_style_btn_labels(p, UI_IVORY)
 		elif kind == "jade":
 			_style_btn_labels(p, Color(0.97, 1.0, 0.98))
+	sb.visible = true
+	p.set_meta("_skin_kind", kind)
+	p.set_meta("_skin_mod", mod)
 
 
 func _pill_sb(kind: String) -> StyleBoxFlat:
@@ -2413,9 +2443,13 @@ func _style_btn_labels(p: Panel, col: Color) -> void:
 		return
 	for ch in p.get_children():
 		if ch is Label:
-			(ch as Label).add_theme_color_override("font_color", col)
-			(ch as Label).add_theme_constant_override("outline_size", 0)
-			(ch as Label).set_meta("skip_recolor", true)
+			var lb := ch as Label
+			if lb.get_theme_color("font_color") != col:
+				lb.add_theme_color_override("font_color", col)
+			if lb.get_theme_constant("outline_size") != 0:
+				lb.add_theme_constant_override("outline_size", 0)
+			if not lb.has_meta("skip_recolor"):
+				lb.set_meta("skip_recolor", true)
 
 
 func _apply_skin_to_tree(p: Panel) -> void:
@@ -4323,7 +4357,7 @@ func _refresh_ui() -> void:
 	# 决策板
 	if lbl_strike_l1 != null:
 		_set_lbl(lbl_strike_l1, _last_s1)
-		lbl_strike_l1.add_theme_color_override("font_color", _last_s1_col)
+		_set_fcol(lbl_strike_l1, _last_s1_col)
 		_set_lbl(lbl_strike_l2, _last_s2)
 	if econ.on_table:
 		var t_now := clampi(int(econ.sel_tier), 0, 4)
@@ -4333,13 +4367,13 @@ func _refresh_ui() -> void:
 		_fit_font(lbl_value, "%s 文" % _fmt_money(_value_shown), 24, 15)
 		var pf := float(econ.profit())
 		_set_lbl(lbl_profit, "本钱 %s · %s" % [_fmt_money(float(econ.stake)), ("+" + _fmt_money(pf)) if pf > 0.5 else "未涨"])
-		lbl_profit.add_theme_color_override("font_color", Color(0.55, 0.95, 0.72) if pf > 0.5 else UI_SUB)
+		_set_fcol(lbl_profit, Color(0.55, 0.95, 0.72) if pf > 0.5 else UI_SUB)
 	else:
 		lbl_item_name.text = "空台歇火"
 		lbl_level_badge.text = "+0"
 		lbl_val_cap.text = ""
 		lbl_value.text = "马上开新炉"
-		lbl_value.add_theme_font_size_override("font_size", 24)
+		_set_font_sz(lbl_value, 24)
 		lbl_profit.text = "新胚准备中"
 	_fit_font(lbl_profit, lbl_profit.text, 11, 9)
 	if level_badge_bg != null:
@@ -4353,10 +4387,10 @@ func _refresh_ui() -> void:
 
 	var cur_tier: int = clampi(int(econ.sel_tier), 0, 4)
 	if not econ.on_table:
-		lbl_item_name.add_theme_color_override("font_color", UI_SUB)
+		_set_fcol(lbl_item_name, UI_SUB)
 		_last_fx_tier = -1
 	else:
-		lbl_item_name.add_theme_color_override("font_color", UI_IVORY)
+		_set_fcol(lbl_item_name, UI_IVORY)
 	if econ.on_table and cur_tier != _last_fx_tier:
 		_last_fx_tier = cur_tier
 		if level_badge_bg != null:
@@ -4365,8 +4399,9 @@ func _refresh_ui() -> void:
 
 	# 概率条
 	var probs: Array = econ.prob_percents()
-	prob_bar.set("p", probs)
-	prob_bar.queue_redraw()
+	if prob_bar.get("p") != probs:
+		prob_bar.set("p", probs)
+		prob_bar.queue_redraw()
 	var names := ["碎", "伤", "稳", "升", "暴"]
 	for i in 5:
 		_set_lbl(prob_labels[i], "%s %d%%" % [names[i], int(probs[i])])
@@ -4379,66 +4414,85 @@ func _refresh_ui() -> void:
 	var frz_frac := clampf(frz_left / frz_dur_max, 0.0, 1.0)
 	_set_lbl(lbl_frenzy_cap, "剩 %.1f秒" % frz_left if econ.in_frenzy() else "狂暴 %d/%d" % [int(econ.charge), int(econ.fatigue_need())])
 	_fit_font(lbl_frenzy_cap, lbl_frenzy_cap.text, 11, 9)
-	lbl_frenzy_cap.add_theme_color_override("font_color", Color(1.0, 0.50, 0.22) if econ.in_frenzy() else UI_SUB)
+	_set_fcol(lbl_frenzy_cap, Color(1.0, 0.50, 0.22) if econ.in_frenzy() else UI_SUB)
 	var frz_lit_n := int(ceil(frz_frac * float(frenzy_pips.size()))) if econ.in_frenzy() else 0
 	for i in frenzy_pips.size():
 		var pip: Panel = frenzy_pips[i]
 		var lit: bool = (i < frz_lit_n) if econ.in_frenzy() else (i < int(econ.charge))
 		var lit_col: Color = Color(1.0, 0.42, 0.10) if econ.in_frenzy() else Color(1.0, 0.78, 0.18)
-		var pk := ("pip_frz_on" if lit else "pip_frz_off") if econ.in_frenzy() else ("pip_on" if lit else "pip_off")
 		_set_panel_sb(pip, sb_style(lit_col if lit else Color(0.28, 0.21, 0.15), Color(1.0, 0.42, 0.08) if econ.in_frenzy() else (GOLD if lit else Color(0.42, 0.33, 0.22)), 1, 3, false))
 
-	# 两个核心大按钮（V14：锻造 / 落袋 两字主标题 + AI 鎏金/翡翠玉皮肤）
-	cash_btn.set_meta("urge_gold", false)
-	if econ.in_frenzy():
-		lbl_forge_main.add_theme_font_size_override("font_size", 25)
-		_set_lbl(lbl_forge_main, "狂砸免碎 %.1f秒" % frz_left)
-		_fit_font(lbl_forge_sub, "最后免碎 · 建议按 S 出售！" if frz_left <= 1.5 else "绝不会碎 · 只涨估值 · 空格快连锤！", 13, 10)
-		_apply_skin(forge_btn, "gold", 40, 30, Color(1.12, 0.92, 0.80) if frz_left > 0.8 else Color(1.18, 0.80, 0.68))
-	else:
-		lbl_forge_main.add_theme_font_size_override("font_size", 30)
-		_set_lbl(lbl_forge_main, "锻造")
-		if econ.on_table and int(econ.level) >= int(Econ3.MAX_LEVEL):
-			_fit_font(lbl_forge_sub, "已至巅峰满级 · 点【钱袋】出售！", 13, 10)
-		elif econ.on_table:
-			_fit_font(lbl_forge_sub, "升价至 %s · 暴到 %s" % [_fmt_money(float(econ.preview_up_value())), _fmt_money(float(econ.preview_great_value()))], 13, 10)
-		else:
-			_set_lbl(lbl_forge_sub, "下锤估值更高")
-		_apply_skin(forge_btn, "gold", 40, 30)
-	lbl_forge_main.modulate.a = 1.0 if econ.can_strike() else 0.78
-
-	if econ.on_table:
-		var bonus_rate := (0.06 if bool(econ.owned_treasures[0]) else 0.0) + (0.08 if bool(econ.owned_treasures[3]) else 0.0) + (0.20 if bool(econ.owned_treasures[5]) else 0.0)
-		var pay_est := float(econ.value) * (1.0 + bonus_rate)
-		lbl_cash_main.add_theme_font_size_override("font_size", 30)
-		_set_lbl(lbl_cash_main, "出售")
-		_fit_font(lbl_cash_sub, "收手拿钱 +%s（清零疲劳）" % _fmt_money(pay_est), 13, 10)
-		_apply_skin(cash_btn, "jade", 38, 30)
-	else:
-		lbl_cash_main.add_theme_font_size_override("font_size", 30)
-		_set_lbl(lbl_cash_main, "出售")
-		_set_lbl(lbl_cash_sub, "收手拿钱 · 新炉上桌后可收")
-		_apply_skin(cash_btn, "jade", 38, 30, Color(0.76, 0.76, 0.76))
-	if (econ.in_frenzy() and frz_left <= 1.5) or (_frz_end_banner_t > 0.0 and not econ.in_frenzy()):
-		_apply_skin(cash_btn, "jade", 38, 30, Color(1.30, 1.20, 0.72))
-		cash_btn.set_meta("urge_gold", true)
-	lbl_cash_main.modulate.a = 1.0 if econ.can_cash_out() else 0.85
-	var wu_left := float(econ.frenzy_warmup_t)
+	# V18 纯性能：两颗旧主按钮永久隐藏，跳过隐藏面板的字号/皮肤/预览计算；保留 warmup 横幅与文案兼容
+	var wu_left: float = float(econ.frenzy_warmup_t)
 	if warmup_panel != null:
 		warmup_panel.visible = wu_left > 0.0 and not _modal_any_open() and not bool(win_overlay.visible)
 		if warmup_panel.visible:
 			_set_lbl(lbl_warmup_title, "狂暴即将开启 · 蓄势 %.1f 秒" % wu_left)
 			warmup_bar_fill.size = Vector2(maxf(4.0, 380.0 * clampf(wu_left / float(Econ3.FRENZY_WARMUP), 0.0, 1.0)), 6)
-	if wu_left > 0.0:
-		lbl_forge_main.add_theme_font_size_override("font_size", 25)
-		_set_lbl(lbl_forge_main, "狂暴蓄势中…")
-		_fit_font(lbl_forge_sub, "预热 %.1f 秒后开砸（免碎）" % wu_left, 13, 10)
-		_apply_skin(forge_btn, "gold", 40, 30, Color(1.05, 0.90, 0.72))
-		lbl_forge_main.modulate.a = 1.0
-		_set_lbl(lbl_cash_main, "请稍候")
-		_set_lbl(lbl_cash_sub, "狂暴即将开始 · 锁定操作中")
-		_apply_skin(cash_btn, "jade", 38, 30, Color(0.65, 0.68, 0.65))
-		lbl_cash_main.modulate.a = 0.88
+	if forge_btn.visible or cash_btn.visible:
+		# 两个核心大按钮（V14：锻造 / 落袋 两字主标题 + AI 鎏金/翡翠玉皮肤）
+		cash_btn.set_meta("urge_gold", false)
+		if econ.in_frenzy():
+			_set_font_sz(lbl_forge_main, 25)
+			_set_lbl(lbl_forge_main, "狂砸免碎 %.1f秒" % frz_left)
+			_fit_font(lbl_forge_sub, "最后免碎 · 建议按 S 出售！" if frz_left <= 1.5 else "绝不会碎 · 只涨估值 · 空格快连锤！", 13, 10)
+			_apply_skin(forge_btn, "gold", 40, 30, Color(1.12, 0.92, 0.80) if frz_left > 0.8 else Color(1.18, 0.80, 0.68))
+		else:
+			_set_font_sz(lbl_forge_main, 30)
+			_set_lbl(lbl_forge_main, "锻造")
+			if econ.on_table and int(econ.level) >= int(Econ3.MAX_LEVEL):
+				_fit_font(lbl_forge_sub, "已至巅峰满级 · 点【钱袋】出售！", 13, 10)
+			elif econ.on_table:
+				_fit_font(lbl_forge_sub, "升价至 %s · 暴到 %s" % [_fmt_money(float(econ.preview_up_value())), _fmt_money(float(econ.preview_great_value()))], 13, 10)
+			else:
+				_set_lbl(lbl_forge_sub, "下锤估值更高")
+			_apply_skin(forge_btn, "gold", 40, 30)
+		lbl_forge_main.modulate.a = 1.0 if econ.can_strike() else 0.78
+
+		if econ.on_table:
+			var bonus_rate := (0.06 if bool(econ.owned_treasures[0]) else 0.0) + (0.08 if bool(econ.owned_treasures[3]) else 0.0) + (0.20 if bool(econ.owned_treasures[5]) else 0.0)
+			var pay_est := float(econ.value) * (1.0 + bonus_rate)
+			_set_font_sz(lbl_cash_main, 30)
+			_set_lbl(lbl_cash_main, "出售")
+			_fit_font(lbl_cash_sub, "收手拿钱 +%s（清零疲劳）" % _fmt_money(pay_est), 13, 10)
+			_apply_skin(cash_btn, "jade", 38, 30)
+		else:
+			_set_font_sz(lbl_cash_main, 30)
+			_set_lbl(lbl_cash_main, "出售")
+			_set_lbl(lbl_cash_sub, "收手拿钱 · 新炉上桌后可收")
+			_apply_skin(cash_btn, "jade", 38, 30, Color(0.76, 0.76, 0.76))
+		if (econ.in_frenzy() and frz_left <= 1.5) or (_frz_end_banner_t > 0.0 and not econ.in_frenzy()):
+			_apply_skin(cash_btn, "jade", 38, 30, Color(1.30, 1.20, 0.72))
+			cash_btn.set_meta("urge_gold", true)
+		lbl_cash_main.modulate.a = 1.0 if econ.can_cash_out() else 0.85
+		if warmup_panel != null:
+			warmup_panel.visible = wu_left > 0.0 and not _modal_any_open() and not bool(win_overlay.visible)
+			if warmup_panel.visible:
+				_set_lbl(lbl_warmup_title, "狂暴即将开启 · 蓄势 %.1f 秒" % wu_left)
+				warmup_bar_fill.size = Vector2(maxf(4.0, 380.0 * clampf(wu_left / float(Econ3.FRENZY_WARMUP), 0.0, 1.0)), 6)
+		if wu_left > 0.0:
+			_set_font_sz(lbl_forge_main, 25)
+			_set_lbl(lbl_forge_main, "狂暴蓄势中…")
+			_fit_font(lbl_forge_sub, "预热 %.1f 秒后开砸（免碎）" % wu_left, 13, 10)
+			_apply_skin(forge_btn, "gold", 40, 30, Color(1.05, 0.90, 0.72))
+			lbl_forge_main.modulate.a = 1.0
+			_set_lbl(lbl_cash_main, "请稍候")
+			_set_lbl(lbl_cash_sub, "狂暴即将开始 · 锁定操作中")
+			_apply_skin(cash_btn, "jade", 38, 30, Color(0.65, 0.68, 0.65))
+			lbl_cash_main.modulate.a = 0.88
+	else:
+		var urge_g: bool = (econ.in_frenzy() and frz_left <= 1.5) or (_frz_end_banner_t > 0.0 and not econ.in_frenzy())
+		if bool(cash_btn.get_meta("urge_gold", false)) != urge_g:
+			cash_btn.set_meta("urge_gold", urge_g)
+		if wu_left > 0.0:
+			_set_lbl(lbl_forge_main, "狂暴蓄势中…")
+			_set_lbl(lbl_cash_main, "请稍候")
+		elif econ.in_frenzy():
+			_set_lbl(lbl_forge_main, "狂砸免碎 %.1f秒" % frz_left)
+			_set_lbl(lbl_cash_main, "出售")
+		else:
+			_set_lbl(lbl_forge_main, "锻造")
+			_set_lbl(lbl_cash_main, "出售")
 	if header_center_box != null:
 		header_center_box.visible = false
 
@@ -4462,8 +4516,8 @@ func _refresh_ui() -> void:
 		if is_frz_now:
 			lbl_bottom.position = Vector2(8, -4)
 			lbl_bottom.size = Vector2(784, 26)
-			lbl_bottom.add_theme_font_size_override("font_size", 13)
-			lbl_bottom.add_theme_color_override("font_color", Color(1.0, 0.88, 0.50))
+			_set_font_sz(lbl_bottom, 13)
+			_set_fcol(lbl_bottom, Color(1.0, 0.88, 0.50))
 			lbl_bottom.text = ("尾声警报：仅剩 %.1f 秒！免碎将失效，按 S 或点左上【钱袋】出售！" % frz_left) if frz_left <= 1.5 else ("狂暴免碎中 · 还剩 %.1f 秒（抓紧连锤冲估值！）" % frz_left)
 			frenzy_bar_fill.size = Vector2(maxf(4.0, 700.0 * frz_frac), 4)
 			frenzy_bar_fill.position = Vector2.ZERO
@@ -4475,8 +4529,8 @@ func _refresh_ui() -> void:
 		else:
 			lbl_bottom.position = Vector2(8, 0)
 			lbl_bottom.size = Vector2(784, 30)
-			lbl_bottom.add_theme_font_size_override("font_size", 13)
-			lbl_bottom.add_theme_color_override("font_color", Color(1.0, 0.86, 0.46) if (econ.on_table and float(econ.profit()) > 0.5) else Color(0.91, 0.90, 0.86))
+			_set_font_sz(lbl_bottom, 13)
+			_set_fcol(lbl_bottom, Color(1.0, 0.86, 0.46) if (econ.on_table and float(econ.profit()) > 0.5) else Color(0.91, 0.90, 0.86))
 			_set_panel_sb(bottom_pill, sb_clean(Color(0, 0, 0, 0), 0))
 	var mp := get_viewport().get_mouse_position()
 	if prob_bar != null and prob_bar.get_global_rect().grow(12.0).has_point(mp) and not _modal_any_open():
@@ -4537,13 +4591,13 @@ func _refresh_ui() -> void:
 		_style_btn_labels(treasure_tab_dn_panel, UI_DARK_TX if cur_off == 4 else UI_IVORY)
 		if lbl_auto_bar_hint != null:
 			_fit_font(lbl_auto_bar_hint, "自动锻打（金算盘附赠）：左上角亮「自动中」标，按 T 启停" if bool(econ.auto_unlocked) else "买下第 1 件珍宝「金算盘」解锁自动锻打（右上角可切换）", 12, 10)
-			lbl_auto_bar_hint.add_theme_color_override("font_color", UI_IVORY)
+			_set_fcol(lbl_auto_bar_hint, UI_IVORY)
 		if econ.auto_unlocked:
 			lbl_auto_switch.text = "自动：开" if econ.auto_on else "自动：关"
 			_apply_skin(auto_sw_panel, "jade" if econ.auto_on else "wood", 22 if econ.auto_on else 20, 16 if econ.auto_on else 14)
-			lbl_auto_switch.add_theme_color_override("font_color", Color(0.97, 1.0, 0.98) if econ.auto_on else UI_IVORY)
+			_set_fcol(lbl_auto_switch, Color(0.97, 1.0, 0.98) if econ.auto_on else UI_IVORY)
 			_fit_font(lbl_auto_target, "到 +%d 收手" % int(econ.auto_target), 14, 11)
-			lbl_auto_target.add_theme_color_override("font_color", UI_IVORY)
+			_set_fcol(lbl_auto_target, UI_IVORY)
 			_apply_skin(auto_target_panel, "wood", 20, 14)
 
 	offer_overlay.visible = bool(econ.offer_open)
@@ -4562,7 +4616,7 @@ func _refresh_ui() -> void:
 	if lbl_help_restart != null and help_restart_btn != null:
 		_fit_font(lbl_help_restart, "再点一次确认重开" if _restart_arm_t > 0.0 else "重新开一局", 14, 11)
 		_set_panel_sb(help_restart_btn, sb_style(Color(0.45, 0.14, 0.08), GOLD, 2, 10, false) if _restart_arm_t > 0.0 else _pill_sb("danger"))
-		lbl_help_restart.add_theme_color_override("font_color", Color(1.0, 0.88, 0.62) if _restart_arm_t > 0.0 else Color(1.0, 0.67, 0.56))
+		_set_fcol(lbl_help_restart, Color(1.0, 0.88, 0.62) if _restart_arm_t > 0.0 else Color(1.0, 0.67, 0.56))
 
 	if sys_overlay != null:
 		sys_overlay.visible = sys_open
@@ -4572,7 +4626,7 @@ func _refresh_ui() -> void:
 			_set_lbl(lbl_sys_fs, "退出全屏" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "切换全屏")
 			_fit_font(lbl_sys_restart, "再点一次确认重开！" if _sys_arm_t > 0.0 else "重新开一局（清本局）", 14, 11)
 			_set_panel_sb(sys_btn_restart, sb_style(Color(0.45, 0.14, 0.08), GOLD, 2, 10, false) if _sys_arm_t > 0.0 else _pill_sb("danger"))
-			lbl_sys_restart.add_theme_color_override("font_color", Color(1.0, 0.88, 0.62) if _sys_arm_t > 0.0 else Color(1.0, 0.67, 0.56))
+			_set_fcol(lbl_sys_restart, Color(1.0, 0.88, 0.62) if _sys_arm_t > 0.0 else Color(1.0, 0.67, 0.56))
 		if lbl_sys_vfx != null:
 			_set_lbl(lbl_sys_vfx, "特效：简洁（点击切华丽）" if vfx_simple else "特效：华丽（点击切简洁）")
 
@@ -7390,6 +7444,23 @@ func _sb(key: String, bg: Color, border: Color, bw: int, radius: int, shadow: bo
 	var st := sb_style(bg, border, bw, radius, shadow, lip)
 	_sb_cache[key] = st
 	return st
+
+
+func _set_fcol(lbl: Label, col: Color) -> void:
+	if lbl == null:
+		return
+	var c32 := col.to_rgba32()
+	if lbl.get_meta("_fcol32", -1) != c32:
+		lbl.add_theme_color_override("font_color", col)
+		lbl.set_meta("_fcol32", c32)
+
+
+func _set_font_sz(lbl: Label, sz: int) -> void:
+	if lbl == null:
+		return
+	if int(lbl.get_meta("_fsz_last", -1)) != sz:
+		lbl.add_theme_font_size_override("font_size", sz)
+		lbl.set_meta("_fsz_last", sz)
 
 
 func _set_lbl(lbl: Label, txt: String) -> void:

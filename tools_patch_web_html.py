@@ -70,8 +70,68 @@ INTERCEPTOR_JS = r"""
     } catch (e) {}
   }
 
-  async function readAllWithProgress(resp, label) {
-    if (!resp.body || !resp.body.getReader) return await resp.arrayBuffer();
+  const PROG_SYNC_V1 = 1;
+  // PCK 与 WASM 两路合并总进度；多源并发竞速时按「各源完成字节最大值」汇总，保证进度与进度条单调不后退
+  const dlProg = { pckTotal: EXPECT_PCK, wasmTotal: Math.round(EXPECT_WASM * 0.2974), slots: [], floorPct: 0, lastTxtPct: -1, settledPck: false, settledWasm: false };
+
+  function estimateStreamTotal(resp, kind) {
+    try {
+      const cl = parseInt(resp.headers.get("Content-Length") || "0", 10);
+      const ce = (resp.headers.get("Content-Encoding") || "").toLowerCase();
+      if (kind === "pck") return EXPECT_PCK;
+      // 服务端带 Content-Encoding: gzip 时浏览器 fetch 流会自动解压成原始 wasm，分母用解压后体积
+      if (ce.indexOf("gzip") >= 0) return EXPECT_WASM;
+      // 原始 .wasm.gz 字节流：优先 Content-Length，其次实测压缩比估算
+      if (cl > 1024 && cl < EXPECT_WASM) return cl;
+      return Math.round(EXPECT_WASM * 0.2974);
+    } catch (e) {
+      return kind === "pck" ? EXPECT_PCK : Math.round(EXPECT_WASM * 0.2974);
+    }
+  }
+
+  function renderOverallProgress() {
+    const bar = document.getElementById("status-progress");
+    let pckGot = 0, wasmGot = 0;
+    for (const s of dlProg.slots) {
+      if (s.k === "pck") { if (s.got > pckGot) pckGot = s.got; }
+      else { if (s.got > wasmGot) wasmGot = s.got; }
+    }
+    const tp = Math.max(1, dlProg.pckTotal);
+    const tw = Math.max(1, dlProg.wasmTotal);
+    const doneB = Math.min(pckGot, tp) + Math.min(wasmGot, tw);
+    const totB = tp + tw;
+    let pct = Math.max(0, Math.min(100, (doneB / Math.max(1, totB)) * 100));
+    if (pct < dlProg.floorPct) pct = dlProg.floorPct;
+    dlProg.floorPct = pct;
+    if (bar) {
+      try {
+        bar.style.display = "block";
+        bar.max = 100;
+        if (pct >= Number(bar.value || 0)) bar.value = pct;
+      } catch (e) {}
+    }
+    return { ip: Math.floor(dlProg.floorPct), doneMb: doneB / 1048576, totMb: totB / 1048576 };
+  }
+
+  function markStreamSettled(kind) {
+    if (kind === "pck") dlProg.settledPck = true;
+    else dlProg.settledWasm = true;
+  }
+
+  async function readAllWithProgress(resp, label, kind) {
+    const knd = kind || (label.indexOf("包") >= 0 ? "pck" : "wasm");
+    const sKey = (knd === "pck") ? "settledPck" : "settledWasm";
+    const slot = { k: knd, got: 0 };
+    dlProg.slots.push(slot);
+    const est = estimateStreamTotal(resp, knd);
+    if (est > dlProg[knd + "Total"] * 0.5) dlProg[knd + "Total"] = est;
+    renderOverallProgress();
+    if (!resp.body || !resp.body.getReader) {
+      const ab = await resp.arrayBuffer();
+      slot.got = ab.byteLength;
+      renderOverallProgress();
+      return ab;
+    }
     const reader = resp.body.getReader();
     const chunks = [];
     let got = 0;
@@ -81,11 +141,18 @@ INTERCEPTOR_JS = r"""
       const chunk = r.value;
       chunks.push(chunk);
       got += chunk.byteLength;
-      setStatusText("正在加速下载游戏资源（" + label + "）… 已加载 " + (got / 1048576).toFixed(1) + " MB");
+      slot.got = got;
+      const st = renderOverallProgress();
+      if (!dlProg[sKey] && st.ip > dlProg.lastTxtPct) {
+        dlProg.lastTxtPct = st.ip;
+        setStatusText("正在加速下载游戏资源… 已加载 " + st.doneMb.toFixed(1) + " / " + st.totMb.toFixed(1) + " MB · 总进度 " + st.ip + "%");
+      }
     }
     const out = new Uint8Array(got);
     let off = 0;
     for (const c of chunks) { out.set(c, off); off += c.byteLength; }
+    slot.got = Math.max(slot.got, out.byteLength);
+    renderOverallProgress();
     return out.buffer;
   }
 
@@ -98,6 +165,7 @@ INTERCEPTOR_JS = r"""
         const buf = await readAllWithProgress(r, "资源包");
         if (buf.byteLength !== EXPECT_PCK) throw new Error("pck size mismatch " + buf.byteLength);
         cachePut("pck", buf);
+        markStreamSettled("pck");
         return new Response(buf, { status: 200, headers: { "Content-Type": "application/octet-stream" } });
       } else {
         const ce = (r.headers.get("Content-Encoding") || "").toLowerCase();
@@ -123,8 +191,11 @@ INTERCEPTOR_JS = r"""
           }
         }
         if (rawBuf.byteLength !== EXPECT_WASM) throw new Error("wasm size mismatch " + rawBuf.byteLength);
+        dlProg.pckTotal = EXPECT_PCK; dlProg.wasmTotal = Math.round(EXPECT_WASM * 0.2974);
         setStatusText("资源下载完成，正在启动引擎…");
+        try { const bb = document.getElementById("status-progress"); if (bb) { bb.style.display = "block"; bb.max = 100; bb.value = 100; } } catch (e) {}
         cachePut("wasm", rawBuf);
+        markStreamSettled("wasm");
         return new Response(rawBuf, { status: 200, headers: { "Content-Type": "application/wasm" } });
       }
     })());
@@ -143,10 +214,12 @@ INTERCEPTOR_JS = r"""
       const ds = new DecompressionStream("gzip");
       const outS = new Blob([buf]).stream().pipeThrough(ds);
       const dec = await new Response(outS).arrayBuffer();
+      markStreamSettled("wasm");
       return new Response(dec, { status: 200, headers: { "Content-Type": "application/wasm" } });
     }
-    if (isWasm) { if (buf.byteLength === EXPECT_WASM) cachePut("wasm", buf); return new Response(buf, { status: 200, headers: { "Content-Type": "application/wasm" } }); }
+    if (isWasm) { if (buf.byteLength === EXPECT_WASM) cachePut("wasm", buf); markStreamSettled("wasm"); return new Response(buf, { status: 200, headers: { "Content-Type": "application/wasm" } }); }
     cachePut("pck", buf);
+    markStreamSettled("pck");
     return new Response(buf, { status: 200, headers: { "Content-Type": "application/octet-stream" } });
   }
 
@@ -174,11 +247,13 @@ INTERCEPTOR_JS = r"""
           if (!cb || sig.aborted) throw new Error("cache-miss");
           if (kind === "pck" && cb.byteLength === EXPECT_PCK) {
             window.__gunluCacheHits = (window.__gunluCacheHits || 0) + 1;
+            try { const bb = document.getElementById("status-progress"); if (bb) { bb.style.display = "block"; bb.max = 100; bb.value = 100; } } catch (e) {}
             setStatusText("命中本地缓存，正在秒开…");
             return new Response(cb, { status: 200, headers: { "Content-Type": "application/octet-stream" } });
           }
           if (kind === "wasm" && cb.byteLength === EXPECT_WASM) {
             window.__gunluCacheHits = (window.__gunluCacheHits || 0) + 1;
+            try { const bb = document.getElementById("status-progress"); if (bb) { bb.style.display = "block"; bb.max = 100; bb.value = 100; } } catch (e) {}
             setStatusText("命中本地缓存，正在秒开…");
             return new Response(cb, { status: 200, headers: { "Content-Type": "application/wasm" } });
           }
