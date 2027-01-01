@@ -1075,12 +1075,12 @@ func next_locked_tier() -> int:
 func guide_line() -> String:
 	if cashout_count == 0:
 		if not on_table:
-			return "炉子歇一口气，新胚马上上桌……"
+			return "新宝贝马上上桌……点宝贝、点锤子或按空格都能锻造。"
 		if strikes_in_pot >= 3:
-			return "本炉已锤 %d 次，炉温升高容易裂！收手开新炉就清零。" % strikes_in_pot
+			return "本炉已连锤 %d 次，升温容易裂！点左上【钱袋】或按 S 卖掉收钱、清零炉温。" % strikes_in_pot
 		if value <= stake:
-			return "按【空格】锤它！涨了就按【回车 / S】或点绿色按钮收钱落袋。"
-		return "涨啦！点绿色【收手拿钱】或按【回车 / S】——落袋才归你。"
+			return "点宝贝 / 点锤子 / 按空格都能锤！涨了就点左上【钱袋】或按 S 卖掉收钱。"
+		return "涨啦！点左上发光的【钱袋】或按【S / 回车】，把这一炉卖掉换成钱！"
 	return ""
 
 func drain_events() -> Array:
