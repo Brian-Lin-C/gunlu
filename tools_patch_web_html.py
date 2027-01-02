@@ -288,7 +288,7 @@ MOBILE_HEAD = r"""<!-- gunlu-mobile-head-begin -->
   html, body { overscroll-behavior: none !important; -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; -webkit-tap-highlight-color: transparent !important; }
   #canvas { touch-action: none !important; }
   #gunlu-rotate-tip { display: none; position: fixed; inset: 0; z-index: 99999; background: rgba(10, 42, 30, 0.95); align-items: center; justify-content: center; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
-  @media (orientation: portrait) and (max-width: 900px) { #gunlu-rotate-tip.rt-on { display: flex !important; } }
+  @media (orientation: portrait) and (max-width: 900px) and (pointer: coarse) { #gunlu-rotate-tip.rt-on { display: flex !important; } }
   .rt-card { background: #fdf6e7; border: 3px solid #d4a636; border-radius: 22px; padding: 24px 20px 20px; width: 82vw; max-width: 350px; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,.35); color: #2b1f10; box-sizing: border-box; }
   .rt-phone-wrap { height: 88px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
   .rt-phone { width: 40px; height: 70px; border: 3px solid #c89224; border-radius: 9px; background: #fffaf0; position: relative; animation: rtTurn 2.4s ease-in-out infinite; }
@@ -322,7 +322,7 @@ MOBILE_BODY = r"""<!-- gunlu-mobile-body-begin -->
   if (btn && tip) {
     btn.addEventListener("click", function (ev) { ev.stopPropagation(); ev.preventDefault(); tip.classList.remove("rt-on"); });
     btn.addEventListener("touchstart", function (ev) { ev.stopPropagation(); }, { passive: true });
-    window.addEventListener("resize", function () { if (window.innerWidth > window.innerHeight) tip.classList.add("rt-on"); });
+    window.addEventListener("resize", function () { const coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); if (!coarse) tip.classList.remove("rt-on"); else if (window.innerWidth > window.innerHeight) tip.classList.add("rt-on"); });
   }
 })();
 </script>

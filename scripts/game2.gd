@@ -3023,11 +3023,12 @@ func _detect_mobile_touch() -> bool:
 	if OS.has_feature("android") or OS.has_feature("ios"):
 		return true
 	if OS.has_feature("web"):
-		var r = JavaScriptBridge.eval("(() => { try { const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); const tp = (navigator.maxTouchPoints || 0) > 0 || ('ontouchstart' in window); const small = Math.min(window.innerWidth, window.innerHeight) <= 450 && Math.max(window.innerWidth, window.innerHeight) <= 1280; const uaM = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''); return !!((tp && coarse) || (tp && uaM) || (tp && small)); } catch(e) { return false; } })()", true)
+		# 按主输入指针判定：手指主指针为 coarse 且无 hover；触屏笔记本用鼠标时主指针为 fine（coarse=false），窄窗口也保持桌面。
+		var r = JavaScriptBridge.eval("(() => { try { const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); const fine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches); const noHover = !!(window.matchMedia && window.matchMedia('(hover: none)').matches); const ua = navigator.userAgent || ''; const uaMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(ua); const iPadOS = /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1; return !!((coarse && noHover) || ((uaMobile || iPadOS) && !fine)); } catch(e) { return false; } })()", true)
 		if r != null:
 			return bool(r)
 		return false
-	return DisplayServer.is_touchscreen_available() and minf(float(DisplayServer.window_get_size().x), float(DisplayServer.window_get_size().y)) <= 450.0
+	return false
 
 
 func _bank_hit_r() -> Rect2:
