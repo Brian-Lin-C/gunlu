@@ -509,6 +509,12 @@ var _restart_arm_t := 0.0
 var _fs_toggles := 0
 var _is_touch := false
 var _is_mobile_touch := false
+var _planb_wide := false
+var _planb_test_w := 0.0
+var _planb_need_reset := false
+var _pop_cache_nodes: Dictionary = {}
+var _kb_clean_nodes: Array = []
+var _kb_clean_ids: Dictionary = {}
 var lbl_menu_btn: Label = null
 var rc_f_cap_panel: Panel = null
 var lbl_f_title_orig_w := 0.0
@@ -1326,6 +1332,9 @@ func _ready() -> void:
 		_is_mobile_touch = true
 	elif "--no-mobile-touch" in OS.get_cmdline_user_args():
 		_is_mobile_touch = false
+	if not get_window().size_changed.is_connected(_on_planb_viewport_resized):
+		get_window().size_changed.connect(_on_planb_viewport_resized)
+	_sync_planb_mode()
 
 	_build_scene()
 	_tujian_load()
@@ -2716,28 +2725,29 @@ func _click_at(p: Vector2) -> void:
 			_restart_run()
 		return
 	if sys_open:
-		if SYS_BTN_CONTINUE.has_point(p) or not SYS_PANEL_R.has_point(p):
+		var xf_sys := _pop_xf("sys")
+		if _pr(SYS_BTN_CONTINUE, xf_sys).has_point(p) or not _pr(SYS_PANEL_R, xf_sys).has_point(p):
 			sys_open = false
 			sys_overlay.visible = false
-		elif SYS_BTN_SOUND.has_point(p):
+		elif _pr(SYS_BTN_SOUND, xf_sys).has_point(p):
 			sfx.toggle_mute()
 			_press_feedback("sound")
-		elif SYS_BTN_HELP.has_point(p):
+		elif _pr(SYS_BTN_HELP, xf_sys).has_point(p):
 			sys_open = false
 			sys_overlay.visible = false
 			help_open = true
 			help_overlay.visible = true
-		elif SYS_BTN_TUT.has_point(p):
+		elif _pr(SYS_BTN_TUT, xf_sys).has_point(p):
 			sys_open = false
 			sys_overlay.visible = false
 			_tut_start()
-		elif SYS_BTN_BG.has_point(p):
+		elif _pr(SYS_BTN_BG, xf_sys).has_point(p):
 			cycle_bg_skin()
-		elif SYS_BTN_VFX.has_point(p):
+		elif _pr(SYS_BTN_VFX, xf_sys).has_point(p):
 			_toggle_vfx_quality()
-		elif SYS_BTN_FS.has_point(p):
+		elif _pr(SYS_BTN_FS, xf_sys).has_point(p):
 			_toggle_fullscreen()
-		elif SYS_BTN_RESTART.has_point(p):
+		elif _pr(SYS_BTN_RESTART, xf_sys).has_point(p):
 			if _sys_arm_t > 0.0:
 				_sys_arm_t = 0.0
 				sys_open = false
@@ -2748,6 +2758,7 @@ func _click_at(p: Vector2) -> void:
 		_refresh_ui()
 		return
 	if help_open:
+		var xf_h := _pop_xf("help")
 		if help_restart_btn != null and help_restart_btn.get_global_rect().has_point(p):
 			if _restart_arm_t > 0.0:
 				_restart_arm_t = 0.0
@@ -2756,13 +2767,13 @@ func _click_at(p: Vector2) -> void:
 				_restart_arm_t = 3.0
 				_refresh_ui()
 			return
-		if HELP_REPLAY_TUT_R.has_point(p):
+		if _pr(HELP_REPLAY_TUT_R, xf_h).has_point(p):
 			help_open = false
 			help_overlay.visible = false
 			_tut_start()
 			_refresh_ui()
 			return
-		if HELP_CLOSE_R.has_point(p) or not HELP_PANEL_R.has_point(p):
+		if _pr(HELP_CLOSE_R, xf_h).has_point(p) or not _pr(HELP_PANEL_R, xf_h).has_point(p):
 			help_open = false
 			help_overlay.visible = false
 		return
@@ -2770,12 +2781,13 @@ func _click_at(p: Vector2) -> void:
 		_click_tujian(p)
 		return
 	if mat_open:
+		var xf_m := _pop_xf("mat")
 		if mat_bag_jump_btn != null and mat_bag_jump_btn.get_global_rect().has_point(p):
 			mat_open = false
 			mat_overlay.visible = false
 			_open_bag()
 			return
-		if mat_close_panel.get_global_rect().has_point(p) or not MAT_PANEL_R.has_point(p):
+		if mat_close_panel.get_global_rect().has_point(p) or not _pr(MAT_PANEL_R, xf_m).has_point(p):
 			mat_open = false
 			mat_overlay.visible = false
 			return
@@ -2788,14 +2800,15 @@ func _click_at(p: Vector2) -> void:
 				return
 		return
 	if treasure_open:
-		if treasure_close_panel.get_global_rect().has_point(p) or not TREASURE_MODAL_R.has_point(p):
+		var xf_t := _pop_xf("treasure")
+		if treasure_close_panel.get_global_rect().has_point(p) or not _pr(TREASURE_MODAL_R, xf_t).has_point(p):
 			treasure_open = false
 			_refresh_ui()
 			return
-		if RECT_TREASURE_TAB_UP.has_point(p):
+		if _pr(RECT_TREASURE_TAB_UP, xf_t).has_point(p):
 			_treasure_view_off = 0
 			_press_feedback("t_tab_up")
-		elif RECT_TREASURE_TAB_DN.has_point(p):
+		elif _pr(RECT_TREASURE_TAB_DN, xf_t).has_point(p):
 			_treasure_view_off = 4
 			_press_feedback("t_tab_dn")
 		elif bool(econ.auto_unlocked) and auto_sw_panel.get_global_rect().has_point(p):
@@ -2814,7 +2827,8 @@ func _click_at(p: Vector2) -> void:
 		_refresh_ui()
 		return
 	if craft_open:
-		if craft_close_panel.get_global_rect().has_point(p) or not CRAFT_PANEL_R.has_point(p):
+		var xf_c := _pop_xf("craft")
+		if craft_close_panel.get_global_rect().has_point(p) or not _pr(CRAFT_PANEL_R, xf_c).has_point(p):
 			craft_open = false
 			craft_overlay.visible = false
 			_refresh_ui()
@@ -2844,17 +2858,18 @@ func _click_at(p: Vector2) -> void:
 				return
 		return
 	if econ.offer_open:
+		var xf_o := _pop_xf("offer")
 		if not _offer_all_revealed():
 			_offer_flip_all_now()
 			return
 		for i in offer_card_rects.size():
-			if (offer_card_rects[i] as Rect2).has_point(p):
+			if (_pr(offer_card_rects[i], xf_o) as Rect2).has_point(p):
 				_press_feedback("offer_%d" % i)
 				econ.choose_relic(i)
 				_sync_offer_overlay()
 				_drain_events()
 				return
-		if offer_cancel_rect.has_point(p) or not Rect2(150, 84, 980, 544).has_point(p):
+		if _pr(offer_cancel_rect, xf_o).has_point(p) or not _pr(Rect2(150, 84, 980, 544), xf_o).has_point(p):
 			econ.close_relic_shop(true)
 			_sync_offer_overlay()
 			_drain_events()
@@ -3019,6 +3034,596 @@ func _open_treasure() -> void:
 	_refresh_ui()
 
 
+func _stage_w() -> float:
+	if _planb_wide:
+		if _planb_test_w > 0.0:
+			return _planb_test_w
+		return maxf(1280.0, get_viewport_rect().size.x)
+	return 1280.0
+
+
+func _on_planb_viewport_resized() -> void:
+	_sync_planb_mode()
+
+
+func _sync_planb_mode() -> void:
+	if _planb_test_w > 0.0:
+		_planb_wide = true
+	else:
+		var want := false
+		if _is_mobile_touch:
+			var ws := DisplayServer.window_get_size()
+			var aspect := float(ws.x) / maxf(1.0, float(ws.y))
+			if aspect >= 1.94 and aspect <= 3.2:
+				want = true
+		_planb_wide = want
+	var win := get_window()
+	if _planb_wide:
+		if win.content_scale_mode != Window.CONTENT_SCALE_MODE_CANVAS_ITEMS:
+			win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		if win.content_scale_size != Vector2i(1280, 720):
+			win.content_scale_size = Vector2i(1280, 720)
+		if win.content_scale_aspect != Window.CONTENT_SCALE_ASPECT_EXPAND:
+			win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	else:
+		if win.content_scale_aspect != Window.CONTENT_SCALE_ASPECT_KEEP:
+			win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+
+
+func _planb_ui_spec(w: float) -> Dictionary:
+	var cx := w * 0.5
+	var margin := 88.0
+	var shw := 240.0
+	var sh_y := 232.0
+	var sh_l := Rect2(margin, sh_y, shw, shw)
+	var sh_r := Rect2(w - margin - shw, sh_y, shw, shw)
+	var mid_avail: float = sh_r.position.x - sh_l.end.x
+	var board_s: float = clampf((mid_avail - 24.0) / 708.0, 1.0, 1.24)
+	var bw: float = 708.0 * board_s
+	var bh: float = 144.0 * board_s
+	var bank_s := 1.14
+	var f_s := 1.14
+	var btn_s := 1.32
+	var mw: float = 124.0 * btn_s
+	var tw: float = 120.0 * btn_s
+	var mb_r := Rect2(w - margin - mw, 20.0, mw, 40.0 * btn_s)
+	var tj_r := Rect2(mb_r.position.x - 14.0 - tw, 20.0, tw, 40.0 * btn_s)
+	var ps := 1.2
+	return {
+		"cx": cx,
+		"margin": margin,
+		"shelf_kb": shw / 256.0,
+		"shelf_l": sh_l,
+		"shelf_r": sh_r,
+		"bank": Rect2(margin, 20.0, 236.0 * bank_s, 62.0 * bank_s),
+		"bank_s": bank_s,
+		"f": Rect2(margin, 100.0, 236.0 * f_s, 66.0 * f_s),
+		"f_s": f_s,
+		"chip_origin": Vector2(margin, 181.0),
+		"chip_s": 1.28,
+		"tujian": tj_r,
+		"menu": mb_r,
+		"btn_s": btn_s,
+		"board": Rect2(cx - bw * 0.5, 480.0, bw, bh),
+		"board_s": board_s,
+		"pill": Rect2(cx - 800.0 * ps * 0.5, 662.0, 800.0 * ps, 32.0 * ps),
+		"pill_s": ps,
+		"ground_y": 430.0,
+		"item_k": 1.22,
+	}
+
+
+func _pb_place(p: Control, r: Rect2, s: float) -> void:
+	if p == null or not is_instance_valid(p):
+		return
+	p.pivot_offset = Vector2.ZERO
+	p.scale = Vector2(s, s)
+	p.position = r.position
+
+
+func _planb_ui_rects() -> Dictionary:
+	return _planb_ui_spec(_stage_w())
+
+
+func _apply_planb_frame() -> void:
+	if not _is_mobile_touch:
+		if _planb_need_reset:
+			_planb_reset_all()
+			_planb_need_reset = false
+		return
+	_planb_need_reset = true
+	_apply_mobile_popups()
+	_apply_mobile_kb_clean()
+	if not _planb_wide:
+		return
+	var w := _stage_w()
+	var spec := _planb_ui_rects()
+	# 背景铺满全宽
+	if bg_tex_rect != null:
+		bg_tex_rect.position = Vector2.ZERO
+		bg_tex_rect.size = Vector2(w, 720.0)
+		bg_tex_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	# 左右博古架外移到原黑边区（安全区内侧）
+	var kb: float = spec["shelf_kb"]
+	var sh_l: Rect2 = spec["shelf_l"]
+	var sh_r: Rect2 = spec["shelf_r"]
+	if bogu_root != null:
+		bogu_root.visible = true
+		bogu_root.position = Vector2.ZERO
+		bogu_root.scale = Vector2.ONE
+		var shelves: Array = []
+		var slots: Array = []
+		for ch in bogu_root.get_children():
+			if ch is TextureRect:
+				shelves.append(ch)
+			elif ch is Control:
+				slots.append(ch)
+		var srects := [sh_l, sh_r]
+		for si in 2:
+			if si < shelves.size():
+				var st := shelves[si] as TextureRect
+				st.position = (srects[si] as Rect2).position
+				st.size = Vector2(sh_l.size.x, sh_l.size.y)
+		for i in mini(8, slots.size()):
+			var si: int = 0 if i < 4 else 1
+			var ci: int = i % 4
+			var cv: Vector4 = BOGU_CELL_RECTS[ci]
+			var sr: Rect2 = srects[si]
+			var c := slots[i] as Control
+			c.pivot_offset = Vector2.ZERO
+			c.scale = Vector2(kb, kb)
+			c.position = sr.position + Vector2(cv.x * kb, cv.y * kb)
+	# 左上与右上面板
+	_pb_place(bank_card, spec["bank"], float(spec["bank_s"]))
+	_pb_place(relic_cap_panel, spec["f"], float(spec["f_s"]))
+	if _bank_glow_panel != null and bank_card != null:
+		var bs: float = spec["bank_s"]
+		_bank_glow_panel.pivot_offset = Vector2.ZERO
+		_bank_glow_panel.scale = Vector2(bs, bs)
+		_bank_glow_panel.position = bank_card.position - Vector2(4.0, 4.0) * bs
+	if owned_chip_box != null:
+		var cs: float = spec["chip_s"]
+		owned_chip_box.scale = Vector2(cs, cs)
+		owned_chip_box.position = (spec["chip_origin"] as Vector2) - Vector2(24.0 * cs, 160.0 * cs)
+	_pb_place(tujian_btn_panel, spec["tujian"], float(spec["btn_s"]))
+	_pb_place(menu_btn_panel, spec["menu"], float(spec["btn_s"]))
+	_pb_place(board_panel, spec["board"], float(spec["board_s"]))
+	_pb_place(bottom_pill, spec["pill"], float(spec["pill_s"]))
+	if auto_pip_panel != null and auto_pip_panel.visible:
+		var aps := 1.2
+		auto_pip_panel.pivot_offset = Vector2.ZERO
+		auto_pip_panel.scale = Vector2(aps, aps)
+		auto_pip_panel.position = Vector2(w - float(spec["margin"]) - auto_pip_panel.size.x * aps, 84.0)
+
+	# 器物与地面特效：幂等绝对公式（与调用次数无关），保留原浮动与挤压动画，整体居中并放大 item_k
+	var ec: Object = econ
+	var lv: int = clampi(int(ec.get("level")), 0, 30)
+	var t_idx: int = clampi(int(ec.get("sel_tier")), 0, 4)
+	var lay: Vector4 = INGOT_LAYOUT[clampi(t_idx * 31 + lv, 0, 154)]
+	var cx: float = spec["cx"]
+	var gy: float = spec["ground_y"]
+	var ik: float = spec["item_k"]
+	var want_diag: float = float(WANT_DIAG_BY_LV[clampi(lv, 0, 30)])
+	var diag_src: float = maxf(1.0, sqrt(lay.x * lay.x + lay.y * lay.y))
+	var fit_s: float = minf(minf(336.0 / lay.y, 424.0 / lay.x), want_diag / diag_src)
+	var base_s: float = fit_s * lerpf(0.62, 1.0, _item_pop)
+	var sx: float = base_s * (1.0 + 0.24 * _item_squash)
+	var sy: float = base_s * maxf(0.5, 1.0 - 0.32 * _item_squash)
+	_cur_item_w_px = lay.x * sx * ik
+	_cur_item_h_px = lay.y * sy * ik
+	if item_tex != null:
+		item_tex.size = Vector2(lay.x, lay.y)
+		item_tex.pivot_offset = Vector2(lay.z, lay.w)
+		item_tex.position = Vector2(cx - lay.z, gy - lay.w + _bob_y) + _stage_shake_off
+		item_tex.scale = Vector2(sx * ik, sy * ik)
+		item_tex.modulate = Color(1, 1, 1)
+	if _back_glow != null and item_tex != null:
+		_back_glow.size = Vector2(lay.x * 1.30, lay.y * 1.30)
+		_back_glow.pivot_offset = _back_glow.size * 0.5
+		_back_glow.scale = Vector2(sx * ik, sy * ik)
+		_back_glow.position = item_tex.position + item_tex.pivot_offset + Vector2(sx * ik, sy * ik) * (item_tex.size * 0.5 - item_tex.pivot_offset) - _back_glow.size * 0.5
+	if shadow_layer != null:
+		shadow_layer.position = Vector2(cx, gy + 2.0)
+		shadow_layer.queue_redraw()
+	if _stage_pool != null:
+		_stage_pool.position = Vector2(cx - 340.0, gy - 420.0)
+	var aura_c := Vector2(cx + _stage_shake_off.x, gy + _bob_y - _cur_item_h_px * 0.48)
+	if aura_layer != null:
+		aura_layer.set("center", aura_c)
+		aura_layer.set("ground_y", gy + _bob_y)
+		aura_layer.set("body_w", _cur_item_w_px)
+		aura_layer.set("body_h", _cur_item_h_px)
+		aura_layer.queue_redraw()
+	if aura_front != null and aura_front.get("visible"):
+		aura_front.set("center", aura_c)
+		aura_front.set("ground_y", gy + _bob_y)
+		aura_front.set("body_w", _cur_item_w_px)
+		aura_front.set("body_h", _cur_item_h_px)
+		aura_front.queue_redraw()
+	if hammer_tex != null:
+		# 基准位置取 _step_visuals 刚算好的 _cur_head_pos 绝对平移（幂等不累加），锤子比例贴近写实
+		var new_rest := Vector2(cx + 232.0, gy - 162.0)
+		var off := new_rest - HAM_REST_POS
+		hammer_tex.position = _cur_head_pos + off - hammer_tex.pivot_offset + _stage_shake_off
+		hammer_tex.scale = Vector2(1.10, 1.10)
+	# 飘字横向对齐宽屏中心与钱袋
+	if _hit_float_t > 0.0 and _hit_float != null:
+		_hit_float.position.x = cx - 230.0 + _stage_shake_off.x
+	if _bank_float_t > 0.0 and _bank_float != null:
+		_bank_float.position.x = (spec["bank"] as Rect2).position.x - 6.0
+	# 宽屏摆完器物后同步一次新手引导高亮框与跳动箭头，避免框在旧坐标
+	if tut_active and tut_card != null and tut_card.visible:
+		_sync_tutorial()
+	# 顶部新手引导卡居中到宽屏中心（子按钮用 get_global_rect() 判定自动跟随）
+
+
+func _pop_orig_rect(kind: String) -> Rect2:
+	match kind:
+		"offer":
+			return Rect2(150.0, 84.0, 980.0, 544.0)
+		"treasure":
+			return TREASURE_MODAL_R
+		"craft":
+			return CRAFT_PANEL_R
+		"mat":
+			return MAT_PANEL_R
+		"help":
+			return HELP_PANEL_R
+		"sys":
+			return SYS_PANEL_R
+		"tujian":
+			return TUJIAN_PANEL_R
+	return Rect2(0, 0, 1280, 720)
+
+
+func _pop_want_s(kind: String) -> float:
+	match kind:
+		"offer":
+			return 1.22
+		"treasure":
+			return 1.16
+		"craft":
+			return 1.06
+		"mat":
+			return 1.06
+		"help":
+			return 1.15
+		"tujian":
+			return 1.02
+	return 1.0
+
+
+func _pop_xf(kind: String) -> Transform2D:
+	if not _is_mobile_touch:
+		return Transform2D()
+	var orig := _pop_orig_rect(kind)
+	var want_s := _pop_want_s(kind)
+	var s := 1.0
+	if want_s > 1.0:
+		var sw := _stage_w()
+		s = minf(want_s, minf(688.0 / orig.size.y, (sw - 200.0) / orig.size.x))
+		s = maxf(0.95, s)
+	var center := Vector2(_stage_w() * 0.5, 356.0)
+	var o := center - (orig.position + orig.size * 0.5) * s
+	return Transform2D(Vector2(s, 0.0), Vector2(0.0, s), o)
+
+
+func _pr(r: Rect2, xf: Transform2D) -> Rect2:
+	if not _is_mobile_touch:
+		return r
+	var p0 := xf * r.position
+	var p1 := xf * (r.position + Vector2(r.size.x, 0.0))
+	var p2 := xf * (r.position + Vector2(0.0, r.size.y))
+	var p3 := xf * (r.position + r.size)
+	var x0 := minf(minf(p0.x, p1.x), minf(p2.x, p3.x))
+	var y0 := minf(minf(p0.y, p1.y), minf(p2.y, p3.y))
+	var x1 := maxf(maxf(p0.x, p1.x), maxf(p2.x, p3.x))
+	var y1 := maxf(maxf(p0.y, p1.y), maxf(p2.y, p3.y))
+	return Rect2(x0, y0, x1 - x0, y1 - y0)
+
+
+func _pop_node(kind: String) -> Panel:
+	if _pop_cache_nodes.has(kind) and is_instance_valid(_pop_cache_nodes[kind]):
+		return _pop_cache_nodes[kind] as Panel
+	var nd: Panel = null
+	match kind:
+		"offer":
+			if offer_overlay != null:
+				for ch in offer_overlay.get_children():
+					if ch is Panel and (ch as Panel).size.x > 800.0:
+						nd = ch as Panel
+						break
+		"treasure":
+			nd = right_panel
+		"craft":
+			nd = craft_panel
+		"mat":
+			nd = mat_panel
+		"help":
+			nd = help_panel_node
+		"sys":
+			nd = sys_panel
+		"tujian":
+			nd = tujian_panel_node
+	if nd != null:
+		_pop_cache_nodes[kind] = nd
+	return nd
+
+
+func _pop_overlay_node(kind: String) -> Control:
+	match kind:
+		"offer":
+			return offer_overlay
+		"treasure":
+			return treasure_overlay
+		"craft":
+			return craft_overlay
+		"mat":
+			return mat_overlay
+		"help":
+			return help_overlay
+		"sys":
+			return sys_overlay
+		"tujian":
+			return tujian_overlay
+	return null
+
+
+func _apply_mobile_popups() -> void:
+	var sw := _stage_w() if _planb_wide else 1280.0
+	for kind in ["offer", "treasure", "craft", "mat", "help", "sys", "tujian"]:
+		var nd := _pop_node(kind)
+		if nd == null or not is_instance_valid(nd):
+			continue
+		var orig := _pop_orig_rect(kind)
+		if nd.size != orig.size:
+			nd.size = orig.size
+		var xf := _pop_xf(kind)
+		var s: float = xf.get_scale().x
+		var new_center: Vector2 = xf * orig.get_center()
+		nd.pivot_offset = orig.size * 0.5
+		nd.scale = Vector2(s, s)
+		nd.position = new_center - nd.pivot_offset
+		var ov := _pop_overlay_node(kind)
+		if ov != null and ov.visible:
+			for ch in ov.get_children():
+				if ch is ColorRect:
+					(ch as ColorRect).position = Vector2.ZERO
+					(ch as ColorRect).size = Vector2(sw, 720.0)
+
+
+func _kb_touch_text(t: String) -> String:
+	match t:
+		"先不选（退回券 Esc）":
+			return "先不选（退回券）"
+		"关闭 Esc":
+			return "关闭"
+		"知道啦（Esc / H）":
+			return "知道啦"
+		"继续游戏（Esc）":
+			return "继续游戏"
+		"Esc 继续游戏 · 进度每 2 秒自动保存":
+			return "点空白处继续游戏 · 进度自动保存"
+		"5 类宝贝免费换造型 · 1～5 选谱 · 空格加注 · M/Esc 关窗":
+			return "5 类宝贝免费换造型 · 点列表选器谱 · 点「升品」按钮进阶"
+		"换造型 / 本钱倍率 M":
+			return "换造型 / 本钱倍率"
+		"去抽三选一（按 B）":
+			return "去抽三选一"
+		"全部效果开局即可查看 · 数字键 1～2 升秘技 · 按 B 抽符牌 · M 换造型/本钱 · Esc 关闭":
+			return "全部效果开局即可查看 · 点下方秘技按钮升级 · 点「去抽三选一」用券抽卡"
+		"全部效果开局即可查看 · 数字键 1～2 升秘技 · 按 B 抽符牌 · Esc / F 关闭":
+			return "全部效果开局即可查看 · 点下方秘技按钮升级 · 点「去抽三选一」用券抽卡"
+		"打出来过的宝物自动点亮入册并永久保存 · 点卷签或按 1~5 换卷（←/→ 也可） · Esc / P 关闭":
+			return "打出来过的宝物自动点亮入册并永久保存 · 点上方卷签切换器谱"
+		"1. 点宝贝/锤/空格都能锻造":
+			return "1. 点宝贝或锤子就能锻造"
+		"5. F面板内可看秘技与换造型":
+			return "5. 点「符牌与强化」看秘技造型"
+		"7. F符牌 · J珍宝 · B抽卡 · Esc菜单":
+			return "7. 点左上面板抽卡 · 博古架请宝"
+		"8. 点左上钱袋或S键出售收钱":
+			return "8. 点左上钱袋出售收钱"
+	return ""
+
+
+func _register_kb_labels(root_n: Node) -> void:
+	if root_n == null or not is_instance_valid(root_n):
+		return
+	if root_n is Label:
+		var l := root_n as Label
+		var lid := l.get_instance_id()
+		if not _kb_clean_ids.has(lid):
+			var clean := _kb_touch_text(l.text)
+			if clean != "":
+				_kb_clean_ids[lid] = true
+				_kb_clean_nodes.append([l, l.text, clean])
+	for ch in root_n.get_children():
+		_register_kb_labels(ch)
+
+
+func _apply_mobile_kb_clean() -> void:
+	# 三选一动态副标题与选牌按钮精确覆盖（避免键盘词）
+	if econ != null and bool(econ.offer_open) and offer_overlay != null:
+		if offer_sub_lbl != null:
+			var sub_t := "点任意牌背立即全部翻开 · 也可点这里取消退券" if not _offer_all_revealed() else "用掉 1 张兑换券 · 每种最多 3 级 · 数字为选后那一级的效果（点卡片选一件）"
+			if offer_sub_lbl.text != sub_t:
+				offer_sub_lbl.text = sub_t
+		for pl in offer_pick_lbls:
+			if pl is Label and (pl as Label).text != "选这张":
+				(pl as Label).text = "选这张"
+		_register_kb_labels(offer_overlay)
+	for ov in [treasure_overlay, craft_overlay, mat_overlay, help_overlay, sys_overlay, tujian_overlay]:
+		if ov != null and (ov as Control).visible:
+			_register_kb_labels(ov)
+	# 应用已登记的清理标签（保存最近原文，切回桌面可精确还原；外部刷新改写时自动同步最新原文）
+	var i := _kb_clean_nodes.size() - 1
+	while i >= 0:
+		var ent: Array = _kb_clean_nodes[i]
+		var lb = ent[0]
+		if not is_instance_valid(lb) or (lb as Label).is_queued_for_deletion():
+			_kb_clean_nodes.remove_at(i)
+		else:
+			var lab := lb as Label
+			if lab.text != String(ent[2]):
+				ent[1] = lab.text
+				ent[2] = _kb_touch_text(lab.text)
+			if String(ent[2]) != "" and lab.text != String(ent[2]):
+				lab.text = String(ent[2])
+		i -= 1
+
+
+func _planb_reset_all() -> void:
+	# 从手机触屏切回桌面/测试环境时恢复所有临时改动（正常运行桌面端 _planb_need_reset 恒为 false 不会调用）
+	var win := get_window()
+	win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	_planb_wide = false
+	if bg_tex_rect != null:
+		bg_tex_rect.position = Vector2.ZERO
+		bg_tex_rect.size = Vector2(1280, 720)
+	if bank_card != null:
+		bank_card.scale = Vector2.ONE
+	if relic_cap_panel != null:
+		relic_cap_panel.scale = Vector2.ONE
+	for nm in ["tujian_btn_panel", "menu_btn_panel", "board_panel", "bottom_pill"]:
+		var p = get(nm)
+		if p != null and p is Control:
+			(p as Control).scale = Vector2.ONE
+	if bogu_root != null:
+		bogu_root.position = Vector2.ZERO
+		bogu_root.scale = Vector2.ONE
+		var shelves: Array = []
+		var slots: Array = []
+		for ch in bogu_root.get_children():
+			if ch is TextureRect:
+				shelves.append(ch)
+			elif ch is Control:
+				slots.append(ch)
+		for si in 2:
+			if si < shelves.size():
+				var br: Rect2 = BOGU_LEFT_R if si == 0 else BOGU_RIGHT_R
+				(shelves[si] as TextureRect).position = br.position
+				(shelves[si] as TextureRect).size = br.size
+		for k in mini(8, slots.size()):
+			var si: int = 0 if k < 4 else 1
+			var ci: int = k % 4
+			var cv: Vector4 = BOGU_CELL_RECTS[ci]
+			var br: Rect2 = BOGU_LEFT_R if si == 0 else BOGU_RIGHT_R
+			var c := slots[k] as Control
+			c.scale = Vector2.ONE
+			c.position = br.position + Vector2(cv.x, cv.y)
+	for kind in ["offer", "treasure", "craft", "mat", "help", "sys", "tujian"]:
+		var nd := _pop_node(kind)
+		if nd != null and is_instance_valid(nd):
+			nd.pivot_offset = Vector2.ZERO
+			nd.scale = Vector2.ONE
+			nd.position = _pop_orig_rect(kind).position
+	# 精确恢复被去键盘字改过的静态/动态标签原文
+	for ent in _kb_clean_nodes:
+		var lb0 = ent[0]
+		if is_instance_valid(lb0) and not (lb0 as Label).is_queued_for_deletion():
+			(lb0 as Label).text = String(ent[1])
+	_kb_clean_nodes.clear()
+	_kb_clean_ids.clear()
+	if owned_chip_box != null:
+		owned_chip_box.scale = Vector2.ONE
+		owned_chip_box.position = Vector2.ZERO
+	if auto_pip_panel != null:
+		auto_pip_panel.pivot_offset = Vector2.ZERO
+		auto_pip_panel.scale = Vector2.ONE
+		auto_pip_panel.position = Vector2(24.0, 236.0)
+	if _bank_glow_panel != null:
+		_bank_glow_panel.pivot_offset = Vector2.ZERO
+		_bank_glow_panel.scale = Vector2.ONE
+
+
+func _find_lbl_with_substr(root_n: Node, key: String) -> Label:
+	if root_n == null or not is_instance_valid(root_n):
+		return null
+	if root_n is Label and (root_n as Label).text.contains(key):
+		return root_n as Label
+	for ch in root_n.get_children():
+		var r: Label = _find_lbl_with_substr(ch, key)
+		if r != null:
+			return r
+	return null
+
+
+func _pb_rarr(r: Rect2) -> Array:
+	return [roundi(r.position.x), roundi(r.position.y), roundi(r.size.x), roundi(r.size.y)]
+
+
+func _planb_telemetry_rects() -> Dictionary:
+	var d := {}
+	if bank_card != null:
+		d["bank"] = _pb_rarr(bank_card.get_global_rect())
+	if relic_cap_panel != null:
+		d["f"] = _pb_rarr(relic_cap_panel.get_global_rect())
+	if tujian_btn_panel != null:
+		d["tujian"] = _pb_rarr(tujian_btn_panel.get_global_rect())
+	if menu_btn_panel != null:
+		d["menu"] = _pb_rarr(menu_btn_panel.get_global_rect())
+	if board_panel != null:
+		d["board"] = _pb_rarr(board_panel.get_global_rect())
+	if lbl_bottom != null:
+		d["bottom"] = _pb_rarr(lbl_bottom.get_global_rect())
+	if item_tex != null:
+		d["item_hit"] = _pb_rarr(_item_hit_rect())
+	if hammer_tex != null:
+		d["hammer_hit"] = _pb_rarr(_hammer_hit_rect())
+	if bogu_root != null:
+		var sh: Array = []
+		var sl: Array = []
+		for ch in bogu_root.get_children():
+			if ch is TextureRect:
+				sh.append(ch)
+			elif ch is Control:
+				sl.append(ch)
+		if sh.size() >= 2:
+			d["shelf_l"] = _pb_rarr((sh[0] as Control).get_global_rect())
+			d["shelf_r"] = _pb_rarr((sh[1] as Control).get_global_rect())
+		if sl.size() >= 2:
+			d["bogu0"] = _pb_rarr((sl[0] as Control).get_global_rect())
+			d["bogu4"] = _pb_rarr((sl[4] as Control).get_global_rect())
+	if tujian_overlay != null and tujian_overlay.visible:
+		var tcl := _find_panel_by_label_text(tujian_overlay, "关闭")
+		if tcl != null:
+			d["tujian_close"] = _pb_rarr(tcl.get_global_rect())
+			for ch in tcl.get_children():
+				if ch is Label:
+					d["tj_close_txt"] = (ch as Label).text
+					break
+	if treasure_close_panel != null:
+		d["treasure_close"] = _pb_rarr(treasure_close_panel.get_global_rect())
+	if craft_close_panel != null:
+		d["bag_close"] = _pb_rarr(craft_close_panel.get_global_rect())
+	if sys_btn_continue != null:
+		var xfs := _pop_xf("sys")
+		d["sys_continue"] = _pb_rarr(_pr(SYS_BTN_CONTINUE, xfs))
+		d["sys_vfx"] = _pb_rarr(_pr(SYS_BTN_VFX, xfs))
+		d["sys_fs"] = _pb_rarr(_pr(SYS_BTN_FS, xfs))
+		d["sys_panel"] = _pb_rarr(_pr(SYS_PANEL_R, xfs))
+	if tujian_panel_node != null and tujian_overlay != null and tujian_overlay.visible:
+		var tj_main := _pop_node("tujian")
+		if tj_main != null:
+			d["tujian_main"] = _pb_rarr(tj_main.get_global_rect())
+	if tut_skip_btn != null and tut_card != null and tut_card.visible:
+		d["tut_skip"] = _pb_rarr(tut_skip_btn.get_global_rect())
+	var ond := _pop_node("offer")
+	if ond != null and offer_overlay != null and offer_overlay.visible:
+		d["offer_main"] = _pb_rarr(ond.get_global_rect())
+		for i in mini(3, offer_card_panels.size()):
+			d["offer_card%d" % i] = _pb_rarr((offer_card_panels[i] as Panel).get_global_rect())
+		var cl: Label = _find_lbl_with_substr(offer_overlay, "先不选")
+		if cl == null:
+			cl = _find_lbl_with_substr(offer_overlay, "退回券")
+		if cl != null and cl.get_parent() is Control:
+			d["offer_cancel"] = _pb_rarr((cl.get_parent() as Control).get_global_rect())
+		if offer_sub_lbl != null:
+			d["offer_sub_txt"] = offer_sub_lbl.text
+	return d
+
+
 func _detect_mobile_touch() -> bool:
 	if OS.has_feature("android") or OS.has_feature("ios"):
 		return true
@@ -3032,18 +3637,24 @@ func _detect_mobile_touch() -> bool:
 
 
 func _bank_hit_r() -> Rect2:
+	if _planb_wide and bank_card != null:
+		return bank_card.get_global_rect().grow(4.0)
 	if _is_mobile_touch:
 		return Rect2(RECT_BANK.position.x - 6.0, RECT_BANK.position.y - 8.0, RECT_BANK.size.x + 12.0, RECT_BANK.size.y + 16.0)
 	return bank_card.get_global_rect() if bank_card != null else RECT_BANK
 
 
 func _tujian_hit_r() -> Rect2:
+	if _planb_wide and tujian_btn_panel != null:
+		return tujian_btn_panel.get_global_rect().grow(4.0)
 	if _is_mobile_touch:
 		return Rect2(RECT_TUJIAN.position.x - 4.0, RECT_TUJIAN.position.y - 10.0, RECT_TUJIAN.size.x + 8.0, RECT_TUJIAN.size.y + 20.0)
 	return RECT_TUJIAN
 
 
 func _menu_hit_r() -> Rect2:
+	if _planb_wide and menu_btn_panel != null:
+		return menu_btn_panel.get_global_rect().grow(4.0)
 	if _is_mobile_touch:
 		return Rect2(RECT_MENU.position.x - 4.0, RECT_MENU.position.y - 10.0, RECT_MENU.size.x + 8.0, RECT_MENU.size.y + 20.0)
 	return RECT_MENU
@@ -3051,6 +3662,12 @@ func _menu_hit_r() -> Rect2:
 
 func _bogu_hit_at(p: Vector2) -> bool:
 	if bogu_root == null or not bogu_root.visible:
+		return false
+	if _planb_wide:
+		for ch in bogu_root.get_children():
+			if ch is Control and not (ch is TextureRect):
+				if (ch as Control).visible and (ch as Control).get_global_rect().grow(4.0).has_point(p):
+					return true
 		return false
 	for side_i in 2:
 		var br: Rect2 = BOGU_LEFT_R if side_i == 0 else BOGU_RIGHT_R
@@ -3073,6 +3690,12 @@ func _toggle_vfx_quality() -> void:
 
 func _chip_hit_at(p: Vector2) -> bool:
 	if owned_chip_box == null or not owned_chip_box.visible:
+		return false
+	if _planb_wide:
+		for chp in owned_chip_panels:
+			var cpanel: Panel = chp as Panel
+			if cpanel.visible and cpanel.get_global_rect().grow_individual(7.0, 5.0, 7.0, 5.0).has_point(p):
+				return true
 		return false
 	if _is_mobile_touch:
 		var has_any := false
@@ -3304,7 +3927,7 @@ func _key_press(key: int) -> void:
 			if not _offer_all_revealed():
 				_offer_flip_all_now()
 			else:
-				_click_at((offer_card_rects[int(key - KEY_1)] as Rect2).get_center())
+				_click_at(_pr(offer_card_rects[int(key - KEY_1)] as Rect2, _pop_xf("offer")).get_center())
 		elif key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and not _offer_all_revealed():
 			_offer_flip_all_now()
 		return
@@ -3777,6 +4400,7 @@ func _process(delta: float) -> void:
 	_step_fx(delta)
 	_step_visuals(delta)
 	_refresh_ui()
+	_apply_planb_frame()
 	_update_hover_cursor()
 	if OS.has_feature("web") and not capture_mode:
 		_telemetry_t += delta
@@ -4673,6 +5297,7 @@ func _refresh_ui() -> void:
 	_sync_tujian()
 	_sync_bogu_shelves()
 	_sync_tutorial()
+	_apply_planb_frame()
 	if fs_btn_panel != null:
 		fs_btn_panel.visible = false
 		lbl_fs_btn.text = "退出全屏" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "全屏"
@@ -5907,6 +6532,64 @@ func _run_autotest() -> void:
 	tut_active = false
 	_refresh_ui()
 
+	# 15c. 方案 B1 手机宽屏布局与安全区自测（纯函数多宽度验证 + 强制 1558 宽度热区一致性验证，结束完整还原）
+	for w_test in [1400.0, 1558.0, 1600.0, 1760.0]:
+		var sp: Dictionary = _planb_ui_spec(w_test)
+		var r_bank: Rect2 = sp["bank"]
+		var r_f: Rect2 = sp["f"]
+		var r_tj: Rect2 = sp["tujian"]
+		var r_mb: Rect2 = sp["menu"]
+		var r_bd: Rect2 = sp["board"]
+		var r_shl: Rect2 = sp["shelf_l"]
+		var r_shr: Rect2 = sp["shelf_r"]
+		var ok_overlap: bool = (not r_bank.intersects(r_f)) and (not r_f.intersects(r_shl)) and (not r_bd.intersects(r_shl)) and (not r_bd.intersects(r_shr)) and (not r_tj.intersects(r_mb)) and (not r_tj.intersects(r_bd)) and (not r_mb.intersects(r_bd)) and (not r_tj.intersects(r_shr))
+		var ok_safe: bool = r_bank.position.x >= 80.0 and r_f.position.x >= 80.0 and r_shl.position.x >= 80.0 and r_shr.end.x <= w_test - 80.0 and r_mb.end.x <= w_test - 80.0 and r_bd.end.y < 660.0
+		_scene_check(ok_overlap and ok_safe, "方案 B1 宽屏布局 w=%d 各面板互不重叠且全部在安全边距内" % int(w_test))
+	var saved_pb_mt: bool = _is_mobile_touch
+	var saved_pb_mode: bool = _planb_wide
+	_is_mobile_touch = true
+	_planb_test_w = 1558.0
+	_sync_planb_mode()
+	_apply_planb_frame()
+	_refresh_ui()
+	_apply_planb_frame()
+	var spec1558: Dictionary = _planb_ui_spec(1558.0)
+	_apply_planb_frame()
+	var item_sc_1: Vector2 = item_tex.scale
+	var ham_pos_1: Vector2 = hammer_tex.position
+	_apply_planb_frame()
+	_scene_check(item_tex.scale.is_equal_approx(item_sc_1) and hammer_tex.position.is_equal_approx(ham_pos_1), "方案 B1 宽屏器物与锤子布局幂等（多次调用不累乘不累加）")
+	var bank1558: Rect2 = spec1558["bank"]
+	var bank_hit_ok: bool = _bank_hit_r().has_point(bank1558.get_center()) and not _bank_hit_r().has_point((spec1558["f"] as Rect2).get_center())
+	var tj_menu_sep: bool = not _tujian_hit_r().intersects(_menu_hit_r())
+	var shl1558: Rect2 = spec1558["shelf_l"]
+	var bogu_pt := Vector2(shl1558.position.x + 79.0 * 0.9375, shl1558.position.y + 65.0 * 0.9375)
+	var bogu_hit_ok: bool = _bogu_hit_at(bogu_pt) and not _bogu_hit_at(Vector2(779.0, 300.0))
+	var chip_saved_vis: bool = (owned_chip_panels[0] as Panel).visible
+	(owned_chip_panels[0] as Panel).visible = true
+	owned_chip_box.visible = true
+	_apply_planb_frame()
+	var chip_rect_now: Rect2 = (owned_chip_panels[0] as Panel).get_global_rect()
+	var chip_pb_hit: bool = _chip_hit_at(chip_rect_now.get_center())
+	(owned_chip_panels[0] as Panel).visible = chip_saved_vis
+	var ob_saved_vis2: bool = owned_chip_box.visible
+	owned_chip_box.visible = ob_saved_vis2
+	# 弹窗缩放变换矩阵验证：offer 面板 scale > 1.2 且 _pr 后卡片矩形与节点 get_global_rect 一致
+	_pop_cache_nodes.clear()
+	var xfo: Transform2D = _pop_xf("offer")
+	var offer_s_ok: bool = xfo.get_scale().x > 1.15 and xfo.get_scale().x < 1.26
+	var card0_pr: Rect2 = _pr(offer_card_rects[0] as Rect2, xfo)
+	var ond_test := _pop_node("offer")
+	var panel_tj_ok: bool = ond_test != null and ond_test.get_global_rect().size.x > 1100.0
+	_scene_check(bank_hit_ok and tj_menu_sep and bogu_hit_ok and chip_pb_hit and offer_s_ok and panel_tj_ok and card0_pr.size.x > (offer_card_rects[0] as Rect2).size.x * 1.15, "方案 B1 宽屏钱袋/图鉴/菜单/博古架/符牌热区与摆放位置一致，三选一放大与点击矩形同步")
+	_planb_test_w = 0.0
+	_is_mobile_touch = saved_pb_mt
+	_planb_wide = saved_pb_mode
+	_sync_planb_mode()
+	_planb_reset_all()
+	_planb_need_reset = false
+	_refresh_ui()
+
 	# 16. 典藏锤皮肤纯外观解锁、里程碑自动换上与锤柜换装
 	tujian_masks = [0, 0, 0, 0, 0]
 	tujian_claimed = [false, false, false, false, false]
@@ -6765,8 +7448,9 @@ func _set_tujian(open_now: bool) -> void:
 
 
 func _click_tujian(p: Vector2) -> void:
-	var close_global := Rect2(TUJIAN_PANEL_R.position + TUJIAN_CLOSE_LOCAL_R.position, TUJIAN_CLOSE_LOCAL_R.size)
-	if not TUJIAN_PANEL_R.has_point(p) or close_global.has_point(p):
+	var xf_j := _pop_xf("tujian")
+	var close_global := _pr(Rect2(TUJIAN_PANEL_R.position + TUJIAN_CLOSE_LOCAL_R.position, TUJIAN_CLOSE_LOCAL_R.size), xf_j)
+	if not _pr(TUJIAN_PANEL_R, xf_j).has_point(p) or close_global.has_point(p):
 		_set_tujian(false)
 		return
 	if tujian_switch_btn != null and tujian_switch_btn.get_global_rect().has_point(p):
@@ -6776,12 +7460,12 @@ func _click_tujian(p: Vector2) -> void:
 		return
 	if tujian_view == 1:
 		for wi in 6:
-			if wi < _wh_rects.size() and (_wh_rects[wi] as Rect2).has_point(p):
+			if wi < _wh_rects.size() and _pr(_wh_rects[wi] as Rect2, xf_j).has_point(p):
 				_equip_hammer(wi)
 				return
 		return
 	for t in 5:
-		if t < tujian_tab_rects.size() and (tujian_tab_rects[t] as Rect2).has_point(p):
+		if t < tujian_tab_rects.size() and _pr(tujian_tab_rects[t] as Rect2, xf_j).has_point(p):
 			tujian_tier = t
 			_tujian_dirty_ui = true
 			_tujian_banner = ""
@@ -7298,7 +7982,7 @@ func _tut_target_rect(st: int) -> Rect2:
 				return bank_card.get_global_rect().grow(6.0)
 			return item_tex.get_global_rect().grow(4.0) if item_tex != null and item_tex.visible else Rect2(480, 180, 300, 230)
 		4:
-			return RECT_CAP_RELIC.grow(6.0)
+			return relic_cap_panel.get_global_rect().grow(6.0) if (_planb_wide and relic_cap_panel != null) else RECT_CAP_RELIC.grow(6.0)
 	return Rect2(-100, -100, 2, 2)
 
 
@@ -7311,7 +7995,7 @@ func _sync_tutorial() -> void:
 		tut_step = 4
 	if show_tut:
 		bottom_pill.visible = false
-		tut_card.position = TUT_PANEL_R.position
+		tut_card.position = Vector2((_stage_w() * 0.5 - TUT_PANEL_R.size.x * 0.5) if _planb_wide else TUT_PANEL_R.position.x, TUT_PANEL_R.position.y)
 		tut_card.size = TUT_PANEL_R.size
 		tut_next_btn.position = Vector2(506, 19)
 		tut_next_btn.size = Vector2(110, 34)
@@ -7539,6 +8223,9 @@ func _push_web_telemetry() -> void:
 		"help_open": bool(help_open),
 		"bag_entry": bool(relic_cap_panel.visible) if relic_cap_panel != null else false,
 		"mobile_touch": bool(_is_mobile_touch),
+		"planb": bool(_planb_wide),
+		"stage_w": float(_stage_w()),
+		"rects": _planb_telemetry_rects(),
 		"bottom_txt": String(lbl_bottom.text) if lbl_bottom != null else "",
 		"tujian_lbl": String(tujian_lbl_btn.text) if tujian_lbl_btn != null else "",
 		"menu_lbl": String(lbl_menu_btn.text) if lbl_menu_btn != null else "",
