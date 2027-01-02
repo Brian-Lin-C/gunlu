@@ -308,7 +308,7 @@ MOBILE_BODY = r"""<!-- gunlu-mobile-body-begin -->
     <div class="rt-title">请旋转手机 · 横屏游玩</div>
     <div class="rt-sub">《千锤一注》为横屏打磨，横过来画面更大、按钮更好点！<br>将手机横过来即可自动进入游戏。</div>
     <div id="rt-dismiss">先竖屏看看</div>
-    <div class="rt-hint">小贴士：横屏后点左下角「全屏」体验更佳</div>
+    <div class="rt-hint">小贴士：横屏后点右上角「菜单」可切全屏</div>
   </div>
 </div>
 <script id="gunlu-mobile-guards">

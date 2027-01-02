@@ -508,6 +508,10 @@ var _save_cd := 2.0
 var _restart_arm_t := 0.0
 var _fs_toggles := 0
 var _is_touch := false
+var _is_mobile_touch := false
+var lbl_menu_btn: Label = null
+var rc_f_cap_panel: Panel = null
+var lbl_f_title_orig_w := 0.0
 var _telemetry_t := 0.0
 var lbl_forge_main: Label = null
 var lbl_forge_sub: Label = null
@@ -1317,6 +1321,11 @@ func _ready() -> void:
 	_value_shown = float(econ.value)
 	_bank_shown = float(econ.bank)
 	_is_touch = DisplayServer.is_touchscreen_available()
+	_is_mobile_touch = _detect_mobile_touch()
+	if "--mobile-touch" in OS.get_cmdline_user_args():
+		_is_mobile_touch = true
+	elif "--no-mobile-touch" in OS.get_cmdline_user_args():
+		_is_mobile_touch = false
 
 	_build_scene()
 	_tujian_load()
@@ -1683,7 +1692,7 @@ func _build_scene() -> void:
 	craft_btn_panel.visible = false
 	menu_btn_panel = add_panel(self, RECT_MENU, Color(1.0, 0.95, 0.80), GOLD_BORDER, 12)
 	_apply_skin(menu_btn_panel, "wood", 22, 16)
-	add_lbl(menu_btn_panel, Vector2.ZERO, menu_btn_panel.size, "菜单 Esc", 14, UI_IVORY, true)
+	lbl_menu_btn = add_lbl(menu_btn_panel, Vector2.ZERO, menu_btn_panel.size, "菜单 Esc", 14, UI_IVORY, true)
 
 	# 顶部贴顶一体薄信息牌（V11：器型名 + 等级 + 炉品印章 + 狂暴条 + 大号估值 + 五档概率，仅 112px 高）
 	board_panel = add_panel(self, RECT_BOARD, PAPER, GOLD_BORDER, 20)
@@ -1907,9 +1916,10 @@ func _build_scene() -> void:
 	var rsl: Rect2 = rcsb.safe_local()
 	lbl_f_title = add_lbl(relic_cap_panel, rsl.position, Vector2(rsl.size.x - 32.0, 22), "符牌与强化", 16, UI_DARK_TX, true)
 	lbl_relic_cap = add_lbl(relic_cap_panel, rsl.position + Vector2(0.0, 22.0), Vector2(rsl.size.x, rsl.size.y - 22.0), "收手 0/20", 11, Color(0.34, 0.18, 0.04), true)
-	var rc_f_cap := add_panel(relic_cap_panel, Rect2(195, 12, 26, 20), Color(0.14, 0.09, 0.05), GOLD, 6, false)
-	_set_panel_sb(rc_f_cap, _dark_key_sb())
-	add_lbl(rc_f_cap, Vector2.ZERO, rc_f_cap.size, "F", 11, UI_GOLD_HI, true)
+	rc_f_cap_panel = add_panel(relic_cap_panel, Rect2(195, 12, 26, 20), Color(0.14, 0.09, 0.05), GOLD, 6, false)
+	_set_panel_sb(rc_f_cap_panel, _dark_key_sb())
+	add_lbl(rc_f_cap_panel, Vector2.ZERO, rc_f_cap_panel.size, "F", 11, UI_GOLD_HI, true)
+	lbl_f_title_orig_w = lbl_f_title.size.x
 
 	treasure_cap_panel = add_panel(self, RECT_TREASURE, Color(1.0, 0.95, 0.82), GOLD_BORDER, 21, false)
 	lbl_treasure_cap = add_lbl(treasure_cap_panel, Vector2(8, 0), Vector2(180, 42), "珍宝阁 · 0/8", 14, INK, true)
@@ -2850,7 +2860,7 @@ func _click_at(p: Vector2) -> void:
 			_drain_events()
 		return
 
-	if RECT_MENU.has_point(p) and not _modal_any_open():
+	if _menu_hit_r().has_point(p) and not _modal_any_open():
 		_open_sys_menu()
 	elif relic_cap_panel != null and relic_cap_panel.visible and relic_cap_panel.get_global_rect().has_point(p):
 		_open_bag()
@@ -2859,7 +2869,7 @@ func _click_at(p: Vector2) -> void:
 	elif auto_pip_panel != null and auto_pip_panel.visible and auto_pip_panel.get_global_rect().has_point(p):
 		econ.toggle_auto()
 		_press_feedback("auto")
-	elif RECT_TUJIAN.has_point(p) and tujian_btn_panel.visible:
+	elif _tujian_hit_r().has_point(p) and tujian_btn_panel.visible:
 		_set_tujian(true)
 	elif tut_active and not _modal_any_open() and tut_skip_btn != null and tut_skip_btn.visible and tut_skip_btn.get_global_rect().has_point(p):
 		_tut_finish()
@@ -2867,7 +2877,7 @@ func _click_at(p: Vector2) -> void:
 	elif tut_active and not _modal_any_open() and tut_next_btn != null and tut_next_btn.visible and tut_next_btn.get_global_rect().has_point(p):
 		_tut_advance()
 		_refresh_ui()
-	elif bank_card != null and bank_card.visible and bank_card.get_global_rect().has_point(p):
+	elif bank_card != null and bank_card.visible and _bank_hit_r().has_point(p):
 		_press_cashout()
 	elif (hammer_tex != null and hammer_tex.visible and _hammer_hit_rect().has_point(p)) or (item_tex != null and item_tex.visible and _item_hit_rect().has_point(p)):
 		_press_forge()
@@ -3009,6 +3019,35 @@ func _open_treasure() -> void:
 	_refresh_ui()
 
 
+func _detect_mobile_touch() -> bool:
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		return true
+	if OS.has_feature("web"):
+		var r = JavaScriptBridge.eval("(() => { try { const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); const tp = (navigator.maxTouchPoints || 0) > 0 || ('ontouchstart' in window); const small = Math.min(window.innerWidth, window.innerHeight) <= 450 && Math.max(window.innerWidth, window.innerHeight) <= 1280; const uaM = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''); return !!((tp && coarse) || (tp && uaM) || (tp && small)); } catch(e) { return false; } })()", true)
+		if r != null:
+			return bool(r)
+		return false
+	return DisplayServer.is_touchscreen_available() and minf(float(DisplayServer.window_get_size().x), float(DisplayServer.window_get_size().y)) <= 450.0
+
+
+func _bank_hit_r() -> Rect2:
+	if _is_mobile_touch:
+		return Rect2(RECT_BANK.position.x - 6.0, RECT_BANK.position.y - 8.0, RECT_BANK.size.x + 12.0, RECT_BANK.size.y + 16.0)
+	return bank_card.get_global_rect() if bank_card != null else RECT_BANK
+
+
+func _tujian_hit_r() -> Rect2:
+	if _is_mobile_touch:
+		return Rect2(RECT_TUJIAN.position.x - 4.0, RECT_TUJIAN.position.y - 10.0, RECT_TUJIAN.size.x + 8.0, RECT_TUJIAN.size.y + 20.0)
+	return RECT_TUJIAN
+
+
+func _menu_hit_r() -> Rect2:
+	if _is_mobile_touch:
+		return Rect2(RECT_MENU.position.x - 4.0, RECT_MENU.position.y - 10.0, RECT_MENU.size.x + 8.0, RECT_MENU.size.y + 20.0)
+	return RECT_MENU
+
+
 func _bogu_hit_at(p: Vector2) -> bool:
 	if bogu_root == null or not bogu_root.visible:
 		return false
@@ -3034,6 +3073,15 @@ func _toggle_vfx_quality() -> void:
 func _chip_hit_at(p: Vector2) -> bool:
 	if owned_chip_box == null or not owned_chip_box.visible:
 		return false
+	if _is_mobile_touch:
+		var has_any := false
+		for chp in owned_chip_panels:
+			if (chp as Panel).visible:
+				has_any = true
+				break
+		if not has_any:
+			return false
+		return Rect2(18.0, 154.0, 162.0, 66.0).has_point(p)
 	for chp in owned_chip_panels:
 		var cpanel: Panel = chp as Panel
 		if cpanel.visible and cpanel.get_global_rect().has_point(p):
@@ -4351,17 +4399,29 @@ func _refresh_ui() -> void:
 	craft_btn_panel.visible = false
 	if tujian_btn_panel != null:
 		tujian_btn_panel.visible = not _modal_any_open()
-		_set_lbl(tujian_lbl_btn, "宗师图鉴" if tujian_all_claimed else "图鉴 P")
+		_set_lbl(tujian_lbl_btn, "宗师图鉴" if tujian_all_claimed else ("图鉴" if _is_mobile_touch else "图鉴 P"))
+		if lbl_menu_btn != null:
+			_set_lbl(lbl_menu_btn, "菜单" if _is_mobile_touch else "菜单 Esc")
+		if rc_f_cap_panel != null:
+			rc_f_cap_panel.visible = not _is_mobile_touch
+		if lbl_f_title != null and lbl_f_title_orig_w > 0.0:
+			var want_ftw: float = (relic_cap_panel.size.x - 2.0 * lbl_f_title.position.x) if _is_mobile_touch else lbl_f_title_orig_w
+			if absf(lbl_f_title.size.x - want_ftw) > 0.1:
+				lbl_f_title.size.x = want_ftw
 		_apply_btn_motion(tujian_btn_panel, RECT_TUJIAN, "tujian", "top")
 
 	# 决策板
 	if lbl_strike_l1 != null:
-		_set_lbl(lbl_strike_l1, _last_s1)
-		_set_fcol(lbl_strike_l1, _last_s1_col)
-		_set_lbl(lbl_strike_l2, _last_s2)
+		if _is_mobile_touch:
+			_fit_font(lbl_strike_l1, _last_s1, 13, 10)
+			_fit_font(lbl_strike_l2, _last_s2, 12, 10)
+		else:
+			_set_lbl(lbl_strike_l1, _last_s1)
+			_set_lbl(lbl_strike_l2, _last_s2)
+		lbl_strike_l1.add_theme_color_override("font_color", _last_s1_col)
 	if econ.on_table:
 		var t_now := clampi(int(econ.sel_tier), 0, 4)
-		_fit_font(lbl_item_name, _ingot_label(t_now, int(econ.level)), 20, 13)
+		_fit_font(lbl_item_name, _ingot_label(t_now, int(econ.level)), 21 if _is_mobile_touch else 20, 13)
 		_set_lbl(lbl_level_badge, "+%d" % int(econ.level))
 		_set_lbl(lbl_val_cap, "%s炉" % String(econ.fmt_rank_title(0)))
 		_fit_font(lbl_value, "%s 文" % _fmt_money(_value_shown), 24, 15)
@@ -4375,7 +4435,7 @@ func _refresh_ui() -> void:
 		lbl_value.text = "马上开新炉"
 		_set_font_sz(lbl_value, 24)
 		lbl_profit.text = "新胚准备中"
-	_fit_font(lbl_profit, lbl_profit.text, 11, 9)
+	_fit_font(lbl_profit, lbl_profit.text, 12 if _is_mobile_touch else 11, 9)
 	if level_badge_bg != null:
 		level_badge_bg.visible = (bool(econ.on_table) and int(econ.level) > 0)
 	if heat_badge_panel != null:
@@ -4405,6 +4465,7 @@ func _refresh_ui() -> void:
 	var names := ["碎", "伤", "稳", "升", "暴"]
 	for i in 5:
 		_set_lbl(prob_labels[i], "%s %d%%" % [names[i], int(probs[i])])
+		_set_font_sz(prob_labels[i], 13 if _is_mobile_touch else 12)
 		prob_labels[i].modulate.a = 1.0 if int(probs[i]) > 0 else 0.55
 
 	# 狂暴槽
@@ -4413,7 +4474,7 @@ func _refresh_ui() -> void:
 	var frz_left := float(econ.frenzy_t)
 	var frz_frac := clampf(frz_left / frz_dur_max, 0.0, 1.0)
 	_set_lbl(lbl_frenzy_cap, "剩 %.1f秒" % frz_left if econ.in_frenzy() else "狂暴 %d/%d" % [int(econ.charge), int(econ.fatigue_need())])
-	_fit_font(lbl_frenzy_cap, lbl_frenzy_cap.text, 11, 9)
+	_fit_font(lbl_frenzy_cap, lbl_frenzy_cap.text, 12 if _is_mobile_touch else 11, 9)
 	_set_fcol(lbl_frenzy_cap, Color(1.0, 0.50, 0.22) if econ.in_frenzy() else UI_SUB)
 	var frz_lit_n := int(ceil(frz_frac * float(frenzy_pips.size()))) if econ.in_frenzy() else 0
 	for i in frenzy_pips.size():
@@ -4518,7 +4579,10 @@ func _refresh_ui() -> void:
 			lbl_bottom.size = Vector2(784, 26)
 			_set_font_sz(lbl_bottom, 13)
 			_set_fcol(lbl_bottom, Color(1.0, 0.88, 0.50))
-			lbl_bottom.text = ("尾声警报：仅剩 %.1f 秒！免碎将失效，按 S 或点左上【钱袋】出售！" % frz_left) if frz_left <= 1.5 else ("狂暴免碎中 · 还剩 %.1f 秒（抓紧连锤冲估值！）" % frz_left)
+			if _is_mobile_touch:
+				lbl_bottom.text = ("尾声警报：仅剩 %.1f 秒！免碎将失效，点左上【钱袋】出售！" % frz_left) if frz_left <= 1.5 else ("狂暴免碎中 · 还剩 %.1f 秒（点宝贝连锤冲估值！）" % frz_left)
+			else:
+				lbl_bottom.text = ("尾声警报：仅剩 %.1f 秒！免碎将失效，按 S 或点左上【钱袋】出售！" % frz_left) if frz_left <= 1.5 else ("狂暴免碎中 · 还剩 %.1f 秒（抓紧连锤冲估值！）" % frz_left)
 			frenzy_bar_fill.size = Vector2(maxf(4.0, 700.0 * frz_frac), 4)
 			frenzy_bar_fill.position = Vector2.ZERO
 			var fill_c := Color(1.0, 0.52, 0.14) if frz_left > 0.8 else Color(1.0, 0.28, 0.10)
@@ -4550,7 +4614,7 @@ func _refresh_ui() -> void:
 		if not bool(econ.tickets_unlocked):
 			_set_lbl(lbl_relic_cap, "收手 %d/20 开抽卡" % mini(20, int(econ.cashout_count)))
 		elif has_rk:
-			_set_lbl(lbl_relic_cap, "有 %d 张券 · 点我/B 抽卡" % int(econ.relic_tickets))
+			_set_lbl(lbl_relic_cap, ("有 %d 张券 · 点我抽卡" if _is_mobile_touch else "有 %d 张券 · 点我/B 抽卡") % int(econ.relic_tickets))
 		else:
 			_set_lbl(lbl_relic_cap, "攒券 %d/5 送 1 张券" % (int(econ.cashout_count) % 5))
 		_fit_font(lbl_relic_cap, lbl_relic_cap.text, 11, 9)
@@ -4572,6 +4636,7 @@ func _refresh_ui() -> void:
 	treasure_cap_panel.visible = false
 	if auto_pip_panel != null:
 		auto_pip_panel.visible = bool(econ.auto_unlocked) and bool(econ.auto_on) and not _modal_any_open() and not bool(win_overlay.visible)
+		_set_lbl(lbl_auto_pip, "自动中 · 点停" if _is_mobile_touch else "自动中 · T 停")
 
 	# 珍宝阁弹窗（原右栏改弹窗；top 卷签、2x2 大卡、自动锻打控制条）
 	treasure_overlay.visible = treasure_open
@@ -4780,15 +4845,23 @@ func _sync_modal_labels() -> void:
 func _bottom_line() -> String:
 	var guide: String = econ.guide_line()
 	if guide != "" and _toast_t <= 0.0:
+		if _is_mobile_touch:
+			if not bool(econ.on_table):
+				return "新宝贝马上上桌……点宝贝或点锤子都能锻造。"
+			if int(econ.strikes_in_pot) >= 3:
+				return "本炉已连锤 %d 次容易裂！点左上【钱袋】卖掉收钱、清零炉温。" % int(econ.strikes_in_pot)
+			if float(econ.value) <= float(econ.stake):
+				return "点宝贝或点锤子都能锤！涨了就点左上【钱袋】收钱。"
+			return "涨啦！点左上发光的【钱袋】，把这一炉卖掉换成钱！"
 		return guide
 	if _toast_t > 0.0:
 		return _toast_text
 	var mp := get_viewport().get_mouse_position()
 	if not _modal_any_open():
 		if bank_card != null and bank_card.visible and bank_card.get_global_rect().has_point(mp):
-			return "点钱袋出售收钱（或按 S / 回车）：把当前宝贝估值卖进钱袋、疲劳清零"
+			return ("点钱袋出售收钱：把当前宝贝估值卖进钱袋、清零疲劳" if _is_mobile_touch else "点钱袋出售收钱（或按 S / 回车）：把当前宝贝估值卖进钱袋、疲劳清零")
 		if (hammer_tex != null and hammer_tex.visible and _hammer_hit_rect().has_point(mp)) or (item_tex != null and item_tex.visible and _item_hit_rect().has_point(mp)):
-			return "点这里也能锻造一锤（或按空格）：赌下一锤升值、变出新器型！"
+			return ("点这里就能锻造一锤：赌下一锤升值、变出新器型！" if _is_mobile_touch else "点这里也能锻造一锤（或按空格）：赌下一锤升值、变出新器型！")
 		if relic_cap_panel != null and relic_cap_panel.visible and relic_cap_panel.get_global_rect().has_point(mp):
 			return "符牌与强化（F）：查看 8 张符牌与秘技说明；有券时按 B 直接抽三选一"
 		if _bogu_hit_at(mp):
@@ -4808,18 +4881,18 @@ func _bottom_line() -> String:
 	if int(econ.heat_guard_hits) > 0 and econ.on_table and not econ.in_frenzy():
 		return "断剑传火护胚中：还剩 %d 锤「伤」已变「稳」（不跌级），抓紧连锤！" % int(econ.heat_guard_hits)
 	if bool(econ.tickets_unlocked) and not _modal_any_open() and int(econ.relic_tickets) > 0:
-		return "有 %d 张兑换券未使用！按 B 直接三选一，或点左上「符牌与强化」（F）" % int(econ.relic_tickets)
+		return ("有 %d 张兑换券未使用！点左上「符牌与强化」抽三选一" if _is_mobile_touch else "有 %d 张兑换券未使用！按 B 直接三选一，或点左上「符牌与强化」（F）") % int(econ.relic_tickets)
 	if _can_afford_refine_now():
-		return "可以加倍本钱啦！按 F 点「换造型 / 本钱倍率」（或按 M）"
+		return ("可以加倍本钱啦！点「符牌与强化」找「换造型 / 本钱倍率」" if _is_mobile_touch else "可以加倍本钱啦！按 F 点「换造型 / 本钱倍率」（或按 M）")
 	if _can_afford_craft_any():
-		return "秘技可以升级啦！点左上「符牌与强化」（F）升级永久秘技"
+		return ("秘技可以升级啦！点左上「符牌与强化」升级" if _is_mobile_touch else "秘技可以升级啦！点左上「符牌与强化」（F）升级永久秘技")
 	if econ.in_frenzy():
 		return "狂暴免碎中：绝不会碎，每锤都在涨估值，抓紧连锤！"
 	if int(econ.strikes_in_pot) >= 5 and econ.on_table:
 		return "本炉已连锤 %d 次，升温让碎率 +%d%%（出售立即清零）" % [int(econ.strikes_in_pot), roundi(float(econ.fatigue_pct()))]
 	if int(econ.prob_percents()[0]) >= 22 and float(econ.profit()) > 0.0:
 		return "碎率不低了！按 S 或点左上【钱袋】把钱收进钱袋，别贪心硬冲！"
-	return "空格/点宝贝/点锤 锻造　·　点左上【钱袋】或按 S 出售收钱　·　F 符牌　·　J 珍宝　·　P 图鉴"
+	return ("点宝贝或锤子锻造　·　点左上【钱袋】出售收钱　·　点博古架「+」请宝" if _is_mobile_touch else "空格/点宝贝/点锤 锻造　·　点左上【钱袋】或按 S 出售收钱　·　F 符牌　·　J 珍宝　·　P 图鉴")
 
 
 func _can_afford_craft_any() -> bool:
@@ -5787,6 +5860,51 @@ func _run_autotest() -> void:
 	_refresh_ui()
 	_click_at(tut_skip_btn.get_global_rect().get_center())
 	_scene_check(not tut_active and tut_done_flag and tut_card.position == TUT_PANEL_R.position, "引导中点击跳过按钮立即结束且卡片位置稳定不漂移")
+
+	# 15b. V19 手机触屏精修专项自测（显式切换 _is_mobile_touch 验证隔离性）
+	var saved_mt: bool = _is_mobile_touch
+	tut_active = false
+	_toast_t = 0.0
+	_is_mobile_touch = true
+	_refresh_ui()
+	_scene_check(String(tujian_lbl_btn.text) == "图鉴" and String(lbl_menu_btn.text) == "菜单" and not rc_f_cap_panel.visible and not String(lbl_relic_cap.text).contains("/B"), "V19 触屏模式右上按钮去键盘键名、F键帽隐藏且金匾文字重新居中")
+	var tj_mr := _tujian_hit_r()
+	var mn_mr := _menu_hit_r()
+	var bk_mr := _bank_hit_r()
+	_scene_check(tj_mr.encloses(RECT_TUJIAN) and mn_mr.encloses(RECT_MENU) and not tj_mr.intersects(mn_mr) and not tj_mr.intersects(TUT_PANEL_R) and not mn_mr.intersects(TUT_PANEL_R) and bk_mr.end.y < RECT_CAP_RELIC.position.y, "V19 触屏顶部与钱袋热区外扩、互不重叠、不碰引导卡与 F 金匾")
+	_scene_check(not _bottom_line().contains("空格") and not _bottom_line().contains("按 S"), "V19 触屏底部提示不含空格/按 S 键盘话术")
+	var mt_tut_ok := true
+	for tst in 6:
+		var ls_m: Array = _tut_step_lines(tst)
+		for ln_s in ls_m:
+			var t_s := String(ln_s)
+			if t_s.contains("空格") or t_s.contains("按 S") or t_s.contains("按 F"):
+				mt_tut_ok = false
+	_scene_check(mt_tut_ok, "V19 触屏新手引导全部 6 步文案不出现键盘按键话术")
+	_is_mobile_touch = true
+	_refresh_ui()
+	var b_in_mt := true
+	var bsb_mt: SkinBox = board_panel.get_meta("_skinbox") as SkinBox
+	var bsafe_mt := Rect2(board_panel.get_global_rect().position + bsb_mt.safe_local().position, bsb_mt.safe_local().size)
+	for bl_m in [lbl_item_name, lbl_value, lbl_profit, lbl_strike_l1, lbl_strike_l2, level_badge_bg]:
+		if bl_m != null and (bl_m as Control).visible and not bsafe_mt.encloses((bl_m as Control).get_global_rect()):
+			b_in_mt = false
+	_scene_check(b_in_mt, "V19 触屏字号微提后信息牌全部文字与徽章仍在内金线安全区内")
+	# 符牌图标排热区隐形扩大对比测试（临时显示一枚图标，测视觉下方 14px 处，随后恢复）
+	var saved_ob_vis: bool = owned_chip_box.visible
+	var saved_c0_vis: bool = (owned_chip_panels[0] as Panel).visible
+	owned_chip_box.visible = true
+	(owned_chip_panels[0] as Panel).visible = true
+	_is_mobile_touch = true
+	var chip_mt_hit: bool = _chip_hit_at(Vector2(40.0, 206.0))
+	_is_mobile_touch = false
+	var chip_dt_hit: bool = _chip_hit_at(Vector2(40.0, 206.0))
+	owned_chip_box.visible = saved_ob_vis
+	(owned_chip_panels[0] as Panel).visible = saved_c0_vis
+	_scene_check(chip_mt_hit and not chip_dt_hit, "V19 符牌图标排触屏热区隐形扩大（视觉下方 14px 可点，桌面原热区不变）")
+	_is_mobile_touch = saved_mt
+	tut_active = false
+	_refresh_ui()
 
 	# 16. 典藏锤皮肤纯外观解锁、里程碑自动换上与锤柜换装
 	tujian_masks = [0, 0, 0, 0, 0]
@@ -7117,6 +7235,25 @@ func _tut_advance() -> void:
 
 
 func _tut_step_lines(st: int) -> Array:
+	if _is_mobile_touch:
+		match st:
+			0:
+				return ["点宝贝或点锤子，就能锤一锤！", "第一锤保底必升 1 级：看宝贝怎么变样、估值怎么涨。"]
+			1:
+				var vm_t := _fmt_money(float(_value_shown) if econ.on_table else float(econ.stake))
+				if _tut_nudge_t > 0.0:
+					return ["点左上发光的【钱袋】卖钱！", "刚那锤帮你保底升了！现在点左上【钱袋】收钱吧。"]
+				return ["点左上发光的【钱袋】卖钱！", "这炉估值 %s，卖掉才进钱袋；再锤碎掉就没啦！" % vm_t]
+			2:
+				return ["认五色概率：先看「碎」率！", "升+1、暴+2，碎=全没；连锤升温加碎（点下一步）。"]
+			3:
+				if int(econ.level) >= 1 and bool(econ.on_table):
+					return ["已经涨钱啦！点左上【钱袋】收进来。", "钱进钱袋才算赚；卖掉这炉自动进入下一步。"]
+				return ["轮到你练手！点宝贝或点锤子再锤。", "估值涨起来后，点左上【钱袋】卖掉进下一步。"]
+			4:
+				return ["符牌能改概率，帮你锤更高！", "点左上【符牌与强化】看说明（点下一步）。"]
+			5:
+				return ["上手啦！目标：请回 8 件镇店之宝", "点博古架「+」请宝 · 图鉴菜单在右上"]
 	match st:
 		0:
 			return ["点宝贝、点锤子，或按空格锤一锤！", "第一锤保底必升 1 级：看宝贝怎么变样、估值怎么涨。"]
@@ -7193,8 +7330,8 @@ func _sync_tutorial() -> void:
 		tut_sub_text.position = Vector2(68, 37)
 		tut_sub_text.size = Vector2(tw, 21)
 		var ls: Array = _tut_step_lines(tut_step)
-		_fit_font(tut_text, String(ls[0]), 14, 11)
-		_fit_font(tut_sub_text, String(ls[1]), 12, 10)
+		_fit_font(tut_text, String(ls[0]), 15 if _is_mobile_touch else 14, 11)
+		_fit_font(tut_sub_text, String(ls[1]), 13 if _is_mobile_touch else 12, 10)
 
 		var rr := _tut_target_rect(tut_step)
 		var r_key := str(rr)
@@ -7400,6 +7537,10 @@ func _push_web_telemetry() -> void:
 		"hammer_eq": int(hammer_eq),
 		"help_open": bool(help_open),
 		"bag_entry": bool(relic_cap_panel.visible) if relic_cap_panel != null else false,
+		"mobile_touch": bool(_is_mobile_touch),
+		"bottom_txt": String(lbl_bottom.text) if lbl_bottom != null else "",
+		"tujian_lbl": String(tujian_lbl_btn.text) if tujian_lbl_btn != null else "",
+		"menu_lbl": String(lbl_menu_btn.text) if lbl_menu_btn != null else "",
 		"treasure_open": bool(treasure_open),
 		"warmup_t": float(econ.frenzy_warmup_t),
 		"bag_cards": int(bag_card_panels.size()),
